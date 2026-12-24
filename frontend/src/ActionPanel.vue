@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   TriangleAlert,
   X,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { isReplay, tests } from './present'
 import type { Action, Run, Round } from './types'
 import OutputText from './OutputText.vue'

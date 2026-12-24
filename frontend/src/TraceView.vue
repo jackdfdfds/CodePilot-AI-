@@ -23,7 +23,7 @@ import {
   TriangleAlert,
   Workflow,
   Zap,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { isReplay, isActive, fmt, modes, statusText, summarize, two, usage } from './present'
 import type { Run, Round } from './types'

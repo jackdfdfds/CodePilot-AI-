@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Check, Copy, FileCode2, Terminal } from 'lucide-vue-next'
+import { Check, Copy, FileCode2, Terminal } from '@lucide/vue'
 
 const props = defineProps<{ text: string; label: string; kind: 'answer' | 'command' | 'output' | 'file' }>()
 const copied = ref<'done' | 'failed' | ''>('')

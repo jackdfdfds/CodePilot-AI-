@@ -1,4 +1,4 @@
 -r requirements.in
+httpx2==2.14.0
 pytest==8.4.2
 ruff>=0.14,<0.20
-imageio-ffmpeg==0.6.0

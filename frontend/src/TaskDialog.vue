@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { ElDialog } from 'element-plus/es/components/dialog/index'
-import { ArrowRight, Check, Folder, Laptop, LockKeyhole, Orbit } from 'lucide-vue-next'
+import { ArrowRight, Check, Folder, Laptop, LockKeyhole, Orbit } from '@lucide/vue'
 import type { NewTask, Setup } from './types'
 
 const props = defineProps<{ setup: Setup; busy: boolean; error: string; online: boolean }>()

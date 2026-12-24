@@ -21,7 +21,7 @@ import {
   Search,
   ShieldCheck,
   X,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { date, isActive, isReplay, modes, statusText } from './present'
 import { useWorkbench } from './useWorkbench'
 import TaskDialog from './TaskDialog.vue'

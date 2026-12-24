@@ -10,8 +10,8 @@
     "format": "prettier --write src e2e *.ts index.html"
   },
   "dependencies": {
+    "@lucide/vue": "^1.96.0",
     "element-plus": "^2.13.1",
-    "lucide-vue-next": "^0.563.0",
     "vue": "^3.5.27"
   },
   "devDependencies": {
