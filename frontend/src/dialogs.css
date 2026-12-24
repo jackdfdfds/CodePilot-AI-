@@ -1,0 +1,231 @@
+.el-overlay {
+  background: rgb(16 24 47 / 40%);
+  backdrop-filter: blur(2px);
+}
+.el-dialog {
+  --el-dialog-border-radius: 16px;
+  --el-dialog-padding-primary: 25px;
+  max-width: calc(100vw - 30px);
+  --el-dialog-box-shadow: 0 20px 75px #0c194438;
+  color: var(--ink);
+}
+.el-dialog .el-dialog__header {
+  padding-bottom: 18px;
+}
+.el-dialog .el-dialog__title {
+  font-size: 19px;
+  font-weight: 650;
+}
+.el-dialog .el-dialog__headerbtn {
+  top: 12px;
+  right: 10px;
+}
+.el-dialog .el-dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 22px;
+}
+.el-dialog .el-dialog__body {
+  line-height: 1.7;
+  color: var(--sub);
+}
+.project-info,
+.project-info span,
+.env-info > div,
+.env-hint,
+.help-grid > div,
+.field-label,
+.consent,
+.choices button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.project-info {
+  font: 13px var(--mono);
+  color: var(--sub);
+}
+.project-info span {
+  font:
+    12px/1.5 'Microsoft YaHei',
+    sans-serif;
+  margin-left: auto;
+  color: var(--green);
+  gap: 4px;
+}
+.project-info span svg {
+  width: 13px;
+  height: 13px;
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 19px 0;
+}
+.choices button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 3px 8px;
+  border: 1px solid var(--line);
+  padding: 14px;
+  border-radius: 10px;
+  min-width: 0;
+}
+.choices button[aria-pressed='true'] {
+  border-color: #717aed;
+  background: #f5f6ff;
+  color: #434bc3;
+  box-shadow: 0 0 0 1px #5d68e920;
+}
+.choices button:not([aria-pressed='true']):hover {
+  background: var(--bg);
+}
+.choices button span {
+  grid-area: 2/2/3/4;
+  font-size: 12px;
+  color: var(--sub);
+}
+.choices button svg:last-child {
+  grid-area: 1/3/2/4;
+}
+.choices button strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.field-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 7px;
+}
+.field-label span {
+  font-weight: 400;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--faint);
+}
+textarea {
+  display: block;
+  width: 100%;
+  padding: 11px 13px;
+  border: 1px solid #d3d9e5;
+  border-radius: 9px;
+  resize: vertical;
+  min-height: 72px;
+  max-height: 210px;
+  line-height: 1.7;
+  font-size: 14px;
+  background: white;
+}
+textarea::placeholder {
+  color: #8994a8;
+}
+.demo-info,
+.send-info {
+  background: var(--bg);
+  border: 1px solid #e8eaf3;
+  border-radius: 10px;
+  padding: 15px 17px;
+  font-size: 13px;
+  line-height: 1.7;
+  margin-top: 14px;
+}
+.demo-info b,
+.send-info strong,
+.help-grid b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.demo-info p,
+.send-info p,
+.help-grid p {
+  margin-top: 5px;
+}
+.send-info div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 8px;
+}
+.send-info code {
+  padding: 2px 6px;
+  background: #e6ebf5;
+  border-radius: 4px;
+  color: #4a5773;
+  font-size: 12px;
+}
+.consent {
+  align-items: flex-start;
+  margin-top: 14px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.consent input {
+  margin-top: 3px;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+.error-text {
+  color: var(--red);
+  font-size: 13px;
+  margin-top: 13px;
+}
+.help-grid {
+  display: grid;
+  gap: 18px;
+}
+.help-grid > div,
+.env-hint {
+  align-items: flex-start;
+  gap: 12px;
+}
+.help-grid svg,
+.env-hint svg {
+  color: var(--primary);
+  margin-top: 3px;
+}
+.help-grid p,
+.env-hint {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.env-info > div {
+  font-size: 13px;
+  gap: 9px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+.env-info strong {
+  font-weight: 570;
+  color: var(--ink);
+  margin-left: auto;
+  overflow-wrap: anywhere;
+}
+.env-hint {
+  margin-top: 18px;
+}
+@media (max-width: 520px) {
+  .el-dialog {
+    --el-dialog-padding-primary: 18px;
+  }
+  .choices {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .choices button {
+    padding: 10px 13px;
+  }
+  .choices button span {
+    font-size: 11.5px;
+  }
+  .el-dialog .el-dialog__headerbtn {
+    top: 5px;
+    right: 5px;
+  }
+}
