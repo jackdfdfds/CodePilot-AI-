@@ -6,11 +6,8 @@ from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
 
-from . import PRACTICE_ID, PROJECT
-from .samples import samples
 from .schema import (
     ACTIVE,
-    HISTORY,
     CreateRequest,
     Decision,
     Run,
@@ -86,7 +83,6 @@ class Store:
                 UNIQUE (run_id, revision)
             );
         """)
-        self.history = {run.id: run for run in samples()}
         with self.changed:
             for row in self.db.execute(
                 "SELECT document FROM runs WHERE status IN ('running','waiting')"
@@ -115,10 +111,9 @@ class Store:
         self._publish()
 
     def workspaces(self) -> list[Workspace]:
-        practice = Workspace(id=PRACTICE_ID, name="buggy_app", path=PROJECT, kind="practice")
         with self.changed:
             local = self.db.execute("SELECT id,name,path,kind FROM workspaces ORDER BY rowid DESC")
-            return [practice, *(Workspace(**dict(row)) for row in local)]
+            return [Workspace(**dict(row)) for row in local]
 
     def register(self, root: Path, *, source: str | None = None) -> Workspace:
         import os
@@ -143,11 +138,15 @@ class Store:
 
     def bootstrap(self) -> dict:
         with self.changed:
-            recent = [row[0] for row in self.db.execute("SELECT head FROM runs ORDER BY rowid DESC")]
+            recent = [
+                row[0]
+                for row in self.db.execute(
+                    "SELECT head FROM runs WHERE json_extract(head, '$.mode')='deepseek' ORDER BY rowid DESC"
+                )
+            ]
             cursor = self.db.execute("SELECT IFNULL(MAX(cursor),0) FROM events").fetchone()[0]
         return {
-            "runs": [RunHead.model_validate_json(head) for head in recent]
-            + [run.head() for run in self.history.values()],
+            "runs": [RunHead.model_validate_json(head) for head in recent],
             "cursor": cursor,
             "workspaces": self.workspaces(),
         }
@@ -155,24 +154,25 @@ class Store:
     def events(self, after: int, run_id: str | None = None) -> list[dict]:
         with self.changed:
             data = self.db.execute(
-                """SELECT * FROM events WHERE cursor>? AND (? IS NULL OR run_id=?)
+                """SELECT e.* FROM events e JOIN runs r ON r.id=e.run_id
+                   WHERE cursor>? AND (? IS NULL OR run_id=?) AND json_extract(r.head, '$.mode')='deepseek'
                    ORDER BY cursor LIMIT 200""",
                 (after, run_id, run_id),
             )
             return [dict(row) for row in data]
 
     def get(self, run_id: str) -> Run:
-        if run_id in self.history:
-            return self.history[run_id].model_copy(deep=True)
         with self.changed:
             if self._closed:
                 raise Stopped
-            row = self.db.execute("SELECT document FROM runs WHERE id=?", (run_id,)).fetchone()
+            row = self.db.execute(
+                "SELECT document FROM runs WHERE id=? AND json_extract(head, '$.mode')='deepseek'", (run_id,)
+            ).fetchone()
             if row is None:
                 raise ServiceError("未找到这条任务记录。", 404)
             return Run.model_validate_json(row[0])
 
-    def create(self, req: CreateRequest, model: str, project: str = PROJECT) -> tuple[Run, bool]:
+    def create(self, req: CreateRequest, model: str, project: str) -> tuple[Run, bool]:
         with self.changed:
             previous = self.db.execute("SELECT id FROM runs WHERE request_id=?", (req.request_id,)).fetchone()
             if previous:
@@ -183,6 +183,8 @@ class Store:
                     or run.workspace_id != req.workspace_id
                     or run.context != req.context
                     or run.max_calls != req.max_calls
+                    or run.parent_id != req.parent_id
+                    or run.allow_selected != req.allow_selected
                     or run.selected_files != req.selected_files
                 ):
                     raise ServiceError("请求编号已用于另一项任务。")
@@ -199,6 +201,8 @@ class Store:
                 context=req.context,
                 max_calls=req.max_calls,
                 selected_files=req.selected_files,
+                parent_id=req.parent_id,
+                allow_selected=req.allow_selected,
                 mode=req.mode,
                 status="running",
                 created_at=utcnow(),
@@ -218,8 +222,6 @@ class Store:
     def decide(self, run_id: str, action_id: str, decision: Decision) -> Run:
         with self.changed:
             run = self.get(run_id)
-            if run.mode in HISTORY:
-                raise ServiceError("历史回放只读，无法审批。")
             op = next((a for step in run.rounds for a in step.actions if a.id == action_id), None)
             if op is None:
                 raise ServiceError("该动作不属于本任务。", 404)

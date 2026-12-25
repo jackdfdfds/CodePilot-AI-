@@ -32,10 +32,20 @@ try {
             Invoke-CodePilotStep $PythonExe @("-m", "pip", "install", "-r", "backend/requirements.txt")
         }
     }
-    if ($Rebuild -or -not (Test-Path -LiteralPath "frontend/dist/index.html")) {
+    # A checkout can contain an older frontend/dist from a previous release.
+    $Index = Get-Item -LiteralPath "frontend/dist/index.html" -ErrorAction SilentlyContinue
+    $Manifests = Get-Item -LiteralPath "frontend/package.json", "frontend/package-lock.json"
+    $Sources = Get-ChildItem -LiteralPath "frontend/src", "frontend/public" -File -Recurse
+    $Sources += Get-Item -LiteralPath "frontend/index.html", "frontend/vite.config.ts"
+    $Changed = $Index -and (($Sources + $Manifests) | Where-Object { $_.LastWriteTimeUtc -gt $Index.LastWriteTimeUtc } | Select-Object -First 1)
+    if ($Rebuild -or -not $Index -or $Changed) {
+        $Installed = Get-Item -LiteralPath "frontend/node_modules/.package-lock.json" -ErrorAction SilentlyContinue
+        $Update = $Installed -and ($Manifests | Where-Object { $_.LastWriteTimeUtc -gt $Installed.LastWriteTimeUtc } | Select-Object -First 1)
         Push-Location -LiteralPath "frontend"
         try {
-            Invoke-CodePilotStep "npm.cmd" @("ci", "--ignore-scripts", "--no-audit", "--no-fund")
+            if ($Rebuild -or -not $Installed -or $Update) {
+                Invoke-CodePilotStep "npm.cmd" @("ci", "--ignore-scripts", "--no-audit", "--no-fund")
+            }
             Invoke-CodePilotStep "npm.cmd" @("run", "build")
         } finally {
             Pop-Location

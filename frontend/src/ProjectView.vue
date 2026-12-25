@@ -1,377 +1,342 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, watch, ref, onMounted } from 'vue'
 import {
+  ArrowLeft,
   Check,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
-  CodeXml,
-  FileCode2,
-  Files,
+  ChevronLeft,
   Folder,
-  FolderOpen,
-  GitBranch,
-  LockKeyhole,
-  Plus,
   RefreshCw,
   Search,
-  ShieldCheck,
   X,
+  Plus,
+  Maximize2,
+  Minimize2,
+  LoaderCircle,
 } from '@lucide/vue'
-import type { Catalog, Preview, SearchResult, Workspace } from './types'
+import type { Workspace, Catalog, Preview, SearchResult } from './types'
 import { request } from './useWorkbench'
-import OutputText from './OutputText.vue'
-import { fmt } from './present'
-
-const props = defineProps<{ space: Workspace; selected: string[]; enabled: boolean; active: boolean }>()
-const emit = defineEmits<{ choose: [files: string[]]; create: []; switch: [] }>()
+import { missingText, fmt } from './present'
+import SourceCode from './SourceCode.vue'
+import FileIcon from './FileIcon.vue'
+const props = defineProps<{
+  space: Workspace
+  selected: string[]
+  catalog?: Catalog
+  loading: boolean
+  error: string
+  expanded: boolean
+  target: { path: string; line: number }
+}>()
+const emit = defineEmits<{ choose: [files: string[]]; close: []; expand: []; refresh: [] }>()
 const base = 'workspaces/' + props.space.id
-const files = ref<Catalog>()
-const error = ref('')
-const previewError = ref('')
-const loading = ref(false)
+const warning = ref('')
 const filename = ref('')
 const preview = ref<Preview>()
-const term = ref('')
-const query = ref('')
-const results = ref<SearchResult>()
-const searching = ref(false)
+const earlier: number[] = []
 const highlight = ref(0)
-const collapsed = ref(new Set<string>())
+const term = ref('')
+const input = ref<HTMLInputElement>()
+const results = ref<SearchResult>()
+const finding = ref(false)
 const selectedOnly = ref(false)
-const previewPane = ref<HTMLElement>()
-const earlierPages: number[] = []
-let openVersion = 0
-let searchVersion = 0
-const paths = computed(() => files.value?.files.map((f) => f.path) || [])
-const missing = computed(() => (files.value ? props.selected.filter((f) => !paths.value.includes(f)) : []))
-const canCreate = computed(
-  () => props.enabled && (props.active || (!!files.value && !loading.value && !missing.value.length)),
-)
+const collapsed = ref(new Set<string>())
+let searchID = 0
+let ticket = 0
+const paths = computed(() => props.catalog?.files.map((f) => f.path) || [])
 const filtered = computed(() =>
   paths.value.filter(
-    (path) =>
-      (!selectedOnly.value || props.selected.includes(path)) &&
-      path.toLowerCase().includes(term.value.toLowerCase().trim()),
+    (p) =>
+      (!selectedOnly.value || props.selected.includes(p)) &&
+      p.toLowerCase().includes(term.value.trim().toLowerCase()),
   ),
 )
-type Row = { name: string; path: string; depth: number; directory: boolean }
+const compare = new Intl.Collator('zh-CN', { numeric: true })
+type Row = { path: string; name: string; folder: boolean; depth: number }
 const tree = computed(() => {
-  const rows: Row[] = []
+  const list: Row[] = []
   const seen = new Set<string>()
-  const ordered = [...filtered.value].sort((a, b) => a.localeCompare(b, 'zh-CN', { numeric: true }))
-  for (const path of ordered) {
-    const parts = path.split('/')
-    let prefix = ''
+  const ordered = filtered.value
+    .map((p) => p.split('/'))
+    .sort((a, b) => {
+      for (let i = 0; i < Math.min(a.length, b.length); i++) {
+        if (a[i] === b[i]) continue
+        const diff = Number(a.length === i + 1) - Number(b.length === i + 1)
+        return diff || compare.compare(a[i], b[i])
+      }
+      return a.length - b.length
+    })
+  for (const parts of ordered) {
+    let path = ''
     for (let i = 0; i < parts.length; i++) {
       const name = parts[i]
-      prefix = prefix ? prefix + '/' + name : name
-      if (!seen.has(prefix)) {
-        seen.add(prefix)
-        rows.push({ name, path: prefix, depth: i, directory: i !== parts.length - 1 })
+      path = path ? path + '/' + name : name
+      if (!seen.has(path)) {
+        seen.add(path)
+        list.push({ path, name, folder: i < parts.length - 1, depth: i })
       }
-      if (collapsed.value.has(prefix)) break
+      if (collapsed.value.has(path)) break
     }
   }
-  return rows
+  return list
 })
-function toggleFolder(name: string) {
-  const set = collapsed.value
-  if (set.has(name)) set.delete(name)
-  else set.add(name)
+function fold(path: string) {
+  if (collapsed.value.has(path)) collapsed.value.delete(path)
+  else collapsed.value.add(path)
 }
-function toggleSelectedOnly() {
-  term.value = ''
-  selectedOnly.value = !selectedOnly.value
-}
-function clearSelection() {
-  selectedOnly.value = false
-  emit('choose', [])
-}
-function removeMissing() {
-  const keep = props.selected.filter((f) => !missing.value.includes(f))
-  if (!keep.length) selectedOnly.value = false
-  emit('choose', keep)
-}
-function toggleFile(file: string) {
-  const exists = props.selected.includes(file)
-  if (!exists && props.selected.length >= 12) {
-    error.value = '每次最多限定 12 个文件，请先取消部分选择。'
+function toggle(path: string) {
+  const has = props.selected.includes(path)
+  if (!has && props.selected.length >= 12) {
+    warning.value = '最多选择 12 个文件。'
     return
   }
-  error.value = ''
-  const next = exists ? props.selected.filter((item) => item !== file) : [...props.selected, file]
+  warning.value = ''
+  const next = has ? props.selected.filter((f) => f !== path) : [...props.selected, path]
   if (!next.length) selectedOnly.value = false
   emit('choose', next)
 }
-async function refresh() {
-  loading.value = true
-  error.value = ''
-  previewError.value = ''
+function back() {
+  ticket++
   filename.value = ''
+  warning.value = ''
   preview.value = undefined
-  openVersion++
+}
+function refresh() {
+  back()
   term.value = ''
-  searchVersion++
-  searching.value = false
   results.value = undefined
   collapsed.value.clear()
-  selectedOnly.value = false
-  try {
-    // A deleted selection must never silently turn into "all files".
-    files.value = await request<Catalog>(base + '/files')
-  } catch (e) {
-    files.value = undefined
-    error.value = e instanceof Error ? e.message : '目录无法打开。'
-  } finally {
-    loading.value = false
-  }
-}
-function turnPage(forward: boolean) {
-  const current = preview.value
-  if (!current) return
-  if (forward) earlierPages.push(current.start)
-  const start = forward ? current.end + 1 : (earlierPages.pop() ?? Math.max(1, current.start - 160))
-  void open(filename.value, start, 0, true)
+  emit('refresh')
 }
 async function open(path: string, start = 1, line = 0, paging = false) {
-  if (!paging) earlierPages.length = 0
-  const ticket = ++openVersion
+  if (!path) {
+    back()
+    return
+  }
+  if (!paging) earlier.length = 0
+  const tag = ++ticket
   filename.value = path
-  preview.value = undefined
-  previewError.value = ''
   highlight.value = line
+  preview.value = undefined
+  warning.value = ''
   try {
-    const data = await request<Preview>(base + '/preview', { file: path, start_line: start })
-    if (ticket !== openVersion) return
-    if (line && line > data.end && line > start && line <= data.total) {
+    const result = await request<Preview>(base + '/preview', { file: path, start_line: start })
+    if (tag !== ticket) return
+    if (line > result.end && line > start && line <= result.total) {
       void open(path, line, line)
       return
     }
-    if (data.total && data.end < start) {
-      previewError.value = '当前行已超出文件范围，请刷新项目确认最新内容。'
+    if (result.total && result.end < start) {
+      warning.value = '此行已不存在，请刷新文件。'
       return
     }
-    preview.value = data
-    await nextTick()
-    if (window.matchMedia('(max-width: 800px)').matches) {
-      previewPane.value?.scrollIntoView({ block: 'nearest' })
-    }
+    preview.value = result
   } catch (e) {
-    if (ticket === openVersion) previewError.value = e instanceof Error ? e.message : '暂时无法查看。'
+    if (tag === ticket) warning.value = missingText(e)
   }
 }
-async function find() {
-  if (term.value.trim().length < 2 || searching.value) return
-  const ticket = ++searchVersion
-  searching.value = true
-  error.value = ''
+function page(forward: boolean) {
+  const p = preview.value
+  if (!p) return
+  if (forward) earlier.push(p.start)
+  const start = forward ? p.end + 1 : (earlier.pop() ?? Math.max(1, p.start - 160))
+  void open(filename.value, start, 0, true)
+}
+async function search() {
+  if (finding.value || term.value.trim().length < 2) return
+  const tag = ++searchID
+  finding.value = true
+  warning.value = ''
   try {
     const data = await request<SearchResult>(base + '/search', { query: term.value.trim() })
-    if (ticket === searchVersion) {
-      query.value = term.value.trim()
-      results.value = data
-    }
+    if (tag === searchID) results.value = data
   } catch (e) {
-    if (ticket === searchVersion) error.value = e instanceof Error ? e.message : '搜索失败。'
+    if (tag === searchID) warning.value = missingText(e)
   } finally {
-    if (ticket === searchVersion) searching.value = false
+    if (tag === searchID) finding.value = false
   }
 }
-watch(term, () => {
-  collapsed.value.clear()
+function showFiles() {
+  searchID++
   results.value = undefined
-  searchVersion++
-  searching.value = false
+  finding.value = false
+}
+function restrict() {
+  term.value = ''
+  selectedOnly.value = !selectedOnly.value
+  collapsed.value.clear()
+}
+watch(term, () => {
+  showFiles()
+  collapsed.value.clear()
 })
-void refresh()
+watch(
+  () => props.selected.length,
+  (n) => {
+    if (!n) selectedOnly.value = false
+  },
+)
+watch(
+  () => props.target,
+  (t) => void open(t.path, Math.max(1, t.line - 4), t.line),
+  { immediate: true },
+)
+watch(
+  () => props.catalog,
+  () => {
+    if (paths.value.length > 75 && !term.value)
+      collapsed.value = new Set(paths.value.filter((p) => p.includes('/')).map((p) => p.split('/')[0]))
+  },
+  { immediate: true },
+)
+onMounted(() => {
+  if (!props.target.path) input.value?.focus()
+})
 </script>
 <template>
-  <section class="task-head">
-    <div class="heading">
-      <div class="title-line">
-        <h1>{{ space.name }}</h1>
-        <span class="state completed"><LockKeyhole />只读工作区</span>
-      </div>
-      <p class="goal location">
-        <GitBranch v-if="space.kind === 'github'" /><FolderOpen v-else />{{ space.path }}
-      </p>
-      <div class="meta">
-        <span><Files />{{ files ? fmt(files.files.length) : '…' }} 个可用文件</span>
-        <span><ShieldCheck />本机预览 · 逐项审批</span>
-      </div>
-    </div>
-    <button class="primary start-here" :disabled="!canCreate" @click="emit('create')">
-      <Plus />{{ active ? '查看当前任务' : '新建任务' }}
-    </button>
-  </section>
-  <div class="notice error-box" v-if="error" role="alert">
-    {{ error }} <button class="secondary" @click="emit('switch')">切换工作区</button>
-  </div>
-  <div class="notice warning scope-warning" v-if="missing.length" role="alert">
-    <span>已选文件不可用，请检查文件或移除失效项。{{ missing.join('、') }}</span>
-    <button class="secondary" @click="removeMissing">
-      {{ missing.length === selected.length ? '清空选择，恢复全部范围' : '移除失效项' }}
-    </button>
-  </div>
-  <div class="explorer">
-    <section class="surface project-files">
-      <header class="block-h">
-        <h2><Files />项目文件</h2>
-        <button
-          class="icon-btn"
-          title="刷新文件"
-          aria-label="刷新文件"
-          :disabled="loading"
-          @click="refresh"
-        >
-          <RefreshCw :class="{ spin: loading }" />
-        </button>
-      </header>
-      <form class="source-search" @submit.prevent="find">
+  <aside class="files-pane" :class="{ expanded }" aria-label="项目文件面板">
+    <header class="pane-header">
+      <button class="icon" v-if="filename" aria-label="返回文件列表" @click="back"><ArrowLeft /></button>
+      <h2>{{ filename ? '文件预览' : '项目文件' }}</h2>
+      <small v-if="catalog && !filename">{{ fmt(catalog.files.length) }}</small>
+      <span class="grow" />
+      <button
+        v-if="!filename"
+        class="icon"
+        title="刷新文件"
+        aria-label="刷新文件"
+        :disabled="loading"
+        @click="refresh"
+      >
+        <RefreshCw :class="{ spin: loading }" />
+      </button>
+      <button
+        class="icon expand"
+        :title="expanded ? '收起面板' : '放大面板'"
+        :aria-label="expanded ? '收起面板' : '放大面板'"
+        @click="emit('expand')"
+      >
+        <Minimize2 v-if="expanded" /><Maximize2 v-else />
+      </button>
+      <button class="icon" aria-label="关闭项目文件" @click="emit('close')"><X /></button>
+    </header>
+    <div v-if="error || warning" class="alert" role="alert">{{ warning || error }}</div>
+    <template v-if="filename">
+      <template v-if="preview">
+        <SourceCode :text="preview.text" :filename="filename" :start="preview.start" :line="highlight" />
+        <div class="pager">
+          <small v-if="preview.total"
+            >{{ preview.start }}–{{ preview.end }} / {{ preview.total }} 行{{
+              preview.clipped ? ' · 长行已截取' : ''
+            }}</small
+          >
+          <small v-else>空文件</small>
+          <button class="icon" aria-label="上一段" :disabled="preview.start <= 1" @click="page(false)">
+            <ChevronLeft />
+          </button>
+          <button
+            class="icon"
+            aria-label="下一段"
+            :disabled="preview.end >= preview.total"
+            @click="page(true)"
+          >
+            <ChevronRight />
+          </button>
+          <button class="secondary" :aria-pressed="selected.includes(filename)" @click="toggle(filename)">
+            <Check v-if="selected.includes(filename)" /><Plus v-else />{{
+              selected.includes(filename) ? '已选择' : '选择文件'
+            }}
+          </button>
+        </div>
+      </template>
+      <div v-else-if="!warning" class="empty"><LoaderCircle class="spin" />正在读取…</div>
+    </template>
+    <template v-else>
+      <form class="search-field" @submit.prevent="search">
         <Search /><input
+          ref="input"
           v-model="term"
-          placeholder="筛选文件，回车搜代码"
-          aria-label="搜索项目文件与代码"
+          aria-label="搜索文件或代码"
+          placeholder="查找文件，按回车搜索代码"
           maxlength="80"
         />
-        <button type="button" v-if="term" aria-label="清空搜索" @click="term = ''"><X /></button>
+        <button type="button" class="icon" v-if="term" aria-label="清空搜索" @click="term = ''">
+          <X />
+        </button>
       </form>
-      <div v-if="term.trim()" class="search-scopes">
-        <button :aria-pressed="!results" @click="results = undefined">文件名 {{ filtered.length }}</button>
-        <button :aria-pressed="!!results" :disabled="term.trim().length < 2 || searching" @click="find">
-          {{ searching ? '搜索中…' : '搜索代码' }}
+      <div class="search-options" v-if="term.trim()">
+        <button :aria-pressed="!results" @click="showFiles">文件名 {{ filtered.length }}</button>
+        <button :aria-pressed="!!results" :disabled="finding || term.trim().length < 2" @click="search">
+          {{ finding ? '搜索中…' : '项目代码' }}
         </button>
       </div>
-      <div v-if="loading" class="loading"><span class="spinner" />读取目录…</div>
-      <div v-else-if="results" class="tree matches">
+      <div class="empty" v-if="loading"><LoaderCircle class="spin" />正在读取目录…</div>
+      <div class="tree matches" v-else-if="results">
         <small
-          >“{{ query }}” 匹配 {{ results.matches.length }} 个文件 · 检查 {{ results.scanned }} 个 · 跳过
-          {{ results.skipped }} 个</small
+          >命中 {{ results.matches.length }} 个文件，已检查 {{ results.scanned }} 个，跳过
+          {{ results.skipped }} 个{{ results.limited ? '，仅展示部分结果' : '' }}</small
         >
-        <p v-if="results.limited">达到搜索上限，当前仅展示部分结果。</p>
-        <div v-for="hit in results.matches" :key="hit.path" class="match">
-          <button :title="hit.path" @click="open(hit.path, Math.max(1, hit.lines[0] - 4), hit.lines[0])">
-            <FileCode2 /><span>{{ hit.path }}</span>
+        <section v-for="hit in results.matches" :key="hit.path">
+          <button
+            class="match"
+            :title="hit.path"
+            @click="open(hit.path, Math.max(1, hit.lines[0] - 4), hit.lines[0])"
+          >
+            <FileIcon :path="hit.path" />{{ hit.path }}
           </button>
-          <div>
-            <button v-for="n in hit.lines" :key="n" @click="open(hit.path, Math.max(1, n - 4), n)">
-              第 {{ n }} 行
+          <div class="hits">
+            <button
+              v-for="line in hit.lines"
+              :key="line"
+              @click="open(hit.path, Math.max(1, line - 4), line)"
+            >
+              第 {{ line }} 行
             </button>
           </div>
-        </div>
-        <p v-if="!results.matches.length">未在可搜索的内容中找到匹配。</p>
+        </section>
+        <div class="empty" v-if="!results.matches.length">未找到匹配的代码</div>
       </div>
-      <div v-else class="tree">
-        <p v-if="!tree.length">没有匹配的文件</p>
+      <div class="tree" v-else>
+        <p v-if="!tree.length" class="empty">没有匹配的文件</p>
         <div
           v-for="row in tree"
           :key="row.path"
-          :class="['entry', { current: row.path === filename }]"
-          :style="{ paddingLeft: 7 + Math.min(row.depth, 6) * 13 + 'px' }"
+          :style="{ paddingLeft: Math.min(row.depth, 8) * 15 + 'px' }"
+          class="tree-row"
         >
           <button
-            v-if="row.directory"
-            class="folder-row"
+            class="tree-dir"
+            v-if="row.folder"
+            :title="row.path"
             :aria-expanded="!collapsed.has(row.path)"
-            @click="toggleFolder(row.path)"
+            @click="fold(row.path)"
           >
             <ChevronRight v-if="collapsed.has(row.path)" /><ChevronDown v-else /><Folder /><span>{{
               row.name
             }}</span>
           </button>
           <template v-else>
-            <button class="file-row" :title="row.path" @click="open(row.path)">
-              <FileCode2 /><span>{{ row.name }}</span>
+            <button class="tree-file" :title="row.path" @click="open(row.path)">
+              <FileIcon :path="row.path" /><span>{{ row.name }}</span>
             </button>
             <input
               type="checkbox"
-              :checked="selected.includes(row.path)"
               :aria-label="'选取 ' + row.path"
-              @change="toggleFile(row.path)"
+              :checked="selected.includes(row.path)"
               :disabled="!selected.includes(row.path) && selected.length >= 12"
+              @change="toggle(row.path)"
             />
           </template>
         </div>
       </div>
-      <div class="scope-footer">
-        <button
-          v-if="selected.length"
-          class="scope-link"
-          :aria-pressed="selectedOnly"
-          @click="toggleSelectedOnly"
-        >
-          <Check />已选 {{ selected.length }} / 12
+      <div class="pane-footer">
+        <button class="text-btn" v-if="selected.length" :aria-pressed="selectedOnly" @click="restrict">
+          {{ selectedOnly ? '显示全部' : '已选 ' + selected.length + ' / 12' }}
         </button>
-        <span v-else>未勾选时使用全部可用文件</span>
-        <button v-if="selected.length" class="scope-link" @click="clearSelection">清空</button>
+        <small v-else>{{ catalog?.limited ? '已达到目录显示上限' : '勾选文件可限定提问范围' }}</small>
+        <button class="secondary" @click="emit('close')">完成</button>
       </div>
-    </section>
-    <section ref="previewPane" class="surface project-preview">
-      <header class="block-h">
-        <h2><CodeXml />源码预览</h2>
-        <button v-if="preview" class="scope-link" @click="toggleFile(filename)">
-          <Check v-if="selected.includes(filename)" /><Plus v-else />{{
-            selected.includes(filename) ? '已选入任务' : '选入任务'
-          }}
-        </button>
-        <span v-else class="detail-meta"><LockKeyhole />仅本机可见</span>
-      </header>
-      <div v-if="!filename" class="explorer-empty">
-        <span><FolderOpen /></span>
-        <h3>选择文件，查看源码</h3>
-        <p>点文件名在本机预览，勾选文件可限定分析范围。<br />也可以输入关键词，按回车跨文件搜索。</p>
-        <button class="secondary" :disabled="!canCreate" @click="emit('create')">
-          {{
-            active
-              ? '查看当前任务'
-              : selected.length
-                ? '分析已选的 ' + selected.length + ' 个文件'
-                : '从项目开始分析'
-          }}<ChevronRight />
-        </button>
-      </div>
-      <div class="notice error-box" v-else-if="previewError" role="alert">{{ previewError }}</div>
-      <div class="preview-content" v-else-if="preview">
-        <OutputText
-          :key="filename + preview.start"
-          kind="file"
-          :label="filename"
-          :text="preview.text"
-          :start="preview.start"
-          :highlight="highlight"
-        />
-        <div class="pager">
-          <span v-if="preview.total"
-            >第 {{ preview.start }}–{{ preview.end }} 行 / 共 {{ preview.total }} 行{{
-              preview.clipped ? ' · 长行已截取' : ''
-            }}</span
-          >
-          <span v-else>空文件</span>
-          <button
-            class="icon-btn"
-            aria-label="上一段"
-            :disabled="preview.start <= 1"
-            @click="turnPage(false)"
-          >
-            <ChevronLeft />
-          </button>
-          <button
-            class="icon-btn"
-            aria-label="下一段"
-            :disabled="preview.end >= preview.total"
-            @click="turnPage(true)"
-          >
-            <ChevronRight />
-          </button>
-        </div>
-      </div>
-      <div v-else class="loading"><span class="spinner" />正在读取…</div>
-    </section>
-  </div>
-  <p class="project-hint">
-    已过滤隐藏目录、常见密钥文件和依赖目录，单个文件上限 512 KB。{{
-      files?.limited ? '项目较大，当前仅列出部分文件。' : ''
-    }}真实分析前仍需核对发送范围。
-  </p>
+    </template>
+  </aside>
 </template>

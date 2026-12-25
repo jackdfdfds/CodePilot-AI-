@@ -6,14 +6,12 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import CONTEXT_LIMIT, MAX_CALLS, PRACTICE_ID, PROJECT, REQUEST_LIMIT
+from . import CONTEXT_LIMIT, MAX_CALLS, REQUEST_LIMIT
 
-Mode = Literal["recording", "replay", "demo", "deepseek"]
-Status = Literal["running", "waiting", "completed", "cancelled", "failed", "incomplete", "submitted"]
-Tool = Literal["list_files", "read_file", "search_code", "test", "edit", "submit", "inspect"]
+Status = Literal["running", "waiting", "completed", "cancelled", "failed", "incomplete"]
+Tool = Literal["list_files", "read_file", "search_code"]
 ActionStatus = Literal["queued", "waiting", "approved", "done", "failed", "rejected", "cancelled", "skipped"]
 ACTIVE = {"running", "waiting"}
-HISTORY = {"recording", "replay"}
 
 
 def uid() -> str:
@@ -47,7 +45,7 @@ class Workspace(Data):
     id: str
     name: str
     path: str
-    kind: Literal["practice", "local", "github"] = "local"
+    kind: Literal["local", "github"] = "local"
 
 
 class OpenWorkspace(Data):
@@ -57,6 +55,7 @@ class OpenWorkspace(Data):
 class Action(Data):
     id: str = Field(default_factory=uid)
     tool: Tool
+    scoped: bool = False
     label: str
     command: str
     file: str | None = None
@@ -89,17 +88,19 @@ class Round(Data):
 
 class RunHead(Data):
     id: str = Field(default_factory=uid)
-    mode: Mode
+    mode: str = "deepseek"
+    parent_id: str | None = None
     title: str
     status: Status
     created_at: str | None = None
     revision: int = 0
-    workspace_id: str = PRACTICE_ID
+    workspace_id: str = ""
 
 
 class Run(RunHead):
     goal: str
-    project: str = PROJECT
+    project: str = ""
+    allow_selected: bool = False
     model: str
     rounds: list[Round] = Field(default_factory=list)
     answer: str | None = None
@@ -119,13 +120,15 @@ class Run(RunHead):
 
 
 class CreateRequest(Data):
-    mode: Literal["demo", "deepseek"]
-    goal: str = Field(min_length=1, max_length=800)
+    mode: Literal["deepseek"] = "deepseek"
+    parent_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+    allow_selected: bool = False
+    goal: str = Field(min_length=1, max_length=4000)
     consent: bool = False
     request_id: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
     context: ContextPolicy = Field(default_factory=ContextPolicy)
     max_calls: int = Field(default=MAX_CALLS, ge=3, le=REQUEST_LIMIT)
-    workspace_id: str = Field(default=PRACTICE_ID, pattern=r"^(practice|[a-f0-9]{32})$")
+    workspace_id: str = Field(pattern=r"^[a-f0-9]{32}$")
     selected_files: list[str] = Field(default_factory=list, max_length=12)
 
 

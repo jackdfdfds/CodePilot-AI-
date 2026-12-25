@@ -1,10 +1,7 @@
-export type Mode = 'recording' | 'replay' | 'demo' | 'deepseek'
-export type Status =
-  'running' | 'waiting' | 'completed' | 'cancelled' | 'failed' | 'incomplete' | 'submitted'
-export type Tool = 'list_files' | 'read_file' | 'search_code' | 'test' | 'edit' | 'submit' | 'inspect'
+export type Status = 'running' | 'waiting' | 'completed' | 'cancelled' | 'failed' | 'incomplete'
+export type Tool = 'list_files' | 'read_file' | 'search_code'
 export type ActionStatus =
   'queued' | 'waiting' | 'approved' | 'done' | 'failed' | 'rejected' | 'cancelled' | 'skipped'
-export type Tone = 'ok' | 'error' | 'wait' | 'off' | 'active'
 
 export type Strategy = 'compact' | 'truncate' | 'full'
 export interface Policy {
@@ -20,17 +17,11 @@ export interface ContextStats {
   removed_turns: number
   detail: string
 }
-export interface Comparison {
-  policy: Policy
-  requests: number
-  context: ContextStats
-  summary: string | null
-}
 export interface Workspace {
   id: string
   name: string
   path: string
-  kind: 'practice' | 'local' | 'github'
+  kind: 'local' | 'github'
 }
 export interface Catalog {
   files: { path: string; size: number }[]
@@ -50,6 +41,7 @@ export interface Preview {
   total: number
 }
 export interface Action {
+  scoped: boolean
   query: string | null
   start_line: number | null
   end_line: number | null
@@ -78,13 +70,14 @@ export interface Round {
 export interface RunHead {
   workspace_id: string
   id: string
-  mode: Mode
+  parent_id: string | null
   title: string
   status: Status
   created_at: string | null
   revision: number
 }
 export interface Run extends RunHead {
+  allow_selected: boolean
   context: Policy | null
   selected_files: string[]
   max_calls: number
@@ -98,8 +91,7 @@ export interface Run extends RunHead {
 }
 export interface Setup {
   version: string
-  project: string
-  files: string[]
+  output_limit: number
   deepseek_enabled: boolean
   model: string
   max_calls: number
@@ -113,7 +105,8 @@ export interface NewTask {
   selected_files: string[]
   context: Policy
   max_calls: number
-  mode: 'demo' | 'deepseek'
+  parent_id: string | null
+  allow_selected: boolean
   goal: string
   consent: boolean
   request_id: string

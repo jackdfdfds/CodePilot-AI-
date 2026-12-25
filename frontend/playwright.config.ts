@@ -27,10 +27,14 @@ export default defineConfig({
     launchOptions: { executablePath: chrome },
   },
   webServer: {
-    command: python + ' run.py --offline --port ' + port,
+    command: python + ' -B backend/tests/browser_server.py ' + port,
     url: baseURL + '/api/bootstrap',
     cwd: root,
-    env: { CODEPILOT_DB: resolve(root, '.state', 'e2e-' + Date.now() + '.sqlite3'), DEEPSEEK_API_KEY: '' },
+    env: {
+      CODEPILOT_TEST_DB: resolve(root, '.state', 'e2e-' + Date.now() + '.sqlite3'),
+      CODEPILOT_TEST_BUILD: process.env.CODEPILOT_TEST_BUILD || resolve(root, 'frontend/dist'),
+      DEEPSEEK_API_KEY: '',
+    },
     reuseExistingServer: false,
     timeout: 20000,
   },

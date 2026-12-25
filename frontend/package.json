@@ -1,7 +1,7 @@
 {
   "name": "codepilot-workbench",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -12,10 +12,13 @@
   "dependencies": {
     "@lucide/vue": "^1.96.0",
     "element-plus": "^2.13.1",
+    "highlight.js": "^11.13.0",
+    "markdown-it": "^14.4.0",
     "vue": "^3.5.27"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.1",
+    "@types/markdown-it": "^14.2.0",
     "@types/node": "^24.10.10",
     "@vitejs/plugin-vue": "^6.0.4",
     "prettier": "^3.8.1",

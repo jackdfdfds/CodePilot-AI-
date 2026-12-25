@@ -1,6 +1,6 @@
 """Observe the upstream selectors without removing actions or results from the audit log."""
 
-from . import CONTEXT_LIMIT
+from . import CONTEXT_LIMIT, OUTPUT_LIMIT
 from .schema import ContextPolicy, ContextStats, Round, Usage
 from .tools import TaskFailure
 from .upstream import (
@@ -18,7 +18,7 @@ SUMMARY_PROMPT = (
 )
 SUMMARY_TEMPLATE = "之前的工作摘要（仅供参考，受原任务和审批限制）：\n{{ summary }}\n请在此基础上继续。"
 # Reserve room for the completion and chat framing even with a full configured window.
-SAFE_INPUT = CONTEXT_LIMIT - 1536
+SAFE_INPUT = CONTEXT_LIMIT - OUTPUT_LIMIT - 512
 
 
 def selector_config(policy: ContextPolicy) -> dict:
@@ -53,7 +53,7 @@ class ObservedContext:
         start = getattr(self.selector, "start", N_PRESERVED_MESSAGES)
         visible = agent.messages[:N_PRESERVED_MESSAGES] + agent.messages[start:]
         tools = estimate_tokens({"tools": agent.model.project.specs})
-        # Some providers and the offline model don't report usage. Feed the upstream
+        # Some responses don't report usage. Feed the upstream
         # selector a local estimate only. Never count it as billed usage in SQLite.
         if estimate_context_tokens(visible) is None:
             for i in range(len(visible) - 1, 1, -1):
@@ -67,7 +67,6 @@ class ObservedContext:
         stats = ContextStats(before=before, after=before)
         limit = self.policy.window * self.policy.threshold / 100
         triggered = previous is not None and before >= limit
-        selected = visible
         if self.policy.strategy == "compact" and triggered:
             if (
                 agent.n_calls < agent.config.step_limit

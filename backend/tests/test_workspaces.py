@@ -91,11 +91,11 @@ def test_register_search_filter_and_history(tmp_path, db):
         assert second["rounds"][0]["actions"][0]["result"] == "src/Main.java"
         approve(cli, path, second)
         final = await_run(cli, path, "completed")
-        assert "src/Main.java 已读取" in final["answer"] and "class Other" not in str(final)
+        assert "src/Main.java:1" in final["answer"] and "class Other" not in str(final)
     with local_client(db) as cli:
         bootstrap = cli.get("/api/bootstrap").json()
         assert bootstrap["runs"][0]["workspace_id"] == ws["id"]
-        assert bootstrap["workspaces"][0]["id"] == "practice" and len(bootstrap["workspaces"]) == 3
+        assert bootstrap["workspaces"] == [other, ws]
         assert cli.get(path).json() == final
 
 
@@ -143,7 +143,7 @@ def test_search_after_rejection_and_private_workspace_boundary(db, tmp_path):
 
     with local_client(db, key=KEY, transport=httpx.MockTransport(provider)) as cli:
         ws = add(cli, root)
-        path = create(cli, {**request_data("deepseek"), "workspace_id": ws["id"]})
+        path = create(cli, {**request_data(), "workspace_id": ws["id"]})
         first = await_run(cli, path)
         assert "src/Main.java" not in str(requests[0]) and "README.md" not in str(requests[0])
         cli.post(
@@ -261,7 +261,7 @@ def test_rejected_query_is_blocked_even_if_case_changes(db, tmp_path):
 
     with local_client(db, key=KEY, transport=httpx.MockTransport(provider)) as cli:
         ws = add(cli, root)
-        path = create(cli, {**request_data("deepseek"), "workspace_id": ws["id"]})
+        path = create(cli, {**request_data(), "workspace_id": ws["id"]})
         cli.post(pending_endpoint(path, await_run(cli, path)), json={"allow": False}).raise_for_status()
         run = await_run(cli, path, "completed")
         assert run["rounds"][1]["actions"][0]["status"] == "rejected"

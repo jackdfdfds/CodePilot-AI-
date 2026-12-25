@@ -7,29 +7,27 @@ from contextlib import suppress
 
 import httpx
 
-from . import PRACTICE_ID
 from .context import ObservedContext, selector_config
 from .providers import (
     MODEL_NAME,
     SYSTEM,
-    WORKSPACE_SYSTEM,
     BaseModelAdapter,
     DeepSeekModel,
-    OfflineModel,
     sensitive,
 )
 from .schema import Action, ContextPolicy, CreateRequest, Run, ServiceError, Usage
 from .store import Stopped, Store, interrupt
-from .tools import Practice, TaskFailure, tool_result
+from .tools import TaskFailure, tool_result
 from .upstream import DefaultAgent, Submitted
 from .workspaces import LocalProject
 
 
 class ReviewEnvironment:
-    def __init__(self, store: Store, task: str, project: Practice | LocalProject):
+    def __init__(self, store: Store, task: str, project: LocalProject, *, allow_selected: bool = False):
         self.store = store
         self.task = task
         self.project = project
+        self.allow_selected = allow_selected
         self.denials: list[str] = []
         self.blocked: set[tuple] = set()
 
@@ -42,12 +40,19 @@ class ReviewEnvironment:
                 op.status = "rejected"
                 op.feedback = "此前已拒绝，后端已拦截重复请求。"
             return {"output": tool_result(op)}
-        with self.store.update(self.task, "action.waiting", action_id) as task:
+        event = "action.approved_from_scope" if self.allow_selected else "action.waiting"
+        with self.store.update(self.task, event, action_id) as task:
             op = next(a for a in task.rounds[-1].actions if a.id == action_id)
-            op.status = "waiting"
-            task.status = "waiting"
-
-        self.store.wait_for_decision(self.task)
+            if self.allow_selected:
+                if not task.selected_files or set(task.selected_files) != set(self.project.files):
+                    raise TaskFailure("授权范围发生变化，已停止读取。")
+                op.status = "approved"
+                op.scoped = True
+            else:
+                op.status = "waiting"
+                task.status = "waiting"
+        if not self.allow_selected:
+            self.store.wait_for_decision(self.task)
         with self.store.changed:
             task = self.store.get(self.task)
             op = next(a for a in task.rounds[-1].actions if a.id == action_id)
@@ -83,7 +88,7 @@ class WorkbenchAgent(DefaultAgent):
         super().__init__(
             model,
             env,
-            system_template=SYSTEM if env.project.practice else WORKSPACE_SYSTEM,
+            system_template=SYSTEM,
             instance_template="{{task}}",
             step_limit=model.max_calls,
             cost_limit=0,
@@ -93,7 +98,8 @@ class WorkbenchAgent(DefaultAgent):
 
     def execute_actions(self, message: dict) -> list[dict]:
         plans = [Action.model_validate(a) for a in message["extra"]["actions"]]
-        event = "model.responded" if plans else "run.completed"
+        partial = bool(message["extra"].get("partial"))
+        event = "model.responded" if plans else ("run.incomplete" if partial else "run.completed")
         with self.env.store.update(self.env.task, event) as run:
             step = run.rounds[-1]
             step.actions = plans
@@ -102,8 +108,8 @@ class WorkbenchAgent(DefaultAgent):
             if not plans:
                 step.title = "生成分析结果"
                 run.answer = message["content"]
-                run.status = "completed"
-                run.exit_status = "Answered"
+                run.status = "incomplete" if partial else "completed"
+                run.exit_status = "Length" if partial else "Answered"
             elif len(plans) == 1:
                 step.title = plans[0].label
             else:
@@ -118,53 +124,59 @@ class WorkbenchAgent(DefaultAgent):
 
 
 class Runner:
-    def __init__(
-        self, store: Store, key: str, project: Practice, transport: httpx.BaseTransport | None = None
-    ):
+    def __init__(self, store: Store, key: str, transport: httpx.BaseTransport | None = None):
         self.store = store
         self.key = key
-        self.project = project
         self.transport = transport
 
     def start(self, req: CreateRequest) -> Run:
         self.check_text(req.goal)
-        if req.mode == "deepseek":
-            if not self.key:
-                raise ServiceError("请在后端设置 DEEPSEEK_API_KEY 并重启服务。", 409)
-            if not req.consent:
-                raise ServiceError("请先确认发送范围和模型费用。", 422)
+        if not self.key:
+            raise ServiceError("请在后端设置 DEEPSEEK_API_KEY 并重启服务。", 409)
+        if not req.consent:
+            raise ServiceError("请先确认发送范围和模型费用。", 422)
+        if req.allow_selected and not req.selected_files:
+            raise ServiceError("批量授权仅限本次明确选择的文件。", 422)
         if req.context.strategy == "truncate" and req.context.keep_ratio >= req.context.threshold:
             raise ServiceError("截断后的保留比例需要低于触发阈值。", 422)
-        project = self.project
-        if req.workspace_id != PRACTICE_ID:
-            workspace, root = self.store.workspace(req.workspace_id)
-            project = LocalProject(root, workspace.name, self.key, selected=req.selected_files)
-        elif req.selected_files:
-            raise ServiceError("练习项目使用固定的两个文件。", 422)
-        run, created = self.store.create(
-            req, MODEL_NAME if req.mode == "deepseek" else "OfflineModel", project.name
-        )
+        workspace, root = self.store.workspace(req.workspace_id)
+        project = LocalProject(root, workspace.name, self.key, selected=req.selected_files)
+        prompt = self.build_prompt(req)
+        run, created = self.store.create(req, MODEL_NAME, project.name)
         if created:
             threading.Thread(
-                target=self._drive, args=(run, project), name=f"run-{run.id[:8]}", daemon=True
+                target=self._drive, args=(run, project, prompt), name=f"run-{run.id[:8]}", daemon=True
             ).start()
         return run
+
+    def build_prompt(self, req: CreateRequest) -> str:
+        parts = []
+        if req.parent_id:
+            parent = self.store.get(req.parent_id)
+            if (
+                parent.workspace_id != req.workspace_id
+                or parent.status not in {"completed", "incomplete"}
+                or not parent.answer
+            ):
+                raise ServiceError("只能继续当前项目中已有回答的对话。", 422)
+            # Only the prior exchange is shared. Tool output and approvals never roll over.
+            last = {"question": parent.goal, "answer": parent.answer[-8000:]}
+            parts.append("上一轮问答（仅作参考）\n" + json.dumps(last, ensure_ascii=False))
+        if req.allow_selected:
+            parts.append("本次授权文件\n" + json.dumps(req.selected_files, ensure_ascii=False))
+        parts.append(req.goal.strip() if not parts else "当前问题\n" + req.goal.strip())
+        return "\n\n".join(parts)
 
     def check_text(self, value: str):
         if not value.strip() or sensitive(value, self.key):
             raise ServiceError("请填写有效文本，不要输入密钥或访问凭证。", 422)
 
-    def _drive(self, run: Run, project) -> None:
+    def _drive(self, run: Run, project: LocalProject, prompt: str) -> None:
         try:
-            model = (
-                DeepSeekModel(self.key, self.transport, project=project, max_calls=run.max_calls)
-                if run.mode == "deepseek"
-                else OfflineModel(project, run.max_calls)
-            )
-            agent = WorkbenchAgent(
-                model, ReviewEnvironment(self.store, run.id, project), run.context or ContextPolicy()
-            )
-            result = agent.run(run.goal)
+            model = DeepSeekModel(self.key, self.transport, project=project, max_calls=run.max_calls)
+            env = ReviewEnvironment(self.store, run.id, project, allow_selected=run.allow_selected)
+            agent = WorkbenchAgent(model, env, run.context or ContextPolicy())
+            result = agent.run(prompt)
             if result.get("exit_status") != "Answered":
                 raise TaskFailure("已达到调用上限，停止本次任务。")
             return

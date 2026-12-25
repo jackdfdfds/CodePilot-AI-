@@ -10,7 +10,6 @@ import httpx
 from fastapi import APIRouter
 from pydantic import Field
 
-from . import PRACTICE_ID, PROJECT, ROOT
 from .github import import_snapshot
 from .providers import sensitive
 from .schema import Data, OpenWorkspace, ServiceError, Workspace
@@ -78,8 +77,6 @@ def workspace_routes(app, secret: str, database: Path, source_transport: httpx.B
         if sensitive(data.path, secret):
             raise ServiceError("请勿提交包含凭证的路径。", 422)
         root = check_root(data.path)
-        if root == (ROOT / PROJECT).resolve():
-            return app.state.store.workspaces()[0]
         LocalProject(root, root.name, secret)
         return app.state.store.register(root)
 
@@ -96,8 +93,6 @@ def workspace_routes(app, secret: str, database: Path, source_transport: httpx.B
             import_lock.release()
 
     def project(workspace_id: str) -> LocalProject:
-        if workspace_id == PRACTICE_ID:
-            raise ServiceError("内置练习请直接使用示例回放或新建任务。", 422)
         workspace, root = app.state.store.workspace(workspace_id)
         return LocalProject(root, workspace.name, secret)
 

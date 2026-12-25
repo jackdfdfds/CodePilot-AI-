@@ -1,36 +1,20 @@
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from codepilot.samples import samples
-from codepilot.tools import FILES, Practice, TaskFailure, parse_tool
-from conftest import URL, approve, await_run, create, local_client, pending_endpoint, request_data
+from codepilot.tools import TaskFailure
+from conftest import FILES, URL, approve, await_run, create, local_client, pending_endpoint, request_data
 from starlette.websockets import WebSocketDisconnect
 
 
-def test_replays_are_inert_and_sanitized(client):
-    repair, real = samples()
-    assert (len(real.rounds), sum(len(s.actions) for s in real.rounds)) == (8, 9)
-    assert real.exit_status is None and real.status == "incomplete"
-    assert [a.file for a in real.rounds[1].actions] == list(FILES)
-    assert sum(step.usage.prompt for step in real.rounds) == 16235
-    assert all(s.actions[0].result == "" and s.actions[0].warning for s in real.rounds[5:7])
-    assert real.rounds[7].actions[0].result
-    assert repair.status == "submitted" and len(repair.rounds) == 6
-    assert not repair.rounds[2].actions and "FormatError" in repair.rounds[2].warning
-    assert [repair.rounds[n].actions[0].returncode for n in (0, 4, 5)] == [1, 0, None]
-    assert all(r.usage is None for r in repair.rounds)
-    for run in [repair, real]:
-        path = "/api/runs/" + run.id
-        response = client.get(path)
-        assert response.json() == run.model_dump()
-        assert not any(
-            key in response.text.lower()
-            for key in ["users\\\\", "d:\\\\", ".exe", "bearer ", "api_key", "reasoning_content", "sk-"]
-        )
-        assert client.post(path + "/cancel", json={}).status_code == 409
-        op_id = run.rounds[0].actions[0].id
-        assert client.post(path + "/actions/" + op_id, json={"allow": True}).status_code == 409
-        assert client.get(path + "/events").json() == []
+def test_empty_workbench_requires_an_actual_project(client):
+    bootstrap = client.get("/api/bootstrap").json()
+    assert bootstrap["workspaces"] == [] and bootstrap["runs"] == []
+    assert bootstrap["output_limit"] == 3072
+    for route in ["/api/context/comparison", "/api/runs/sample-repair", "/api/runs/sample-analysis"]:
+        assert client.get(route).status_code == 404
+    for invalid in [request_data(mode="demo"), request_data(workspace_id="practice"), {}]:
+        assert client.post("/api/runs", json=invalid).status_code == 422
+    assert client.get("/api/bootstrap").json() == bootstrap
 
 
 def test_approval_feedback_and_idempotence(client):
@@ -38,7 +22,7 @@ def test_approval_feedback_and_idempotence(client):
     path = create(client, data)
     run = await_run(client, path)
     assert create(client, data) == path
-    assert client.post("/api/runs", json=request_data()).status_code == 409
+    assert client.post("/api/runs", json=request_data(workspace_id=data["workspace_id"])).status_code == 409
     assert client.post("/api/runs", json={**data, "goal": "另一个任务"}).status_code == 409
     endpoint = pending_endpoint(path, run)
     assert client.post(path + "/actions/not-an-action", json={"allow": True}).status_code == 404
@@ -118,9 +102,14 @@ def test_resume_websocket_without_reexecution(client):
         assert sum(e["kind"] == "action.executed" for e in update["events"]) == 1
 
 
+def test_no_key_does_not_run_a_request(db):
+    with local_client(db, key="") as client:
+        assert client.get("/api/bootstrap").json()["deepseek_enabled"] is False
+        assert client.post("/api/runs", json=request_data()).status_code == 409
+
+
 def test_same_origin_and_no_credentials_in_errors(client):
-    data = request_data("deepseek")
-    assert client.post("/api/runs", json=data).status_code == 409
+    data = request_data()
     assert (
         client.post("/api/runs", json=data, headers={"Origin": "https://foreign.invalid"}).status_code == 403
     )
@@ -155,14 +144,14 @@ def test_same_origin_and_no_credentials_in_errors(client):
         ("read_file", {"file": []}),
     ],
 )
-def test_unauthorized_tools(name, args):
-    with pytest.raises(TaskFailure, match="未开放"):
-        parse_tool(name, args)
+def test_unauthorized_tools(project, name, args):
+    with pytest.raises(TaskFailure, match="范围"):
+        project.plan(name, args)
 
 
-def test_changed_content_cannot_be_exported(tmp_path):
-    path = tmp_path / "range_parser.py"
+def test_changed_content_cannot_be_exported(project):
+    path = project.root / FILES[0]
+    op = project.plan("read_file", {"file": path.name})
     path.write_text("private content", encoding="utf-8")
-    op = parse_tool("read_file", {"file": path.name})
-    with pytest.raises(TaskFailure, match="不一致"):
-        Practice(tmp_path).observe(op)
+    with pytest.raises(TaskFailure, match="变化"):
+        project.observe(op)

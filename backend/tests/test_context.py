@@ -13,21 +13,6 @@ def policy(strategy="compact"):
     return {"strategy": strategy, "window": 1024, "threshold": 70, "keep_ratio": 40}
 
 
-def test_comparison_is_offline_without_accessing_workspace(client, monkeypatch):
-    from codepilot.comparison import compare
-    from codepilot.tools import Practice
-
-    compare.cache_clear()
-    monkeypatch.setattr(Practice, "observe", lambda *_: pytest.fail("comparison read a workspace file"))
-    start = client.get("/api/bootstrap").json()
-    data = client.get("/api/context/comparison").json()
-    assert [v["context"]["effect"] for v in data] == ["none", "truncate", "compact"]
-    assert [v["requests"] for v in data] == [3, 3, 4]
-    assert len({v["context"]["before"] for v in data}) == 1
-    assert data[-1]["summary"] and "def parse_ranges" not in str(data)
-    assert start == client.get("/api/bootstrap").json()
-
-
 def expensive(*calls):
     obj = json.loads(reply(calls=list(calls)).content)
     obj["usage"] = {"prompt_tokens": 61000, "completion_tokens": 100}
@@ -47,7 +32,7 @@ def test_real_usage_triggers_original_compact_and_keeps_the_log(db):
         return reply("分析完成。")
 
     with local_client(db, key=KEY, transport=httpx.MockTransport(provider)) as client:
-        path = create(client, request_data("deepseek"))
+        path = create(client, request_data())
         approve(client, path, await_run(client, path))
         run = await_run(client, path, "completed")
         assert run["context"]["strategy"] == "compact"
@@ -72,11 +57,16 @@ def test_real_usage_triggers_original_compact_and_keeps_the_log(db):
 
 
 @pytest.mark.parametrize(
-    ("strategy", "effect", "count"),
-    [("full", "none", 3), ("compact", "compact", 4), ("truncate", "truncate", 3)],
+    ("strategy", "effect", "count", "keep_ratio"),
+    [
+        ("full", "none", 3, 40),
+        ("compact", "compact", 4, 40),
+        ("truncate", "truncate", 3, 10),
+        ("truncate", "skipped", 3, 65),
+    ],
 )
-def test_offline_selector_does_not_invent_billed_usage(client, strategy, effect, count):
-    path = create(client, {**request_data(), "context": policy(strategy)})
+def test_selector_uses_provider_counts_and_retains_tool_history(client, strategy, effect, count, keep_ratio):
+    path = create(client, request_data(context={**policy(strategy), "keep_ratio": keep_ratio}))
     rev = 0
     for _ in range(3):
         waiting = await_run(client, path, revision=rev)
@@ -85,10 +75,10 @@ def test_offline_selector_does_not_invent_billed_usage(client, strategy, effect,
     run = await_run(client, path, "completed")
     stats = run["rounds"][-1]["context"]
     assert len(run["rounds"]) == count and stats["effect"] == effect
-    assert (stats["before"] > stats["after"]) == (strategy != "full")
-    assert all(not s["usage"] for s in run["rounds"])
+    assert (stats["before"] > stats["after"]) == (effect in {"compact", "truncate"})
+    assert all(s["usage"] for s in run["rounds"])
     assert len([a for step in run["rounds"] for a in step["actions"]]) == 3
-    assert "第 16 行" in run["answer"]
+    assert "分析结果" in run["answer"]
 
 
 @pytest.mark.parametrize("strategy", ["compact", "truncate"])
@@ -109,7 +99,7 @@ def test_reserved_last_answer_falls_back_to_whole_turns(db, strategy):
     with local_client(db, key=KEY, transport=httpx.MockTransport(provider)) as client:
         path = create(
             client,
-            {**request_data("deepseek"), "context": {**policy(strategy), "keep_ratio": 10}, "max_calls": 3},
+            {**request_data(), "context": {**policy(strategy), "keep_ratio": 10}, "max_calls": 3},
         )
         rev = 0
         for _ in range(3):
@@ -141,7 +131,7 @@ def test_rejected_file_remains_blocked_across_summaries(db):
         return reply("没有读取")
 
     with local_client(db, key=KEY, transport=httpx.MockTransport(provider)) as client:
-        path = create(client, request_data("deepseek"))
+        path = create(client, request_data())
         client.post(
             pending_endpoint(path, await_run(client, path)), json={"allow": False, "feedback": "禁止读取实现"}
         ).raise_for_status()
@@ -152,14 +142,14 @@ def test_rejected_file_remains_blocked_across_summaries(db):
         assert not any(e["kind"] == "action.executed" for e in client.get(path + "/events").json())
 
 
-def test_summary_cannot_call_tools_or_bypass_shared_budget():
+def test_summary_cannot_call_tools_or_bypass_shared_budget(project):
     payloads = []
 
     def provider(req):
         payloads.append(json.loads(req.content))
         return reply(calls=[call(1, "list_files")])
 
-    model = DeepSeekModel(KEY, httpx.MockTransport(provider))
+    model = DeepSeekModel(KEY, httpx.MockTransport(provider), project=project)
     with pytest.raises(TaskFailure, match="工具"):
         model.query_text([])
     model.query([])
@@ -183,16 +173,17 @@ def test_cancel_mid_summary_never_dispatches_next_request(db):
         return reply("取消后到达的摘要")
 
     with local_client(db, key=KEY, transport=httpx.MockTransport(provider)) as client:
-        path = create(client, request_data("deepseek"))
+        path = create(client, request_data())
         approve(client, path, await_run(client, path))
         assert started.wait(3)
         cancelled = client.post(path + "/cancel", json={}).json()
         release.set()
         assert finished.wait(3)
         other = create(client)
-        await_run(client, other)
+        await_run(client, other, "completed")
         assert client.get(path).json() == cancelled
-        assert len(attempts) == 2 and "取消后到达" not in str(cancelled)
+        assert len(attempts) == 3 and "取消后到达" not in str(cancelled)
+        assert "上一轮问答" not in str(json.loads(attempts[-1].content))
 
 
 @pytest.mark.parametrize(
@@ -230,7 +221,7 @@ def test_missing_provider_usage_uses_estimate_only_to_select_input(db):
         return httpx.Response(200, json=raw)
 
     with local_client(db, key=KEY, transport=httpx.MockTransport(provider)) as cli:
-        path = create(cli, {**request_data("deepseek"), "context": policy()})
+        path = create(cli, {**request_data(), "context": policy()})
         first = await_run(cli, path)
         approve(cli, path, first)
         approve(cli, path, await_run(cli, path, revision=first["revision"]))
@@ -251,7 +242,7 @@ def test_over_capacity_full_stops_before_dispatch(db):
         return httpx.Response(200, json=raw)
 
     with local_client(db, key=KEY, transport=httpx.MockTransport(provider)) as cli:
-        path = create(cli, {**request_data("deepseek"), "context": policy("full")})
+        path = create(cli, {**request_data(), "context": policy("full")})
         approve(cli, path, await_run(cli, path))
         run = await_run(cli, path, "failed")
         assert len(payloads) == 1 and "超出模型容量" in run["error"]
@@ -272,7 +263,7 @@ def test_back_to_back_compactions_reuse_summary_and_respect_budget(db):
         }[len(payloads)]
 
     with local_client(db, key=KEY, transport=httpx.MockTransport(provider)) as cli:
-        path = create(cli, {**request_data("deepseek"), "max_calls": 5})
+        path = create(cli, {**request_data(), "max_calls": 5})
         first = await_run(cli, path)
         approve(cli, path, first)
         approve(cli, path, await_run(cli, path, revision=first["revision"]))

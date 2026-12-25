@@ -3,9 +3,8 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = "1.1.0"
-PROJECT = "examples/buggy_app"
+VERSION = "1.2.0"
 MAX_CALLS = 4
 REQUEST_LIMIT = 12
 CONTEXT_LIMIT = 65_536
-PRACTICE_ID = "practice"
+OUTPUT_LIMIT = 3_072

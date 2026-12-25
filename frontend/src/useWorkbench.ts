@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import type { NewTask, Run, RunHead, Setup, Workspace } from './types'
-import { isActive } from './present'
+import { isActive, missingText } from './present'
 
 export async function request<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch('/api/' + path, {
@@ -19,149 +19,154 @@ export async function request<T>(path: string, body?: unknown): Promise<T> {
 export function useWorkbench() {
   const setup = shallowRef<Setup>()
   const heads = shallowRef<RunHead[]>([])
+  const spaces = shallowRef<Workspace[]>([])
   const active = computed(() => heads.value.find(isActive))
   const current = shallowRef<Run>()
-  const spaces = shallowRef<Workspace[]>([])
-  const spaceId = ref('practice')
+  const previous = shallowRef<Run[]>([])
+  const spaceId = ref('')
   const workspace = computed(() => spaces.value.find((w) => w.id === spaceId.value))
-  const selectedFiles = ref<string[]>([])
-  const browsing = ref(false)
   const online = ref(false)
   const error = ref('')
   const busy = ref(false)
+  const loading = ref(false)
   const openId = ref('')
+  const selectedFiles = ref<string[]>([])
+  const selectionKey = () => 'cp.files.' + spaceId.value + '.' + openId.value
+  const index = computed(() => new Map(heads.value.map((h) => [h.id, h])))
+  const conversations = computed(() => {
+    const parents = new Set(heads.value.map((h) => h.parent_id))
+    return heads.value.filter((h) => !parents.has(h.id))
+  })
+  function threadTitle(leaf: RunHead) {
+    let head = leaf
+    for (let i = 0; head.parent_id && i < 100; i++) {
+      const parent = index.value.get(head.parent_id)
+      if (!parent) break
+      head = parent
+    }
+    return head.title
+  }
   let cursor = 0
   let socket: WebSocket | undefined
   let retryTimer: number | undefined
   let disposed = false
   let reconnectDelay = 600
-
-  function report(reason: unknown) {
-    error.value =
-      reason instanceof TypeError
-        ? '本地服务暂时无法访问，正在重新连接。'
-        : reason instanceof Error
-          ? reason.message
-          : '网络连接异常。'
-  }
-
-  function accept(snapshot: Run) {
-    const idx = heads.value.findIndex((h) => h.id === snapshot.id)
-    if (idx >= 0 && heads.value[idx].revision > snapshot.revision) return
-    const head: RunHead = {
-      workspace_id: snapshot.workspace_id,
-      id: snapshot.id,
-      title: snapshot.title,
-      mode: snapshot.mode,
-      created_at: snapshot.created_at,
-      status: snapshot.status,
-      revision: snapshot.revision,
-    }
-    heads.value = idx < 0 ? [head, ...heads.value] : heads.value.map((h) => (h.id === head.id ? head : h))
-    if (snapshot.id === openId.value) {
-      setWorkspace(snapshot.workspace_id, snapshot.selected_files)
-      current.value = snapshot
-    }
-  }
-
+  let ticket = 0
+  let initialized = false
   function selectFiles(files: string[]) {
     selectedFiles.value = files
-    // Keep the current draft scoped to this browser tab, never store file contents here.
-    sessionStorage.setItem('codepilot.scope:' + spaceId.value, JSON.stringify(files))
+    sessionStorage.setItem(selectionKey(), JSON.stringify(files))
   }
-  function setWorkspace(id: string, initial: string[] = []) {
-    if (spaceId.value === id) return
-    spaceId.value = id
-    localStorage.setItem('codepilot.workspace', id)
-    if (id === 'practice') {
-      selectedFiles.value = []
-      return
-    }
-    const raw = sessionStorage.getItem('codepilot.scope:' + id)
-    let saved: unknown
+  function restore(initial: string[] = []) {
     try {
-      saved = raw && JSON.parse(raw)
+      const raw = JSON.parse(sessionStorage.getItem(selectionKey()) || 'null')
+      selectedFiles.value =
+        Array.isArray(raw) && raw.every((f) => typeof f === 'string') ? raw : initial.slice()
     } catch {
-      saved = undefined
+      selectedFiles.value = initial.slice()
     }
-    selectFiles(Array.isArray(saved) && saved.every((f) => typeof f === 'string') ? saved : initial)
   }
-
-  function browse(space: Workspace) {
-    if (!spaces.value.some((w) => w.id === space.id)) spaces.value = [...spaces.value, space]
-    setWorkspace(space.id)
+  function setLocation(id: string, run = '') {
+    spaceId.value = id
+    openId.value = run
+    if (id) localStorage.setItem('codepilot.workspace', id)
+    const target = new URL(window.location.href)
+    target.searchParams.delete('run')
+    target.searchParams.delete('workspace')
+    if (run) target.searchParams.set('run', run)
+    else if (id) target.searchParams.set('workspace', id)
+    history.replaceState(null, '', target)
+  }
+  function browse(space?: Workspace) {
+    if (space && !spaces.value.some((w) => w.id === space.id)) spaces.value = [space, ...spaces.value]
+    ticket++
+    loading.value = false
     error.value = ''
-    if (space.kind === 'practice') {
-      void choose('sample-repair')
-      return
-    }
-    openId.value = ''
     current.value = undefined
-    browsing.value = true
-    const location = new URL(window.location.href)
-    location.searchParams.delete('run')
-    location.searchParams.set('workspace', space.id)
-    history.replaceState(null, '', location)
+    previous.value = []
+    setLocation(space?.id || '')
+    restore()
   }
-
-  function load(id: string) {
-    return request<Run>('runs/' + encodeURIComponent(id)).then(accept)
+  function accept(run: Run) {
+    const i = heads.value.findIndex((h) => h.id === run.id)
+    if (i >= 0 && heads.value[i].revision > run.revision) return
+    const { id, title, workspace_id, parent_id, status, created_at, revision } = run
+    const head = { id, title, workspace_id, parent_id, status, created_at, revision }
+    heads.value = i < 0 ? [head, ...heads.value] : heads.value.map((h) => (h.id === id ? head : h))
+    if (id === openId.value) current.value = run
   }
-
+  const load = (id: string) => request<Run>('runs/' + encodeURIComponent(id))
   async function choose(id: string, snapshot?: Run) {
-    browsing.value = false
-    openId.value = id
+    const n = ++ticket
+    const head = snapshot || index.value.get(id)
+    if (!head) return
+    setLocation(spaces.value.find((w) => w.id === head.workspace_id)?.id || '', id)
     error.value = ''
-    if (current.value?.id !== id) current.value = undefined
-    const location = new URL(window.location.href)
-    location.searchParams.delete('workspace')
-    location.searchParams.set('run', id)
-    history.replaceState(null, '', location)
+    loading.value = true
+    current.value = undefined
+    previous.value = []
     try {
-      if (snapshot) accept(snapshot)
-      if (!current.value) await load(id)
-    } catch (reason) {
-      report(reason)
+      let run = snapshot || (await load(id))
+      if (n !== ticket) return
+      if ((index.value.get(id)?.revision ?? 0) > run.revision && !current.value) {
+        run = await load(id)
+        if (n !== ticket) return
+      }
+      accept(run)
+      restore(run.selected_files)
+      const list: Run[] = []
+      let parent = run.parent_id
+      while (parent && list.length < 20) {
+        const prior = await load(parent)
+        if (n !== ticket) return
+        if (prior.workspace_id !== run.workspace_id) break
+        list.unshift(prior)
+        parent = prior.parent_id
+      }
+      previous.value = list
+    } catch (e) {
+      if (n === ticket) error.value = missingText(e)
+    } finally {
+      if (n === ticket) loading.value = false
     }
   }
-
   function reconnect() {
     online.value = false
     if (disposed) return
     window.clearTimeout(retryTimer)
     retryTimer = window.setTimeout(connect, reconnectDelay)
-    reconnectDelay = Math.min(5000, reconnectDelay * 1.7)
+    reconnectDelay = Math.min(5500, reconnectDelay * 1.7)
   }
-
   async function connect() {
     if (disposed) return
     try {
       const data = await request<Setup>('bootstrap')
       if (disposed) return
       setup.value = data
+      heads.value = data.runs
       spaces.value = data.workspaces
       cursor = data.cursor
-      heads.value = data.runs
       const params = new URL(window.location.href).searchParams
       const target = openId.value || params.get('run')
       const saved = spaces.value.find(
         (w) => w.id === (params.get('workspace') || localStorage.getItem('codepilot.workspace')),
       )
-      if (target && data.runs.some((h) => h.id === target)) {
-        openId.value = target
-        await load(target)
-      } else if (saved && saved.kind !== 'practice' && (params.has('workspace') || !active.value)) {
-        browse(saved)
-      } else {
-        await choose(active.value?.id || 'sample-repair')
-      }
+      if (!initialized) {
+        initialized = true
+        if (target && index.value.has(target)) await choose(target)
+        else if (active.value && !params.has('workspace')) await choose(active.value.id)
+        else browse(saved || spaces.value[0])
+      } else if (target && index.value.has(target)) {
+        if (current.value?.id === target) accept(await load(target))
+        else await choose(target)
+      } else if (!workspace.value && spaces.value.length) browse(saved || spaces.value[0])
       if (disposed) return
       const ws = new WebSocket('ws://' + window.location.host + '/api/updates?after=' + cursor)
       socket = ws
       ws.onopen = () => {
         online.value = true
         reconnectDelay = 600
-        error.value = ''
+        if (error.value.includes('本地服务')) error.value = ''
       }
       ws.onerror = () => ws.close()
       ws.onclose = reconnect
@@ -170,63 +175,77 @@ export function useWorkbench() {
         if (packet.cursor <= cursor || socket !== ws) return
         cursor = packet.cursor
         try {
-          await Promise.all(Array.from(new Set(packet.events.map((e) => e.run_id)), load))
-          if (heads.value.some((h) => !spaces.value.some((w) => w.id === h.workspace_id))) {
+          await Promise.all(
+            [...new Set(packet.events.map((e) => e.run_id))].map((id) => load(id).then(accept)),
+          )
+          if (
+            heads.value.some(
+              (h) => h.workspace_id.length === 32 && !spaces.value.some((w) => w.id === h.workspace_id),
+            )
+          ) {
             spaces.value = await request<Workspace[]>('workspaces')
           }
         } catch {
           ws.close()
         }
       }
-    } catch (err) {
-      report(err)
+    } catch (e) {
+      error.value = missingText(e)
       reconnect()
     }
   }
-
   async function send(path: string, body: unknown, creating = false) {
     if (busy.value) return false
     busy.value = true
     error.value = ''
     try {
-      const task = await request<Run>(path, body)
-      if (creating) await choose(task.id, task)
-      else accept(task)
+      const run = await request<Run>(path, body)
+      if (creating) {
+        // A socket notification can beat the POST response. Keep the latest snapshot.
+        const previousSelection = openId.value ? '' : selectionKey()
+        await choose(run.id, run)
+        if (previousSelection) sessionStorage.removeItem(previousSelection)
+      } else accept(run)
       return true
-    } catch (err) {
-      report(err)
-      if (current.value) await load(current.value.id).catch(report)
+    } catch (e) {
+      error.value = missingText(e)
+      if (current.value)
+        await load(current.value.id)
+          .then(accept)
+          .catch(() => {})
       return false
     } finally {
       busy.value = false
     }
   }
-
   onMounted(connect)
   onBeforeUnmount(() => {
     disposed = true
     window.clearTimeout(retryTimer)
     socket?.close()
   })
-
   return {
-    workspace,
-    spaces,
-    browse,
-    browsing,
-    selectedFiles,
-    selectFiles,
     setup,
-    current,
     heads,
+    spaces,
     active,
+    current,
+    previous,
+    workspace,
     online,
     error,
     busy,
+    loading,
+    openId,
+    selectedFiles,
+    conversations,
+    threadTitle,
+    selectFiles,
+    browse,
     choose,
     create: (data: NewTask) => send('runs', data, true),
-    decide: (task: string, action: string, allow: boolean, feedback: string) =>
-      send('runs/' + task + '/actions/' + action, { allow, feedback }),
+    decide: (id: string, action: string, allow: boolean, feedback: string) =>
+      send('runs/' + id + '/actions/' + action, { allow, feedback }),
     cancel: (id: string) => send('runs/' + id + '/cancel', {}),
   }
 }

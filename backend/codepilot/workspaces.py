@@ -165,7 +165,6 @@ def sources(root: Path) -> Iterator[tuple[str, os.stat_result]]:
 
 
 class LocalProject:
-    practice = False
     specs = WORKSPACE_TOOLS
 
     def __init__(self, root: Path, name: str, key: str, *, selected: list[str] | None = None):

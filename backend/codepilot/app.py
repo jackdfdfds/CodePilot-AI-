@@ -13,13 +13,11 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import MAX_CALLS, PROJECT, REQUEST_LIMIT, ROOT, VERSION
+from . import MAX_CALLS, OUTPUT_LIMIT, REQUEST_LIMIT, ROOT, VERSION
 from .agent import Runner
-from .comparison import compare
 from .providers import MODEL_NAME
 from .schema import CreateRequest, Decision, Run, ServiceError
 from .store import Store, single_runner
-from .tools import FILES, Practice
 from .workspace_api import workspace_routes
 
 
@@ -34,9 +32,9 @@ def create_app(
     *,
     db_path: Path | None = None,
     key: str | None = None,
-    project: Practice | None = None,
     transport: httpx.BaseTransport | None = None,
     source_transport: httpx.BaseTransport | None = None,
+    static_path: Path | None = None,
 ) -> FastAPI:
     database = db_path or Path(os.getenv("CODEPILOT_DB") or ROOT / ".state" / "workbench.sqlite3")
     secret = (key if key is not None else os.getenv("DEEPSEEK_API_KEY", "")).strip()
@@ -51,7 +49,7 @@ def create_app(
         loop = asyncio.get_running_loop()
         with single_runner(database):
             app.state.store = Store(database, lambda: loop.call_soon_threadsafe(publish))
-            app.state.runner = Runner(app.state.store, secret, project or Practice(), transport)
+            app.state.runner = Runner(app.state.store, secret, transport)
             try:
                 yield
             finally:
@@ -94,17 +92,12 @@ def create_app(
         return {
             **app.state.store.bootstrap(),
             "version": VERSION,
-            "project": PROJECT,
-            "files": list(FILES),
+            "output_limit": OUTPUT_LIMIT,
             "deepseek_enabled": bool(secret),
             "model": MODEL_NAME,
             "max_calls": MAX_CALLS,
             "request_limit": REQUEST_LIMIT,
         }
-
-    @app.get("/api/context/comparison")
-    def comparison():
-        return compare()
 
     @app.get("/api/runs/{run_id}")
     def read_run(run_id: str) -> Run:
@@ -161,7 +154,7 @@ def create_app(
             sender.cancel()
             await asyncio.gather(sender, return_exceptions=True)
 
-    dist = ROOT / "frontend" / "dist"
+    dist = static_path or ROOT / "frontend" / "dist"
     if dist.is_dir():
         app.mount("/", StaticFiles(directory=dist, html=True), name="workbench")
     return app
