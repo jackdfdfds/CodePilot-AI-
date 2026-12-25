@@ -139,7 +139,7 @@ def create_app(
 
     @app.post("/api/conversations/restore")
     def restore_conversation(data: RestoreRequest):
-        return app.state.store.restore_conversation(data.token)
+        return app.state.store.restore_conversation(data.token, data.also)
 
     @app.get("/api/runs/{run_id}")
     def read_run(run_id: str) -> Run:
@@ -165,7 +165,7 @@ def create_app(
         return app.state.store.events(after, run_id)
 
     @app.websocket("/api/updates")
-    async def updates(ws: WebSocket, after: int = 0, history: int | None = None):
+    async def updates(ws: WebSocket, after: int = 0, history: int | None = None, stream: bool = False):
         if not same_origin(ws.headers, required=True) or after < 0:
             await ws.close(code=1008)
             return
@@ -177,6 +177,8 @@ def create_app(
 
         async def pump():
             nonlocal cursor, version
+            request = None
+            sent = 0
             while True:
                 signal.clear()
                 if version != app.state.store.history_version:
@@ -190,10 +192,36 @@ def create_app(
                         }
                     )
                     continue
+                # Drain durable events before the first delta of a new request.
+                # Each socket owns its offset, so a reconnect gets the entire
+                # current draft without replaying the upstream model request.
+                live = app.state.store.live_answer() if stream else None
+                if live and request == (live.run_id, live.revision):
+                    if len(live.text) == sent:
+                        await signal.wait()
+                        continue
+                    reset = not sent or not live.text
+                    await ws.send_json(
+                        {
+                            "type": "answer",
+                            "run_id": live.run_id,
+                            "revision": live.revision,
+                            "reset": reset,
+                            "delta": live.text[sent:],
+                        }
+                    )
+                    sent = len(live.text)
+                    # Coalesce fast bursts without delaying the first character.
+                    await asyncio.sleep(0.025)
+                    continue
                 batch = app.state.store.events(cursor)
                 if batch:
                     cursor = batch[-1]["cursor"]
                     await ws.send_json({"type": "events", "events": batch, "cursor": cursor})
+                    continue
+                if live:
+                    request = (live.run_id, live.revision)
+                    sent = 0
                     continue
                 await signal.wait()
 

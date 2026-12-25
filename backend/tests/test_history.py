@@ -116,3 +116,26 @@ def test_cancel_then_delete_cannot_recreate_runs_from_late_workers(client):
     assert restore(client, deletion).status_code == 200
     assert client.get(path).json()["status"] == "cancelled"
     assert client.get(path + "/events").json()[-1]["kind"] == "run.cancelled"
+
+
+def test_restore_recent_group_in_one_history_update_without_other_tabs_or_expired_items(client):
+    gone = finished(client, "直接回答 过期")
+    sibling = finished(client, "直接回答 另一个标签页")
+    root = finished(client, "直接回答 分支")
+    left = finished(client, "分支左", root)
+    right = finished(client, "分支右", root)
+    expired = remove(client, gone)["token"]
+    separate = remove(client, sibling)
+    first = remove(client, left)["token"]
+    second = remove(client, right)
+    store = client.app.state.store
+    with store.changed, store.db:
+        store.db.execute("UPDATE removed_turns SET expires=0 WHERE token=?", (expired,))
+    endpoint = "/api/conversations/restore"
+    assert client.post(endpoint, json={"token": first, "also": ["invalid"]}).status_code == 422
+    data = {"token": expired, "also": [first, second["token"], first]}
+    response = client.post(endpoint, json=data).json()
+    assert response["history_version"] == second["history_version"] + 1
+    assert ids(response) == [right, left, root]
+    assert client.post(endpoint, json=data).status_code == 410
+    assert ids(restore(client, separate).json()) == [right, left, root, sibling]

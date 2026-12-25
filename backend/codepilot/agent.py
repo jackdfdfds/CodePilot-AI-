@@ -12,6 +12,7 @@ from .context import ObservedContext, selector_config
 from .providers import SYSTEM, BaseModelAdapter, ProviderModel
 from .schema import Action, ContextPolicy, CreateRequest, Run, ServiceError, Usage
 from .store import Stopped, Store, interrupt
+from .streaming import StreamInterrupted
 from .tools import TaskFailure, tool_result
 from .upstream import DefaultAgent, Submitted
 from .workspaces import LocalProject
@@ -197,7 +198,13 @@ class Runner:
 
     def _drive(self, run: Run, project: LocalProject, prompt: str, target: Target) -> None:
         try:
-            model = ProviderModel(target, self.transport, project=project, max_calls=run.max_calls)
+            model = ProviderModel(
+                target,
+                self.transport,
+                project=project,
+                max_calls=run.max_calls,
+                publish=lambda delta: self.store.stream(run.id, delta),
+            )
             env = ReviewEnvironment(
                 self.store, run.id, project, automatic=run.allow_selected or run.allow_project
             )
@@ -208,6 +215,10 @@ class Runner:
             return
         except Stopped:
             return
+        except StreamInterrupted as exc:
+            if self.store.keep_interrupted_answer(run.id):
+                return
+            reason = str(exc)
         except TaskFailure as exc:
             reason = str(exc)
         except Exception as exc:

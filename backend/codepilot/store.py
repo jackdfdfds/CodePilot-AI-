@@ -1,5 +1,6 @@
 """One runner per local workbench. Publish only after state and event have committed."""
 
+import json
 import sqlite3
 import threading
 import time
@@ -7,6 +8,7 @@ from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
+from typing import NamedTuple
 
 from .schema import (
     ACTIVE,
@@ -25,6 +27,12 @@ UNDO_SECONDS = 12
 
 class Stopped(Exception):
     """The user cancelled the task while the worker was busy."""
+
+
+class LiveAnswer(NamedTuple):
+    run_id: str
+    revision: int
+    text: str = ""
 
 
 @contextmanager
@@ -56,6 +64,7 @@ class Store:
         self._publish = publish
         self.history_version = 0
         self._closed = False
+        self._live: LiveAnswer | None = None
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path, check_same_thread=False, timeout=5)
         self.db.row_factory = sqlite3.Row
@@ -125,8 +134,37 @@ class Store:
                 "INSERT INTO events(run_id,revision,kind,action_id,at) VALUES(?,?,?,?,?)",
                 (run.id, run.revision, kind, action_id, utcnow()),
             )
+        # The database enforces one active task. Only the outstanding model
+        # request may publish a draft, and its next committed event supersedes it.
+        self._live = LiveAnswer(run.id, run.revision) if kind == "model.requested" else None
         self.changed.notify_all()
         self._publish()
+
+    def live_answer(self) -> LiveAnswer | None:
+        with self.changed:
+            return self._live
+
+    def stream(self, run_id: str, delta: str | None):
+        with self.changed:
+            live = self._live
+            if self._closed or not live or live.run_id != run_id:
+                raise Stopped
+            if delta == "" or (delta is None and not live.text):
+                return
+            self._live = live._replace(text="" if delta is None else live.text + delta)
+            self._publish()
+
+    def keep_interrupted_answer(self, run_id: str) -> bool:
+        with self.changed:
+            if not self._live or self._live.run_id != run_id or not self._live.text.strip():
+                return False
+            run = self.worker_run(run_id)
+            run.answer = self._live.text.strip()
+            run.status = "incomplete"
+            run.exit_status = "Interrupted"
+            run.rounds[-1].title = "生成回答时连接中断"
+            self._save(run, "run.incomplete")
+            return True
 
     def workspaces(self) -> list[Workspace]:
         with self.changed:
@@ -203,23 +241,23 @@ class Store:
             self._schedule_purge(UNDO_SECONDS)
             return {**self._history_changed(), "token": token, "undo_seconds": UNDO_SECONDS}
 
-    def restore_conversation(self, token: str) -> dict:
+    def restore_conversation(self, token: str, also: list[str] | None = None) -> dict:
+        """Restore this tab's pending deletions in one transaction and one history update."""
+        tokens = json.dumps([token, *(also or [])])
         with self.changed:
-            rows = self.db.execute(
-                "SELECT run_id FROM removed_turns WHERE token=? AND expires>?", (token, time.time())
-            ).fetchall()
-            if not rows:
-                raise ServiceError("撤销时间已过或对话已恢复。", 410)
-            # A later deletion may have hidden the shared ancestors of this branch.
             with self.db:
+                # Include any shared ancestors that were hidden by a later deletion.
                 self.db.execute(
                     """WITH RECURSIVE branch(id) AS (
-                        SELECT run_id FROM removed_turns WHERE token=?
+                        SELECT run_id FROM removed_turns
+                        WHERE token IN (SELECT value FROM json_each(?)) AND expires>?
                         UNION
                         SELECT json_extract(r.head, '$.parent_id') FROM runs r JOIN branch b ON r.id=b.id
                     ) DELETE FROM removed_turns WHERE run_id IN (SELECT id FROM branch)""",
-                    (token,),
+                    (tokens, time.time()),
                 )
+                if not self.db.execute("SELECT changes()").fetchone()[0]:
+                    raise ServiceError("撤销时间已过或对话已恢复。", 410)
             return self._history_changed()
 
     def _schedule_purge(self, delay: float):
@@ -383,6 +421,9 @@ class Store:
                 return run
             if run.status not in ACTIVE:
                 raise ServiceError("当前任务不能取消。")
+            if self._live and self._live.run_id == run_id and self._live.text.strip():
+                run.answer = self._live.text.strip()
+                run.rounds[-1].title = "已停止生成回答"
             interrupt(run)
             self._save(run, "run.cancelled")
             return run
@@ -390,5 +431,6 @@ class Store:
     def close(self):
         with self.changed:
             self._closed = True
+            self._live = None
             self.changed.notify_all()
             self.db.close()

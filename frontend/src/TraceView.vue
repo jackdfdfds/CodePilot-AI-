@@ -32,10 +32,11 @@ import {
 import type { Run, Action, Decision, Provider } from './types'
 import ActionPanel from './ActionPanel.vue'
 import FileIcon from './FileIcon.vue'
-import { renderAnswer } from './markdown'
+import { createAnswerRenderer } from './markdown'
 
 const props = defineProps<{
   task: Run
+  draft: string
   providers: Provider[]
   busy: boolean
   last: boolean
@@ -71,7 +72,8 @@ onBeforeUnmount(() => window.clearTimeout(unlock))
 const reads = computed(() =>
   ops.value.filter((a) => a.tool === 'read_file' && a.status === 'done' && !!a.result),
 )
-const html = computed(() => renderAnswer(props.task.answer || '', reads.value))
+const render = createAnswerRenderer()
+const blocks = computed(() => render(props.task.answer || props.draft, reads.value, !!props.draft))
 const errorText = computed(() =>
   props.task.error?.includes('该工具、路径或参数不在本次工作区授权范围内')
     ? '有一项文件查询未能完成。选择要分析的文件或目录后，可以重新提问。'
@@ -162,7 +164,12 @@ async function handleClick(e: MouseEvent) {
               · {{ active ? progress + '/' + ops.length : progress }} 项操作</template
             >
           </button>
-          <button class="usage-link" title="上下文与用量" @click="emit('context', task)">
+          <button
+            v-if="task.rounds.some((step) => step.usage)"
+            class="usage-link"
+            title="上下文与用量"
+            @click="emit('context', task)"
+          >
             <Gauge />{{ usage(task).label }} Token
           </button>
         </div>
@@ -215,8 +222,12 @@ async function handleClick(e: MouseEvent) {
         :busy="busy || deciding"
         @decide="decide"
       />
-      <div v-else-if="active" class="response-loading"><LoaderCircle class="spin" />{{ loadingLabel }}</div>
-      <div v-if="task.answer" class="answer" v-html="html" @click="handleClick"></div>
+      <div v-else-if="active && !draft" class="response-loading">
+        <LoaderCircle class="spin" />{{ loadingLabel }}
+      </div>
+      <div v-if="task.answer || draft" class="answer" :aria-busy="!!draft" @click="handleClick">
+        <div v-for="(html, index) in blocks" :key="index" class="answer-block" v-html="html"></div>
+      </div>
       <div class="alert" v-if="task.error" role="alert">
         <AlertCircle /><span>{{ errorText }}</span>
         <button
@@ -229,10 +240,14 @@ async function handleClick(e: MouseEvent) {
         </button>
       </div>
       <div class="inline-status" v-else-if="task.status === 'cancelled'">
-        <Ban />已停止，已完成的操作仍可查看。
+        <Ban />{{ task.answer ? '已停止生成，已保留以上内容。' : '已停止，已完成的操作仍可查看。' }}
       </div>
       <div class="inline-status" v-else-if="task.status === 'incomplete'">
-        <AlertCircle />回答已达到长度上限，以上为已返回的内容。
+        <AlertCircle />{{
+          task.exit_status === 'Interrupted'
+            ? '连接中断，已保留以上内容。'
+            : '回答已达到长度上限，以上为已返回的内容。'
+        }}
       </div>
       <div class="references" v-if="reads.length && (task.answer || task.error)">
         <button

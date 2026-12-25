@@ -1,7 +1,7 @@
 """Stable browser-facing types shared by immutable traces and live tasks."""
 
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
@@ -149,8 +149,12 @@ class Credential(Data):
     override_environment: bool = False
 
 
+UndoToken = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
+
+
 class RestoreRequest(Data):
-    token: str = Field(pattern=r"^[a-f0-9]{32}$")
+    token: UndoToken
+    also: list[UndoToken] = Field(default_factory=list, max_length=64)
 
 
 class Decision(Data):

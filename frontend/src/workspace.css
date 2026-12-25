@@ -386,6 +386,35 @@
   background: color-mix(in srgb, var(--accent) 72%, var(--paper));
   box-shadow: none;
 }
+.generation-label {
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+  margin-right: 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.send.stop-response {
+  color: var(--bg);
+  background: var(--ink);
+}
+.send.stop-response:not(:disabled):hover {
+  background: var(--sub);
+}
+.send.stop-response:disabled {
+  opacity: 0.55;
+}
+.stop-response svg {
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
+}
+@container (max-width: 430px) {
+  .generation-label {
+    max-width: 6em;
+    margin-right: 4px;
+  }
+}
 .ask-note {
   gap: 5px;
   flex-wrap: wrap;

@@ -18,6 +18,7 @@ import {
   ChevronDown,
   ChevronRight,
   CircleAlert,
+  CircleCheck,
   FileCode2,
   Folder,
   FolderOpen,
@@ -34,7 +35,6 @@ import {
   SquarePen,
   Sun,
   Trash2,
-  Undo2,
   Workflow,
   X,
 } from '@lucide/vue'
@@ -60,11 +60,12 @@ const {
   spaces,
   workspace,
   current,
+  streamingText,
   previous,
   heads,
   conversations,
   threadTitle,
-  notices,
+  removalCount,
   removeConversation,
   undoRemoval,
   dismiss,
@@ -86,19 +87,33 @@ const dialog = ref<'' | 'settings' | 'context' | 'projects' | 'search' | 'source
 const search = ref('')
 const archive = ref(false)
 const searchInput = ref<HTMLInputElement>()
+const navUndo = ref<HTMLElement>()
+const searchUndo = ref<HTMLElement>()
+const deskUndo = ref<HTMLElement>()
+const undoHost = computed(() =>
+  dialog.value === 'search' ? searchUndo.value : navUndo.value || deskUndo.value,
+)
 const askBox = ref<InstanceType<typeof AskBox>>()
 const viewport = ref<HTMLElement>()
 const signal = ref<InstanceType<typeof SignalArt>>()
 // Keep the end of a thread visible when the reader was already there.
 let stickToEnd = true
+let selecting = false
 const showLatest = ref(false)
 let sizeObserver: ResizeObserver | undefined
+function trackSelection() {
+  const selection = window.getSelection()
+  const inside = !!(selection && !selection.isCollapsed && viewport.value?.contains(selection.anchorNode))
+  if (inside === selecting) return
+  selecting = inside
+  trackPosition()
+}
 function trackPosition() {
   const v = viewport.value
   if (!v || !current.value) return
   const distance = v.scrollHeight - v.scrollTop - v.clientHeight
-  stickToEnd = distance <= 16
-  showLatest.value = distance > 110
+  stickToEnd = !selecting && distance <= 16
+  showLatest.value = distance > 48
 }
 function latest() {
   const v = viewport.value
@@ -209,7 +224,17 @@ const results = computed(() => {
   })
 })
 const turns = computed(() => (current.value ? [...previous.value, current.value] : []))
-const parent = computed(() => (current.value?.answer ? current.value : previous.value.at(-1)))
+const parent = computed(() =>
+  current.value?.answer && current.value.status !== 'cancelled' ? current.value : previous.value.at(-1),
+)
+const runLabel = computed(() => {
+  const run = current.value
+  if (!run || !isActive(run)) return ''
+  if (streamingText.value) return '正在生成回答'
+  if (run.status === 'running' && (run.read_grant_id || run.allow_selected || run.allow_project))
+    return '分析中 · 已允许本次读取'
+  return statusText[run.status]
+})
 const policy = ref<Policy>({ ...defaultPolicy })
 const limit = ref(4)
 try {
@@ -380,20 +405,28 @@ async function open(id: string) {
   closeFiles()
   await choose(id)
 }
-watch([loading, () => current.value?.id, () => current.value?.revision], async () => {
-  if (loading.value || !current.value) return
-  await nextTick()
-  const v = viewport.value
-  if (!v || !current.value) return
-  const response = v.querySelector<HTMLElement>('.exchange:last-child .assistant')
-  if (isActive(current.value) || !response || response.offsetHeight < v.clientHeight - 32) {
-    v.scrollTop = v.scrollHeight
-  } else {
-    // Reopening a long answer should show its first paragraph, including after a reload.
-    response.scrollIntoView({ block: 'start' })
-  }
-  trackPosition()
-})
+watch(
+  [loading, () => current.value?.id, () => current.value?.revision, streamingText],
+  ([isLoading, id, , draft], [wasLoading, oldId, , previousDraft]) => {
+    const v = viewport.value
+    if (isLoading || !v || !current.value) return
+    // Do not drag a reader back to the end, including on the final REST snapshot.
+    if (!wasLoading && id === oldId && (draft || previousDraft)) {
+      if (stickToEnd) latest()
+      else trackPosition()
+      return
+    }
+    const response = v.querySelector<HTMLElement>('.exchange:last-child .assistant')
+    if (isActive(current.value) || !response || response.offsetHeight < v.clientHeight - 32) {
+      v.scrollTop = v.scrollHeight
+    } else {
+      // Reopening a long answer should show its first paragraph, including after a reload.
+      response.scrollIntoView({ block: 'start' })
+    }
+    trackPosition()
+  },
+  { flush: 'post' },
+)
 function edit(value: string) {
   text.value = value
   askBox.value?.focus()
@@ -480,12 +513,14 @@ onMounted(() => {
   })
   if (viewport.value) sizeObserver.observe(viewport.value)
   narrow.addEventListener('change', resize)
+  document.addEventListener('selectionchange', trackSelection)
   window.addEventListener('keydown', key)
   window.addEventListener('storage', syncAccess)
 })
 onUnmounted(() => {
   sizeObserver?.disconnect()
   narrow.removeEventListener('change', resize)
+  document.removeEventListener('selectionchange', trackSelection)
   window.removeEventListener('keydown', key)
   window.removeEventListener('storage', syncAccess)
 })
@@ -513,7 +548,9 @@ onUnmounted(() => {
       @pick="project"
       @open="open"
       @remove="removeConversation"
-    />
+    >
+      <div ref="navUndo" class="undo-host" />
+    </ProjectNav>
     <div class="desk" :inert="small && drawer">
       <header class="topbar">
         <template v-if="landing">
@@ -606,6 +643,7 @@ onUnmounted(() => {
           </button>
         </template>
       </header>
+      <div ref="deskUndo" class="undo-host desk-undo" />
       <div class="desk-body" :style="{ '--files-width': panelWidth ? panelWidth + 'px' : undefined }">
         <main ref="viewport" @scroll.passive="trackPosition" :inert="panel && (small || expanded)">
           <div v-if="error && !dialog" class="alert global" role="alert">
@@ -677,6 +715,7 @@ onUnmounted(() => {
               v-for="run in turns"
               :key="run.id"
               :task="run"
+              :draft="run.id === current.id ? streamingText : ''"
               :providers="providers"
               :last="run.id === current.id"
               :retry-folder="run.id === current.id ? retryFolder : undefined"
@@ -702,13 +741,9 @@ onUnmounted(() => {
         </button>
         <div class="reply" v-if="current && !loading" :inert="panel && (small || expanded)">
           <div class="reply-frame">
-            <div v-if="running" class="running-strip">
-              <span class="state-dot" :class="{ amber: current.status === 'waiting' }" />{{
-                current.status === 'running' &&
-                (current.read_grant_id || current.allow_selected || current.allow_project)
-                  ? '分析中 · 已允许本次读取'
-                  : statusText[current.status]
-              }}<button
+            <div v-if="running && (!workspace || catalogError)" class="running-strip">
+              <span class="state-dot" :class="{ amber: current.status === 'waiting' }" />{{ runLabel }}
+              <button
                 class="secondary"
                 :disabled="busy || !online"
                 title="立即停止，保留已完成的操作。已发出的请求可能仍会计费。"
@@ -728,6 +763,8 @@ onUnmounted(() => {
               ref="askBox"
               v-model="text"
               v-bind="boxProps"
+              :running-label="runLabel"
+              @stop="cancel(current.id)"
               @scope="selectFiles"
               @access="changeAccess"
               @files="files"
@@ -757,16 +794,19 @@ onUnmounted(() => {
       </div>
     </div>
   </div>
-  <Teleport to="body">
-    <div v-if="notices.length" class="undo-stack" aria-live="polite">
-      <div v-for="n in notices" :key="n.token" class="undo-notice" role="status">
-        <Trash2 /><span :title="n.title">已删除「{{ n.title }}」</span>
-        <button class="text-btn" :disabled="busy || !online" @click="undoRemoval(n.token)">
-          <Undo2 />撤销
+  <Teleport :to="undoHost || 'body'">
+    <Transition name="undo">
+      <div v-if="removalCount && undoHost" class="undo-notice">
+        <CircleCheck aria-hidden="true" />
+        <span role="status" aria-atomic="true">{{
+          removalCount === 1 ? '对话已删除' : `已删除 ${removalCount} 个对话`
+        }}</span>
+        <button class="undo-action" :disabled="busy || !online" @click="undoRemoval">
+          {{ removalCount === 1 ? '撤销' : '全部撤销' }}
         </button>
-        <button class="icon" aria-label="关闭删除提示" @click="dismiss(n.token)"><X /></button>
+        <button class="icon" aria-label="关闭删除提示" title="关闭" @click="dismiss"><X /></button>
       </div>
-    </div>
+    </Transition>
   </Teleport>
   <WorkspaceDialog
     v-if="dialog === 'projects'"
@@ -848,6 +888,7 @@ onUnmounted(() => {
       </div>
       <div class="empty" v-if="!results.length">暂无匹配的对话</div>
     </div>
+    <div ref="searchUndo" class="undo-host" />
   </ElDialog>
   <ElDialog
     v-if="dialog === 'source' && snapshot"

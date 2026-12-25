@@ -52,6 +52,10 @@ def build_request(
     provider = target.provider.id
     limit = 480 if summary and provider != "kimi" else target.provider.output_limit
     body = {"model": target.model, "messages": messages, "max_tokens": limit}
+    if not summary:
+        body["stream"] = True
+        if provider in {"deepseek", "openai", "qwen"}:
+            body["stream_options"] = {"include_usage": True}
     if provider == "anthropic":
         body["system"], body["messages"] = _claude_messages(messages)
         if tools:

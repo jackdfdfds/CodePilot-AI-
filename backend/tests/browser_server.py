@@ -3,6 +3,7 @@
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 import httpx
@@ -17,12 +18,42 @@ if __name__ == "__main__":
         os.environ.pop(name, None)
 
 
+def paced_answer():
+    """Give the browser time to scroll, reconnect or stop before the last SSE frame."""
+
+    def frame(delta, reason=None):
+        choices = [{"delta": delta, "finish_reason": reason}]
+        return ("data: " + json.dumps({"choices": choices}, ensure_ascii=False) + "\n\n").encode()
+
+    yield frame({"reasoning_content": "private-planning"})
+    yield frame({"content": "## 请求流程\n\n先看 **请求入口**，再看[参数说明](https://docs.invalid/"})
+    for part in (
+        "routes)。\n\n",
+        "```python\n",
+        "def run():\n",
+        "    return 42\n",
+        "```\n\n",
+        "| 文件 | 职责 |\n",
+        "| --- | --- |\n",
+        "| run.py | 启动 |\n\n",
+    ):
+        time.sleep(0.08)
+        yield frame({"content": part})
+    for i in range(1, 51):
+        time.sleep(0.1)
+        yield frame({"content": f"第 {i} 段 · 处理请求并返回结果。\n\n"})
+    yield frame({"content": "流程结束。"}, "stop")
+    yield b'data: {"choices":[],"usage":{"prompt_tokens":208,"completion_tokens":31}}\n\ndata: [DONE]\n\n'
+
+
 def answer(request):
     payload = json.loads(request.content)
     messages = payload["messages"]
     goal = messages[1]["content"]
     if goal == "直接回答凭证检查" and request.headers.get("authorization") == "Bearer test-provider":
         return httpx.Response(401)
+    if goal == "逐段介绍请求流程" and payload.get("stream"):
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=paced_answer())
     results = [json.loads(m["content"]) for m in messages if m["role"] == "tool"]
     calls = []
     total = 208

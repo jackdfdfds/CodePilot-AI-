@@ -9,6 +9,7 @@ import {
   LoaderCircle,
   Paperclip,
   Settings2,
+  Square,
   X,
   Check,
   FileSearch,
@@ -38,6 +39,7 @@ const props = defineProps<{
   choice?: ModelChoice
   offline: boolean
   canSend: boolean
+  runningLabel?: string
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: string]
@@ -45,6 +47,7 @@ const emit = defineEmits<{
   access: [value: boolean]
   files: []
   send: [allowSelected: boolean, history: HistoryChoice]
+  stop: []
   settings: [page: 'models' | 'advanced']
   pick: [choice: ModelChoice]
 }>()
@@ -99,6 +102,7 @@ const popupId = useId()
 const ready = computed(
   () =>
     !!props.modelValue.trim() &&
+    !props.runningLabel &&
     !props.offline &&
     props.online &&
     props.canSend &&
@@ -325,7 +329,11 @@ defineExpose({ focus })
         rows="1"
         :readonly="busy"
         :placeholder="
-          previousProvider ? '继续提问，输入 @ 引用文件或目录…' : '提问或粘贴报错，输入 @ 引用文件或目录…'
+          runningLabel
+            ? '可以先写下追问…'
+            : previousProvider
+              ? '继续提问，输入 @ 引用文件或目录…'
+              : '提问或粘贴报错，输入 @ 引用文件或目录…'
         "
         maxlength="4000"
         aria-label="输入问题"
@@ -364,15 +372,16 @@ defineExpose({ focus })
         <span class="grow" />
         <span class="counter" v-if="modelValue.length >= 3500">{{ modelValue.length }} / 4000</span>
         <ReadAccess
-          v-if="configured && service && !offline"
+          v-if="configured && service && !offline && !runningLabel"
           :automatic="automatic"
           :provider="service.name"
           :project="project"
           :busy="busy"
           @change="emit('access', $event)"
         />
+        <span v-if="runningLabel" class="generation-label" role="status">{{ runningLabel }}</span>
         <button
-          v-if="configured && !offline"
+          v-else-if="configured && !offline"
           class="budget-link"
           :title="budget"
           :aria-label="'调整请求上限，最多 ' + limit + ' 次，按量计费'"
@@ -382,17 +391,27 @@ defineExpose({ focus })
           <span>按量计费 · </span>最多 {{ limit }} 次<span>请求</span>
         </button>
         <button
-          v-if="!cross"
+          v-if="runningLabel"
+          class="send stop-response"
+          aria-label="停止"
+          title="停止生成，保留已收到的内容。已发出的请求可能仍会计费。"
+          :disabled="busy || !online"
+          @click="$event.detail < 2 && emit('stop')"
+        >
+          <Square />
+        </button>
+        <button
+          v-else-if="!cross"
           class="send"
           aria-label="发送问题"
           :title="offline ? '离线模式' : configured ? '发送问题 · Enter' : '查看模型设置'"
           :disabled="!ready"
-          @click="submit()"
+          @click="$event.detail < 2 && submit()"
         >
           <LoaderCircle v-if="busy" class="spin" /><ArrowUp v-else />
         </button>
       </div>
-      <div v-if="cross && previousProvider && service" class="share-history">
+      <div v-if="!runningLabel && cross && previousProvider && service" class="share-history">
         <span title="上一轮的原问题和回答末尾最多 8,000 字，可能包含源码。"
           >要把 {{ providerLabel(previousProvider, providers) }} 的上一轮问答发给
           {{ service.name }} 吗？</span

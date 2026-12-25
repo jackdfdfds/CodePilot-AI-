@@ -202,6 +202,8 @@ def test_official_routes_tool_round_summary_and_history(db, p, model, monkeypatc
             assert "value-for-" not in str(body) and "extra" not in str(body)
             assert "temperature" not in body
             assert ("tools" in body) == (n != 1)
+            assert bool(body.get("stream")) == (n != 1)
+            assert ("stream_options" in body) == (n != 1 and p.id in {"deepseek", "qwen", "openai"})
             if p.id == "anthropic":
                 assert "authorization" not in req.headers
                 assert req.headers["x-api-key"] == "value-for-" + p.env

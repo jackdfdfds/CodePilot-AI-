@@ -187,6 +187,7 @@ async function copyPath() {
         <p v-if="!recent.length" class="empty-history">暂无对话</p>
       </nav>
     </section>
+    <slot />
     <footer class="rail-footer">
       <button class="nav-btn" @click="emit('settings')"><Settings />设置</button>
       <button

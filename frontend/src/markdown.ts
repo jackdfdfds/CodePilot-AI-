@@ -98,4 +98,46 @@ markdown.renderer.rules.code_inline = (tokens, i, _options, env: { reads: Action
     '</button>'
   )
 }
-export const renderAnswer = (value: string, reads: Action[]) => markdown.render(value, { reads })
+// Keep completed top-level blocks intact while the last paragraph, table, list
+// or code fence grows. A final full parse resolves cross-block references.
+export function createAnswerRenderer() {
+  let previous = ''
+  let sources: Action[] | undefined
+  let offset = 0
+  let stable: string[] = []
+  return (value: string, reads: Action[], streaming: boolean) => {
+    if (!streaming || sources !== reads || !value.startsWith(previous)) {
+      offset = 0
+      stable = []
+    }
+    const tail = value.slice(offset)
+    const env = { reads }
+    const tokens = markdown.parse(tail, env)
+    const blocks = stable.slice()
+    let start = 0
+    let lastLine = 0
+    for (const [index, token] of tokens.entries()) {
+      // markdown-it sees an unfinished link as plain text. Keep its label visible
+      // while the destination arrives, without modifying code or the saved source.
+      if (streaming && token.type === 'inline') {
+        const last = token.children?.at(-1)
+        if (last?.type === 'text') {
+          last.content = last.content.replace(/!?\[([^\[\]\n]+)\]\([^\s)]*$/, '$1')
+        }
+      }
+      if (token.level !== 0 || token.nesting === 1) continue
+      lastLine = tokens[start].map?.[0] ?? 0
+      blocks.push(markdown.renderer.render(tokens.slice(start, index + 1), markdown.options, env))
+      start = index + 1
+    }
+    if (streaming && lastLine > 0) {
+      const lines = /\r\n?|\n/g
+      for (let line = 0; line < lastLine; line++) lines.exec(tail)
+      offset += lines.lastIndex
+      stable = blocks.slice(0, -1)
+    }
+    previous = streaming ? value : ''
+    sources = streaming ? reads : undefined
+    return blocks
+  }
+}

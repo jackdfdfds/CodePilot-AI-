@@ -398,11 +398,42 @@
   border-radius: 0;
   tab-size: 4;
 }
-.answer > :first-child {
+.answer-block {
+  display: contents;
+}
+.answer-block:first-child > :first-child {
   margin-top: 0;
 }
-.answer > :last-child {
+.answer-block:last-child > :last-child {
   margin-bottom: 0;
+}
+.answer[aria-busy='true'] .answer-block:last-child {
+  & > :is(p, h1, h2, h3, h4, h5, h6)::after,
+  & > blockquote > p:last-child::after,
+  & > :is(ol, ul) > li:last-child:not(:has(> p, > ul, > ol))::after,
+  & > :is(ol, ul) > li:last-child > p:last-child::after,
+  & > .codeblock header span::after {
+    content: '';
+    display: inline-block;
+    width: 0.53em;
+    height: 0.53em;
+    margin-inline-start: 0.3em;
+    border-radius: 50%;
+    vertical-align: 0.07em;
+    background: var(--accent-ink);
+    animation: writing 1s ease-in-out infinite alternate;
+  }
+}
+@keyframes writing {
+  to {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .answer[aria-busy='true'] .answer-block ::after {
+    animation: none !important;
+  }
 }
 .hljs-keyword,
 .hljs-type,
