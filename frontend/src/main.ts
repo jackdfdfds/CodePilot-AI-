@@ -9,5 +9,4 @@ import './dialogs.css'
 import './context.css'
 import App from './App.vue'
 
-document.documentElement.dataset.theme = localStorage.getItem('cp.theme') || 'light'
 createApp(App).mount('#app')

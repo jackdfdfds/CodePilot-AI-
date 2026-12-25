@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch, ref, onMounted } from 'vue'
+import { computed, watch, ref, nextTick } from 'vue'
 import {
   ArrowLeft,
   Check,
@@ -17,7 +17,7 @@ import {
 } from '@lucide/vue'
 import type { Workspace, Catalog, Preview, SearchResult } from './types'
 import { request } from './useWorkbench'
-import { missingText, fmt } from './present'
+import { missingText, fmt, sizeText } from './present'
 import SourceCode from './SourceCode.vue'
 import FileIcon from './FileIcon.vue'
 const props = defineProps<{
@@ -45,6 +45,7 @@ const collapsed = ref(new Set<string>())
 let searchID = 0
 let ticket = 0
 const paths = computed(() => props.catalog?.files.map((f) => f.path) || [])
+const sizes = computed(() => new Map(props.catalog?.files.map((f) => [f.path, sizeText(f.size)])))
 const filtered = computed(() =>
   paths.value.filter(
     (p) =>
@@ -179,7 +180,10 @@ watch(
 )
 watch(
   () => props.target,
-  (t) => void open(t.path, Math.max(1, t.line - 4), t.line),
+  (t) => {
+    void open(t.path, Math.max(1, t.line - 4), t.line)
+    if (!t.path) nextTick(() => input.value?.focus())
+  },
   { immediate: true },
 )
 watch(
@@ -190,16 +194,14 @@ watch(
   },
   { immediate: true },
 )
-onMounted(() => {
-  if (!props.target.path) input.value?.focus()
-})
 </script>
 <template>
   <aside class="files-pane" :class="{ expanded }" aria-label="项目文件面板">
     <header class="pane-header">
       <button class="icon" v-if="filename" aria-label="返回文件列表" @click="back"><ArrowLeft /></button>
       <h2>{{ filename ? '文件预览' : '项目文件' }}</h2>
-      <small v-if="catalog && !filename">{{ fmt(catalog.files.length) }}</small>
+      <small v-if="filename">{{ sizes.get(filename) }}</small>
+      <small v-else-if="catalog">{{ fmt(catalog.files.length) }}</small>
       <span class="grow" />
       <button
         v-if="!filename"
@@ -320,6 +322,7 @@ onMounted(() => {
             <button class="tree-file" :title="row.path" @click="open(row.path)">
               <FileIcon :path="row.path" /><span>{{ row.name }}</span>
             </button>
+            <small class="file-size">{{ sizes.get(row.path) }}</small>
             <input
               type="checkbox"
               :aria-label="'选取 ' + row.path"

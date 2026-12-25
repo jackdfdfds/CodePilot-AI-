@@ -28,9 +28,9 @@
   padding: 12px 18px;
   white-space: pre-wrap;
   line-height: 1.8;
-  border-radius: 18px 18px 4px 18px;
+  border-radius: 16px 16px 5px 16px;
   color: var(--ink);
-  background: var(--blue-tint);
+  background: var(--hover);
   width: fit-content;
   max-width: 100%;
 }
@@ -63,8 +63,12 @@
   align-items: center;
   gap: 9px;
 }
-.assistant h2 {
-  font: 630 16px var(--font);
+.assistant > header {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.assistant > header h2 {
+  font: 630 15px var(--font);
   letter-spacing: -0.03em;
 }
 .quiet {
@@ -72,17 +76,17 @@
   font-size: 12px;
 }
 .summary-line {
-  margin-top: 12px;
+  margin-left: 6px;
   flex-wrap: wrap;
   gap: 12px;
 }
 .summary-line button {
-  font-size: 12.5px;
-  color: var(--sub);
+  font-size: 12px;
+  color: var(--muted);
   gap: 5px;
 }
 .summary-line button:hover {
-  color: var(--blue-ink);
+  color: var(--accent-ink);
 }
 .summary-line svg {
   width: 14px;
@@ -90,9 +94,10 @@
 }
 .details-toggle {
   padding: 4px 9px 4px 5px;
-  background: var(--tint);
-  border: 1px solid var(--rule);
   border-radius: 7px;
+}
+.details-toggle:hover {
+  background: var(--hover);
 }
 .details-toggle svg {
   transition: transform 0.15s;
@@ -152,7 +157,7 @@
   cursor: default;
 }
 .trace-op button:not(:disabled):hover {
-  color: var(--blue-ink);
+  color: var(--accent-ink);
 }
 .trace-op svg {
   height: 15px;
@@ -166,7 +171,7 @@
   flex-basis: 100%;
 }
 .trace-effect {
-  color: var(--blue-ink);
+  color: var(--accent-ink);
   font-size: 12px;
   gap: 4px;
   margin-top: 5px;
@@ -193,7 +198,7 @@
 }
 .permission-card h3 svg {
   margin-top: 2px;
-  color: var(--blue-ink);
+  color: var(--accent-ink);
   width: 19px;
   height: 19px;
 }
@@ -236,7 +241,7 @@
   color: var(--sub);
 }
 .response-loading svg {
-  color: var(--blue-ink);
+  color: var(--accent-ink);
 }
 .answer {
   margin-top: 17px;
@@ -296,8 +301,8 @@
   white-space: break-spaces;
 }
 .answer .citation {
-  background: var(--blue-tint);
-  color: var(--blue-ink);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
   display: inline;
   text-align: left;
 }
@@ -359,7 +364,7 @@
   border-bottom: 1px solid var(--rule);
 }
 .answer .codeblock button:hover {
-  color: var(--blue-ink);
+  color: var(--accent-ink);
 }
 .answer .codeblock pre {
   margin: 0;
@@ -428,7 +433,7 @@
   color: var(--muted);
 }
 .assistant > footer .text-btn:hover {
-  color: var(--blue-ink);
+  color: var(--accent-ink);
 }
 .reply {
   min-width: 0;
@@ -441,10 +446,12 @@
   max-height: 48dvh;
   overflow: auto;
 }
+.reply .ask-box:not(:focus-within) {
+  box-shadow: var(--soft-shadow);
+}
 .reply .ask-box {
   padding: 12px 14px;
   border-radius: 16px;
-  box-shadow: var(--soft-shadow);
 }
 .reply .ask-box textarea {
   min-height: 46px;
@@ -475,14 +482,17 @@
   height: 11px;
   fill: currentColor;
 }
-@container (max-width:740px) {
-  .reply-frame {
-    width: calc(100% - 48px);
-  }
-}
 @container (max-width:530px) {
-  .reply-frame {
-    width: calc(100% - 30px);
+  .summary-line {
+    margin: 0;
+    width: 100%;
+    gap: 9px;
+  }
+  .summary-line button {
+    font-size: 11.5px;
+  }
+  .reply .ask-box {
+    padding: 12px 10px;
   }
   .conversation {
     padding-block: 20px;
@@ -512,4 +522,22 @@
   .answer h2 {
     font-size: 16px;
   }
+}
+.to-latest {
+  grid-row: 1;
+  grid-column: 1;
+  position: relative;
+  align-self: end;
+  justify-self: center;
+  border-radius: 50%;
+  border: 1px solid var(--box-line);
+  background: var(--paper);
+  color: var(--text);
+  width: 35px;
+  height: 35px;
+  margin-bottom: 5px;
+  box-shadow: var(--lift);
+}
+.to-latest:hover:not(:disabled) {
+  background: var(--hover);
 }

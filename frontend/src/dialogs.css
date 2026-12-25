@@ -9,19 +9,19 @@
   --el-dialog-bg-color: var(--paper);
   --el-text-color-primary: var(--ink);
   --el-text-color-regular: var(--text);
-  --el-color-primary: var(--blue-ink);
+  --el-color-primary: var(--accent-ink);
   --el-color-info: var(--sub);
-  --el-dialog-border-radius: 18px;
+  --el-dialog-border-radius: 16px;
   --el-dialog-padding-primary: 0;
-  --el-dialog-box-shadow: 0 24px 110px #0e203128, 0 2px 10px #08143e0b;
+  --el-dialog-box-shadow: 0 18px 80px #060a1323, 0 2px 10px #0509100b;
   display: flex;
   flex-direction: column;
   max-width: 100%;
   max-height: calc(100dvh - 32px);
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--rule);
-  border-radius: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--el-dialog-border-radius);
 }
 .el-dialog .el-dialog__header {
   padding: 22px 52px 18px 24px;
@@ -98,8 +98,8 @@
 }
 .source-tabs button[aria-pressed='true'] {
   font-weight: 570;
-  color: var(--blue-ink);
-  border-color: var(--blue);
+  color: var(--accent-ink);
+  border-color: var(--accent);
 }
 .add-path {
   align-items: stretch;
@@ -128,8 +128,8 @@
   font-size: 12.5px;
 }
 .path-control .browse:hover {
-  color: var(--blue-ink);
-  background: var(--blue-tint);
+  color: var(--accent-ink);
+  background: var(--accent-tint);
 }
 .add-path .primary {
   font-size: 14px;
@@ -182,11 +182,11 @@
 }
 .space-list button:hover,
 .search-list button:hover {
-  background: var(--tint);
+  background: var(--hover);
 }
 .space-list button[aria-current] {
-  background: var(--blue-tint);
-  color: var(--blue-ink);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
 }
 .space-list button > span,
 .search-list button > span {
@@ -218,7 +218,7 @@
   color: var(--sub);
 }
 .space-list button[aria-current] > svg {
-  color: var(--blue-ink);
+  color: var(--accent-ink);
 }
 .search-list .status-failed,
 .search-list .status-waiting {
@@ -279,7 +279,7 @@
 .budget-link {
   margin-top: 17px;
   font-size: 13px;
-  color: var(--blue-ink);
+  color: var(--accent-ink);
   text-align: left;
 }
 .model-box {
@@ -295,8 +295,8 @@
   height: 37px;
   justify-content: center;
   border-radius: 9px;
-  background: var(--blue-tint);
-  color: var(--blue-ink);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
 }
 .model-glass svg {
   width: 21px;
@@ -331,7 +331,7 @@
 .segments button[aria-pressed='true'] {
   background: var(--paper);
   box-shadow: 0 1px 3px #1a202b12;
-  color: var(--blue-ink);
+  color: var(--accent-ink);
   font-weight: 570;
 }
 .segments svg {
@@ -433,6 +433,6 @@
   padding: 5px 10px;
 }
 .history-filter button[aria-pressed='true'] {
-  color: var(--blue-ink);
-  background: var(--blue-tint);
+  color: var(--accent-ink);
+  background: var(--accent-tint);
 }

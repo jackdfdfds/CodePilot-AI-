@@ -17,7 +17,16 @@ import {
   ArrowUpRight,
   PenLine,
 } from '@lucide/vue'
-import { actionName, fmt, isActive, readingRange, shortName, statusText, usage } from './present'
+import {
+  actionName,
+  fmt,
+  isActive,
+  readingRange,
+  shortName,
+  selectionLabel,
+  statusText,
+  usage,
+} from './present'
 import type { Run, Action } from './types'
 import ActionPanel from './ActionPanel.vue'
 import FileIcon from './FileIcon.vue'
@@ -106,7 +115,7 @@ async function handleClick(e: MouseEvent) {
       <div>
         <div v-if="task.selected_files.length" class="asked-files">
           <span v-for="file in task.selected_files" :key="file" :title="file"
-            ><FileIcon :path="file" />{{ shortName(file) }}</span
+            ><FileIcon :path="file" />{{ selectionLabel(file, task.selected_files) }}</span
           >
         </div>
         <p>{{ task.goal }}</p>
@@ -114,19 +123,19 @@ async function handleClick(e: MouseEvent) {
     </div>
     <div class="assistant">
       <header>
-        <img width="25" height="25" src="/pilot.svg" alt="" />
+        <img width="25" height="25" src="/pilot.svg?v=2" alt="" />
         <h2>CodePilot</h2>
         <span v-if="task.status === 'cancelled'" class="quiet">{{ statusText[task.status] }}</span>
+        <div v-if="task.rounds.length" class="summary-line">
+          <button class="details-toggle" :aria-expanded="open" @click="open = !open">
+            <ChevronRight :class="{ rotate: open }" />{{ task.rounds.length }} 次请求
+            <template v-if="ops.length"> · {{ progress }} 项操作</template>
+          </button>
+          <button class="usage-link" title="上下文与用量" @click="emit('context', task)">
+            <Gauge />{{ usage(task).label }} Token
+          </button>
+        </div>
       </header>
-      <div v-if="task.rounds.length" class="summary-line">
-        <button class="details-toggle" :aria-expanded="open" @click="open = !open">
-          <ChevronRight :class="{ rotate: open }" />{{ task.rounds.length }} 次请求
-          <template v-if="ops.length"> · {{ progress }} 项操作</template>
-        </button>
-        <button class="usage-link" title="上下文与用量" @click="emit('context', task)">
-          <Gauge />{{ usage(task).label }} Token
-        </button>
-      </div>
       <div v-if="open" class="trace">
         <section v-for="s in task.rounds" :key="s.number">
           <div class="trace-meta">

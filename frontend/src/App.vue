@@ -2,47 +2,35 @@
 import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch, nextTick } from 'vue'
 import { ElDialog } from 'element-plus/es/components/dialog/index'
 import {
+  ArrowDown,
   ArrowRight,
-  ArrowUpRight,
-  Check,
+  Bug,
   ChevronDown,
   ChevronRight,
   CircleAlert,
-  Clipboard,
-  Files,
+  FileCode2,
   Folder,
   FolderOpen,
-  FolderPlus,
   Gauge,
-  History,
   LoaderCircle,
   Menu,
   MessageSquare,
   Moon,
   PanelLeft,
   PanelRight,
-  Paperclip,
-  Plus,
   Search,
-  Settings2,
+  Settings,
   Square,
   SquarePen,
   Sun,
+  Workflow,
   X,
 } from '@lucide/vue'
 import { useWorkbench, request } from './useWorkbench'
-import {
-  actionName,
-  date,
-  defaultPolicy,
-  fmt,
-  isActive,
-  missingText,
-  sizeText,
-  statusText,
-} from './present'
+import { actionName, date, defaultPolicy, fmt, isActive, missingText, statusText } from './present'
 import type { Action, Catalog, NewTask, Policy, Run, Workspace } from './types'
 import ProjectView from './ProjectView.vue'
+import FileDivider from './FileDivider.vue'
 import WorkspaceDialog from './WorkspaceDialog.vue'
 import TaskDialog from './TaskDialog.vue'
 import TraceView from './TraceView.vue'
@@ -50,9 +38,8 @@ import ContextDialog from './ContextDialog.vue'
 import OpenProject from './OpenProject.vue'
 import SettingsDialog from './SettingsDialog.vue'
 import AskBox from './AskBox.vue'
-import FileIcon from './FileIcon.vue'
-import FlightArt from './FlightArt.vue'
-import GitMark from './GitMark.vue'
+import ProjectNav from './ProjectNav.vue'
+import SignalArt from './SignalArt.vue'
 import SourceCode from './SourceCode.vue'
 
 const {
@@ -84,13 +71,43 @@ const archive = ref(false)
 const searchInput = ref<HTMLInputElement>()
 const askBox = ref<InstanceType<typeof AskBox>>()
 const viewport = ref<HTMLElement>()
+// Keep the end of a thread visible when the reader was already there.
+let stickToEnd = true
+const showLatest = ref(false)
+let sizeObserver: ResizeObserver | undefined
+function trackPosition() {
+  const v = viewport.value
+  if (!v || !current.value) return
+  const distance = v.scrollHeight - v.scrollTop - v.clientHeight
+  stickToEnd = distance <= 16
+  showLatest.value = distance > 110
+}
+function latest() {
+  const v = viewport.value
+  if (!v) return
+  v.scrollTop = v.scrollHeight
+  trackPosition()
+}
 const collapsed = ref(localStorage.getItem('cp.collapsed') === 'yes')
 const narrow = window.matchMedia('(max-width: 940px)')
 const small = ref(narrow.matches)
 const drawer = ref(false)
-const navShown = computed(() => (small.value ? drawer.value : !collapsed.value))
-const dark = ref(document.documentElement.dataset.theme === 'dark')
+const landing = computed(() => !workspace.value && !current.value && !spaces.value.length)
+const navShown = computed(() => !landing.value && (small.value ? drawer.value : !collapsed.value))
+const dark = ref(localStorage.getItem('cp.theme') !== 'light')
+watch(
+  dark,
+  (enabled) => {
+    const root = document.documentElement
+    root.dataset.theme = enabled ? 'dark' : 'light'
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim())
+  },
+  { immediate: true },
+)
 const panel = ref(false)
+const panelWidth = ref(0)
 const expanded = ref(false)
 const target = ref({ path: '', line: 0 })
 const snapshot = shallowRef<{ op: Action; line: number }>()
@@ -99,7 +116,6 @@ const catalog = shallowRef<Catalog>()
 const catalogError = ref('')
 const reading = ref(false)
 let catalogId = 0
-const copied = ref('')
 const sending = shallowRef<NewTask>()
 const drafts = reactive<Record<string, string>>({})
 const draftKey = computed(() => openId.value || workspace.value?.id || '')
@@ -150,29 +166,45 @@ const boxProps = computed(() => ({
   model: setup.value?.model || 'deepseek-chat',
   configured: !!setup.value?.deepseek_enabled,
   selected: selectedFiles.value,
+  paths: pickerPaths.value,
   online: online.value,
   busy: busy.value,
   canSend: canSend.value,
   missing: scopeMissing.value,
   follow: !!parent.value,
 }))
-const topFiles = computed(() => {
+const pickerPaths = computed(() => {
   const files = catalog.value?.files || []
   const priority =
     /^(readme(\..+)?|package\.json|pom\.xml|pyproject\.toml|cargo\.toml|go\.mod|build\.gradle|main\.\w+|index\.\w+|app\.\w+|requirements\.txt|run\.py)$/i
   return [
     ...files.filter((f) => priority.test(f.path)),
     ...files.filter((f) => !priority.test(f.path)),
-  ].slice(0, 4)
+  ].map((f) => f.path)
 })
-function alert(message: string) {
-  error.value = message
-}
+const starters = [
+  {
+    label: '梳理项目',
+    icon: Workflow,
+    prompt: '梳理这个项目的目录结构、主要模块和启动入口，说明一次典型请求的处理流程，并标出关键文件。',
+  },
+  {
+    label: '排查报错',
+    icon: Bug,
+    prompt: '请结合项目代码，分析以下报错的原因，并给出修复方案和验证步骤。\n\n',
+  },
+  {
+    label: '代码审查',
+    icon: FileCode2,
+    prompt: '请检查代码中的逻辑错误、边界条件和潜在风险，按严重程度列出问题、文件位置和修改建议。',
+  },
+]
 function resize() {
   small.value = narrow.matches
   drawer.value = false
 }
 function toggleSide() {
+  if (landing.value) return
   if (small.value) {
     drawer.value = !drawer.value
     return
@@ -182,8 +214,7 @@ function toggleSide() {
 }
 function theme() {
   dark.value = !dark.value
-  document.documentElement.dataset.theme = dark.value ? 'dark' : 'light'
-  localStorage.setItem('cp.theme', document.documentElement.dataset.theme)
+  localStorage.setItem('cp.theme', dark.value ? 'dark' : 'light')
 }
 function show(d: typeof dialog.value) {
   drawer.value = false
@@ -271,12 +302,8 @@ watch([loading, () => current.value?.id, () => current.value?.revision], async (
     // Reopening a long answer should show its first paragraph, including after a reload.
     response.scrollIntoView({ block: 'start' })
   }
+  trackPosition()
 })
-function toggleFile(path: string) {
-  if (selectedFiles.value.includes(path)) selectFiles(selectedFiles.value.filter((f) => f !== path))
-  else if (selectedFiles.value.length < 12) selectFiles([...selectedFiles.value, path])
-  else alert('每次最多选择 12 个文件。')
-}
 function edit(value: string) {
   text.value = value
   askBox.value?.focus()
@@ -323,21 +350,17 @@ async function submit(data: NewTask) {
 async function stop() {
   if (current.value && (await cancel(current.value.id))) close()
 }
-async function copyPath() {
-  if (!workspace.value) return
-  try {
-    await navigator.clipboard.writeText(workspace.value.path)
-    copied.value = '已复制'
-  } catch {
-    copied.value = '复制失败'
-  }
-  window.setTimeout(() => (copied.value = ''), 1500)
-}
 function key(e: KeyboardEvent) {
-  if (dialog.value) return
+  if (dialog.value || e.isComposing || e.keyCode === 229) return
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f' && workspace.value) {
+    e.preventDefault()
+    drawer.value = false
+    files()
+    return
+  }
   if (e.key === 'Escape') {
     if (drawer.value) drawer.value = false
-    else closeFiles()
+    else if (panel.value) closeFiles()
     return
   }
   if ((e.ctrlKey || e.metaKey) && ['k', 'p', 'b'].includes(e.key.toLowerCase())) {
@@ -348,130 +371,72 @@ function key(e: KeyboardEvent) {
   }
 }
 onMounted(() => {
+  sizeObserver = new ResizeObserver(() => {
+    if (!current.value || loading.value) return
+    if (stickToEnd) latest()
+    else trackPosition()
+  })
+  if (viewport.value) sizeObserver.observe(viewport.value)
   narrow.addEventListener('change', resize)
   window.addEventListener('keydown', key)
 })
 onUnmounted(() => {
+  sizeObserver?.disconnect()
   narrow.removeEventListener('change', resize)
   window.removeEventListener('keydown', key)
 })
 </script>
 
 <template>
-  <div
-    class="shell"
-    :class="{ 'rail-closed': !navShown, 'has-files': panel, 'max-files': panel && expanded }"
-  >
+  <div class="shell" :class="{ 'rail-closed': !navShown, 'has-files': panel }">
     <button v-if="small && drawer" class="scrim" aria-label="关闭侧栏" @click="drawer = false" />
-    <aside v-show="navShown" class="sidebar" aria-label="导航栏">
-      <div class="brand">
-        <img src="/pilot.svg" alt="" width="32" height="32" /><strong>CodePilot</strong
-        ><span class="grow" /><button
-          class="icon"
-          aria-label="收起侧栏"
-          title="收起侧栏 · Ctrl B"
-          @click="toggleSide"
-        >
-          <PanelLeft />
-        </button>
-      </div>
-      <nav class="shortcuts">
-        <button class="new-chat" @click="fresh" :disabled="busy">
-          <SquarePen />新建对话<kbd>Ctrl K</kbd>
-        </button>
-        <button class="nav-btn" @click="show('search')"><Search />搜索对话<kbd>Ctrl P</kbd></button>
-      </nav>
-      <section class="projects-nav">
-        <div class="nav-label">
-          项目<button
-            class="icon"
-            aria-label="添加项目"
-            title="添加项目"
-            :disabled="!online"
-            @click="show('projects')"
-          >
-            <Plus />
-          </button>
-        </div>
-        <div class="project-list">
-          <button
-            v-for="w in spaces"
-            :key="w.id"
-            :class="['nav-btn', { selected: w.id === workspace?.id }]"
-            :title="w.path"
-            @click="project(w)"
-          >
-            <GitMark v-if="w.kind === 'github'" /><FolderOpen v-else-if="w.id === workspace?.id" /><Folder
-              v-else
-            /><span>{{ w.name }}</span
-            ><span class="current-dot" v-if="workspace?.id === w.id" />
-          </button>
-          <button v-if="!spaces.length" class="nav-btn" :disabled="!online" @click="show('projects')">
-            <FolderPlus />打开项目
-          </button>
-        </div>
-      </section>
-      <section class="history-nav">
-        <div class="nav-label">
-          最近对话<button class="icon" title="全部对话" aria-label="全部对话" @click="show('search')">
-            <History />
-          </button>
-        </div>
-        <nav class="chat-list" aria-label="最近对话">
-          <button
-            class="nav-btn"
-            v-for="h in recent"
-            :key="h.id"
-            :aria-current="current?.id === h.id ? 'page' : undefined"
-            :title="[threadTitle(h), date(h.created_at), statusText[h.status]].join(' · ')"
-            @click="open(h.id)"
-          >
-            <LoaderCircle v-if="h.status === 'running'" class="spin" /><span
-              class="state-dot amber"
-              v-else-if="h.status === 'waiting'"
-            /><MessageSquare v-else />
-            <span class="thread-info"
-              ><span>{{ threadTitle(h) }}</span>
-              <small :class="'status-' + h.status"
-                >{{ date(h.created_at) }}<em>{{ statusText[h.status] }}</em></small
-              ></span
-            >
-          </button>
-          <p v-if="!recent.length" class="empty-history">暂无对话</p>
-        </nav>
-      </section>
-      <div class="rail-footer">
-        <button class="nav-btn" :disabled="!setup" @click="show('settings')"><Settings2 />设置</button>
-        <button
-          class="icon"
-          :aria-label="dark ? '切换浅色' : '切换深色'"
-          :title="dark ? '切换浅色' : '切换深色'"
-          @click="theme"
-        >
-          <Sun v-if="dark" /><Moon v-else />
-        </button>
-      </div>
-    </aside>
+    <ProjectNav
+      v-if="navShown"
+      :spaces="spaces"
+      :workspace="workspace"
+      :recent="recent"
+      :active-id="current?.id"
+      :busy="busy"
+      :online="online"
+      :dark="dark"
+      :thread-title="threadTitle"
+      @close="toggleSide"
+      @fresh="fresh"
+      @search="show('search')"
+      @settings="show('settings')"
+      @theme="theme"
+      @projects="show('projects')"
+      @pick="project"
+      @open="open"
+    />
     <div class="desk" :inert="small && drawer">
       <header class="topbar">
-        <button v-if="!navShown || small" class="icon" aria-label="展开侧栏" @click="toggleSide">
-          <Menu v-if="small" /><PanelLeft v-else />
-        </button>
-        <button
-          class="workspace-switch"
-          aria-label="切换项目"
-          @click="show('projects')"
-          :disabled="!online"
-        >
-          <GitMark v-if="workspace?.kind === 'github'" /><Folder v-else /><span>{{
-            workspace?.name || (current ? '历史对话' : '项目空间')
-          }}</span
-          ><ChevronDown />
-        </button>
-        <template v-if="workspace"
-          ><span class="slash">/</span
-          ><span class="page-name">{{ current ? threadTitle(current) : '新对话' }}</span></template
-        >
+        <template v-if="landing">
+          <div class="brand">
+            <img src="/pilot.svg?v=2" alt="" width="29" height="29" /><strong>CodePilot</strong>
+          </div>
+        </template>
+        <template v-else>
+          <template v-if="!navShown || small">
+            <button class="icon" aria-label="展开侧栏" title="展开侧栏 · Ctrl B" @click="toggleSide">
+              <Menu v-if="small" /><PanelLeft v-else />
+            </button>
+            <button
+              class="workspace-switch"
+              aria-label="切换项目"
+              @click="show('projects')"
+              :disabled="!online"
+              :title="workspace?.path"
+            >
+              <Folder v-if="!small" /><span>{{ workspace?.name || '历史对话' }}</span
+              ><ChevronDown />
+            </button>
+            <ChevronRight class="crumb" v-if="!small" />
+          </template>
+          <span class="page-name" :title="current ? threadTitle(current) : undefined">
+            {{ current ? threadTitle(current) : '新对话' }}
+          </span>
+        </template>
         <div class="grow" />
         <span
           class="connection"
@@ -490,7 +455,13 @@ onUnmounted(() => {
         >
           <Gauge />
         </button>
-        <button class="mobile-new icon" v-if="small" aria-label="新建对话" @click="fresh">
+        <button
+          v-if="!landing && !navShown"
+          class="icon"
+          aria-label="新建对话"
+          title="新建对话 · Ctrl K"
+          @click="fresh"
+        >
           <SquarePen />
         </button>
         <button
@@ -498,23 +469,46 @@ onUnmounted(() => {
           class="toggle-files"
           :aria-pressed="panel"
           aria-label="项目文件"
+          title="项目文件 · Ctrl Shift F"
           @click="panel ? closeFiles() : files()"
         >
           <PanelRight /><span>项目文件</span>
+          <span v-if="catalog" class="project-kind"
+            >{{ fmt(catalog.files.length) }}{{ catalog.limited ? '+' : ''
+            }}<span class="sr-only"> 个文件</span></span
+          >
         </button>
-        <button
-          v-else
-          class="icon"
-          title="设置"
-          aria-label="模型设置"
-          @click="show('settings')"
-          :disabled="!setup"
-        >
-          <Settings2 />
-        </button>
+        <template v-else-if="landing">
+          <button
+            v-if="hasArchive"
+            class="icon"
+            aria-label="搜索对话"
+            title="搜索对话"
+            @click="show('search')"
+          >
+            <Search />
+          </button>
+          <button
+            class="icon"
+            aria-label="模型设置"
+            title="设置"
+            @click="show('settings')"
+            :disabled="!setup"
+          >
+            <Settings />
+          </button>
+          <button
+            class="icon"
+            :aria-label="dark ? '切换浅色' : '切换深色'"
+            :title="dark ? '切换浅色' : '切换深色'"
+            @click="theme"
+          >
+            <Sun v-if="dark" /><Moon v-else />
+          </button>
+        </template>
       </header>
-      <div class="desk-body">
-        <main ref="viewport" :inert="small && panel">
+      <div class="desk-body" :style="{ '--files-width': panelWidth ? panelWidth + 'px' : undefined }">
+        <main ref="viewport" @scroll.passive="trackPosition" :inert="panel && (small || expanded)">
           <div v-if="error && !dialog" class="alert global" role="alert">
             <CircleAlert /><span>{{ error }}</span
             ><button class="icon" aria-label="关闭提示" @click="error = ''"><X /></button>
@@ -534,78 +528,48 @@ onUnmounted(() => {
           </div>
           <div class="welcome" v-else-if="!current && !workspace">
             <div class="welcome-content">
-              <FlightArt />
-              <h1>打开一个项目</h1>
-              <p>选择代码仓库，开始和 CodePilot 对话。</p>
+              <div class="intro">
+                <SignalArt />
+                <h1>打开一个项目</h1>
+              </div>
               <OpenProject v-if="online" @open="project" />
               <div v-else class="empty"><LoaderCircle class="spin" />连接本地服务…</div>
             </div>
           </div>
           <div v-else-if="workspace && !current" class="home">
-            <section class="intro">
-              <FlightArt />
-              <div class="intro-text">
-                <div class="project-kind">
-                  <GitMark v-if="workspace.kind === 'github'" /><Folder v-else />{{
-                    workspace.kind === 'github' ? 'GitHub 仓库' : '本地项目'
-                  }}<i />{{
-                    catalog
-                      ? fmt(catalog.files.length) + (catalog.limited ? '+' : '') + ' 个文件'
-                      : reading
-                        ? '正在读取…'
-                        : '暂不可用'
-                  }}
-                </div>
-                <h1 :title="workspace.name">{{ workspace.name }}</h1>
-                <div class="path-line">
-                  <span :title="workspace.path">{{ workspace.path }}</span><button
-                    class="icon"
-                    title="复制项目路径"
-                    aria-label="复制项目路径"
-                    @click="copyPath"
+            <div class="home-content">
+              <div class="intro">
+                <SignalArt />
+                <h1>从哪段代码开始？</h1>
+              </div>
+              <div v-if="catalogError" class="alert">
+                <CircleAlert /><span>{{ catalogError }}</span>
+                <button class="text-btn" @click="loadFiles">重试</button>
+                <button class="text-btn" @click="show('projects')">切换项目</button>
+              </div>
+              <template v-else>
+                <AskBox
+                  :key="workspace.id"
+                  ref="askBox"
+                  v-model="text"
+                  v-bind="boxProps"
+                  @scope="selectFiles"
+                  @files="files"
+                  @send="prepare"
+                  @settings="show('settings')"
+                />
+                <nav class="starters" aria-label="快捷提问" v-if="!text && !selectedFiles.length">
+                  <button
+                    v-for="item in starters"
+                    :key="item.label"
+                    :title="item.prompt"
+                    @click="edit(item.prompt)"
                   >
-                    <Check v-if="copied === '已复制'" /><Clipboard v-else /></button
-                  ><small v-if="copied">{{ copied }}</small>
-                </div>
-              </div>
-            </section>
-            <div v-if="catalogError" class="alert">
-              <CircleAlert /><span>{{ catalogError }}</span
-              ><button class="text-btn" @click="loadFiles">重试</button
-              ><button class="text-btn" @click="show('projects')">切换项目</button>
+                    <component :is="item.icon" />{{ item.label }}
+                  </button>
+                </nav>
+              </template>
             </div>
-            <AskBox
-              v-else
-              ref="askBox"
-              v-model="text"
-              v-bind="boxProps"
-              @scope="selectFiles"
-              @files="files()"
-              @send="prepare"
-              @settings="show('settings')"
-            />
-            <section v-if="catalog" class="quick-files">
-              <header class="line-spread">
-                <h2><Files />项目文件</h2>
-                <button class="text-btn" @click="files()">查看全部<ChevronRight /></button>
-              </header>
-              <div v-for="file in topFiles" :key="file.path" class="file-link">
-                <button class="file-open" :title="file.path" @click="files(file.path)">
-                  <FileIcon :path="file.path" /><span>{{ file.path }}</span
-                  ><ArrowUpRight />
-                </button>
-                <small>{{ sizeText(file.size) }}</small>
-                <button
-                  class="icon attach"
-                  :aria-pressed="selectedFiles.includes(file.path)"
-                  :aria-label="(selectedFiles.includes(file.path) ? '取消选择 ' : '添加 ') + file.path"
-                  :title="selectedFiles.includes(file.path) ? '移除文件' : '添加到问题'"
-                  @click="toggleFile(file.path)"
-                >
-                  <Check v-if="selectedFiles.includes(file.path)" /><Paperclip v-else />
-                </button>
-              </div>
-            </section>
           </div>
           <div v-else-if="current" class="conversation">
             <TraceView
@@ -622,7 +586,16 @@ onUnmounted(() => {
             />
           </div>
         </main>
-        <div class="reply" v-if="current && !loading" :inert="small && panel">
+        <button
+          class="to-latest icon"
+          v-if="current && !loading && showLatest && !(panel && (small || expanded))"
+          title="回到最新消息"
+          aria-label="回到最新消息"
+          @click="latest"
+        >
+          <ArrowDown />
+        </button>
+        <div class="reply" v-if="current && !loading" :inert="panel && (small || expanded)">
           <div class="reply-frame">
             <div v-if="running" class="running-strip">
               <span class="state-dot" :class="{ amber: current.status === 'waiting' }" />{{
@@ -643,12 +616,13 @@ onUnmounted(() => {
               v-model="text"
               v-bind="boxProps"
               @scope="selectFiles"
-              @files="files()"
+              @files="files"
               @send="prepare"
               @settings="show('settings')"
             />
           </div>
         </div>
+        <FileDivider v-if="panel && workspace && !small && !expanded" @width="panelWidth = $event" />
         <ProjectView
           v-if="panel && workspace"
           :key="workspace.id"

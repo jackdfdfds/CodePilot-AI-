@@ -23,6 +23,10 @@ export const statusText: Record<Status, string> = {
 export const isActive = (run: RunHead) => ['running', 'waiting'].includes(run.status)
 export const fmt = (number: number) => number.toLocaleString('en-US')
 export const shortName = (file: string) => file.split(/[/\\]/).at(-1) || file
+export function selectionLabel(path: string, paths: string[]) {
+  const name = shortName(path)
+  return paths.some((other) => other !== path && shortName(other) === name) ? path : name
+}
 export const sizeText = (bytes: number) =>
   bytes < 1024 ? bytes + ' B' : (bytes / 1024).toFixed(bytes < 10240 ? 1 : 0) + ' KB'
 export const date = (value: string | null) =>

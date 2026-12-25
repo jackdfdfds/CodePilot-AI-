@@ -5,7 +5,7 @@
 | 检查 | 结果 | 覆盖内容 |
 | --- | --- | --- |
 | 后端测试 | 59 项通过 | 文件访问范围、同源检查、拒绝和取消、断线事件、并发确认、历史兼容、追问、回复截断、摘要预算 |
-| 浏览器测试 | 13 项通过 | 首次打开、切换项目、文件选择与失效、源码定位、读取确认、追问、断线恢复、长回答、归档、明暗主题和窄屏布局 |
+| 浏览器测试 | 19 项通过 | 项目切换、快捷草稿、`@` 引用、同名文件与上限、源码定位、读取确认、追问、断线恢复、长回答、归档、明暗主题、分屏与窄屏布局 |
 | 生产构建 | 通过 | Vue 和 TypeScript 类型检查、Vite 构建，发布文件与浏览器测试用文件一致 |
 | 代码检查 | 通过 | Ruff 和 Prettier |
 
@@ -20,7 +20,9 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt
 .\.venv\Scripts\ruff.exe check backend/codepilot backend/tests run.py
 .\.venv\Scripts\ruff.exe format --check backend/codepilot backend/tests run.py
-.\.venv\Scripts\python.exe -B -m pytest -q -W error
+$testRoot = Join-Path $PWD (".state/qa-" + [guid]::NewGuid().ToString("N"))
+if (Test-Path -LiteralPath $testRoot) { throw "需要新的测试目录" }
+.\.venv\Scripts\python.exe -B -m pytest -q -W error --basetemp $testRoot
 Set-Location frontend
 npm.cmd ci --ignore-scripts --no-audit --no-fund
 npm.cmd exec -- prettier --check src e2e *.ts index.html
@@ -28,10 +30,12 @@ npm.cmd run build
 npm.cmd run test:e2e
 ```
 
-浏览器测试启动独立的 `127.0.0.1:18771` 实例。测试服务从 `backend/tests/browser_server.py` 启动，模型与 GitHub 下载均在进程内拦截。测试需要在可创建硬链接的本地文件系统运行，以验证程序不会读取链接指向的其他文件。
+浏览器测试启动独立的 `127.0.0.1:18771` 实例。测试服务从 `backend/tests/browser_server.py` 启动，模型与 GitHub 下载均在进程内拦截。后端测试需在可创建硬链接的本地文件系统运行。Windows 的默认临时目录通常在受限的 AppData 下，因此上面的命令为每次测试指定全新目录。不要把 `--basetemp` 指向已有项目或任务目录，pytest 会清空指定位置。
 
 ## 重点场景
 
+- **编辑与引用**　快捷提问只填入草稿。测试中文输入法合成时的回车、键盘选择、同名文件、12 个文件上限、取消确认和追问时的授权状态。
+- **窗口变化**　检查 320 至 1280 像素宽的布局，验证拖动和重置文件栏、切换小屏后阅读位置与“回到最新消息”按钮。
 - **重复操作**　并发发送多个相同批准请求，只执行一次。刷新、断线和重连不会重复读取。
 - **授权边界**　只选文件 A 时，模型无法读取未选的文件 B。追问不会继承上次读取授权，跨项目引用上次回答会被拒绝。
 - **内容变化**　用户选择文件后，若文件在等待确认期间被替换，停止读取。回答里的引用仍保留原片段。
