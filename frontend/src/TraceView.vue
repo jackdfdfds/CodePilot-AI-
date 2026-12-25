@@ -46,6 +46,7 @@ const emit = defineEmits<{
   context: [run: Run]
   source: [op: Action, line: number]
   edit: [value: string]
+  credentials: [provider: string]
 }>()
 const open = ref(false)
 const copied = ref('')
@@ -196,6 +197,14 @@ async function handleClick(e: MouseEvent) {
       <div v-if="task.answer" class="answer" v-html="html" @click="handleClick"></div>
       <div class="alert" v-if="task.error" role="alert">
         <AlertCircle /><span>{{ task.error }}</span>
+        <button
+          v-if="last && editable && task.error.includes('HTTP 401')"
+          class="text-btn"
+          :disabled="busy"
+          @click="emit('credentials', task.provider)"
+        >
+          更换密钥
+        </button>
       </div>
       <div class="inline-status" v-else-if="task.status === 'cancelled'">
         <Ban />已停止，已完成的操作仍可查看。

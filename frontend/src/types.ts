@@ -81,6 +81,7 @@ export interface Provider {
   host: string
   env: string
   configured: boolean
+  has_environment: boolean
   source: 'none' | 'environment' | 'session' | 'windows' | 'unreadable' | 'conflict'
   output_limit: number
   models: Model[]

@@ -21,6 +21,8 @@ def answer(request):
     payload = json.loads(request.content)
     messages = payload["messages"]
     goal = messages[1]["content"]
+    if goal == "直接回答凭证检查" and request.headers.get("authorization") == "Bearer test-provider":
+        return httpx.Response(401)
     results = [json.loads(m["content"]) for m in messages if m["role"] == "tool"]
     calls = []
     total = 208

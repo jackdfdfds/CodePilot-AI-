@@ -17,6 +17,7 @@ const props = defineProps<{
   choice?: ModelChoice
   defaultModel?: ModelChoice
   initialPage: 'models' | 'advanced'
+  editProvider: string
   hasProject: boolean
 }>()
 const emit = defineEmits<{
@@ -28,7 +29,8 @@ const emit = defineEmits<{
 }>()
 const page = ref(props.initialPage)
 const busy = ref(false)
-const selected = ref('')
+const selected = ref(props.editProvider)
+const editing = ref(!!props.editProvider)
 const pane = ref<HTMLElement>()
 const detail = computed(() => props.setup.providers.find((p) => p.id === selected.value))
 const services = computed(() => props.setup.providers.filter((p) => p.configured))
@@ -36,6 +38,7 @@ const defaultAvailable = computed(() => services.value.some((p) => p.id === prop
 function go(next: 'models' | 'advanced', p?: Provider) {
   if (busy.value) return
   const last = selected.value
+  editing.value = false
   selected.value = p?.id || ''
   page.value = next
   nextTick(() => {
@@ -117,6 +120,7 @@ function removed(updated: ModelCatalog) {
             v-else-if="detail"
             :key="detail.id"
             :provider="detail"
+            :start-editing="editing"
             :setup="setup"
             :locked="locked"
             :online="online"

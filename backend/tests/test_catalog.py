@@ -241,3 +241,67 @@ def test_official_routes_tool_round_summary_and_history(db, p, model, monkeypatc
         assert "def parse_ranges" in str(calls[1][1]) and "def parse_ranges" not in str(calls[2][1])
         assert "压缩完成" in str(calls[2][1])
     assert b"private-meta" not in db.read_bytes()
+
+
+def test_override_and_restore_without_changing_or_disclosing_env(db, monkeypatch):
+    from os import environ
+
+    for name in KEY_NAMES:
+        monkeypatch.delenv(name, raising=False)
+    key = "current-process-credential"
+    alternate = "different-local-credential"
+    monkeypatch.setenv("OPENAI_API_KEY", key)
+    sent = []
+
+    def provider(req):
+        sent.append(req)
+        if len(sent) == 1:
+            return httpx.Response(401, text=key)
+        return reply("完成")
+
+    with local_client(db, key=None, transport=httpx.MockTransport(provider)) as c:
+        before = c.get("/api/providers").json()
+        response = c.post(path_for("openai"), json={"key": alternate})
+        assert response.status_code == 409
+        assert c.delete(path_for("openai")).status_code == 409
+        failed = create(c, request_data(provider="openai"))
+        assert "HTTP 401" in await_run(c, failed, "failed")["error"]
+        replace = c.post(path_for("openai"), json={"key": alternate, "override_environment": True})
+        assert replace.status_code == 200
+        p = next(p for p in replace.json()["providers"] if p["id"] == "openai")
+        assert p["source"] == "session" and p["has_environment"]
+        assert len(sent) == 1 and key not in replace.text and alternate not in replace.text
+        assert c.post(path_for("qwen"), json={"key": key}).status_code == 422
+        for secret in [key, alternate]:
+            assert c.post("/api/runs", json=request_data(goal=secret, provider="openai")).status_code == 422
+        retry = create(c, request_data(provider="openai"))
+        await_run(c, retry, "completed")
+        assert c.delete(path_for("openai")).json() == before
+        new = create(c, request_data(provider="openai"))
+        await_run(c, new, "completed")
+        assert [req.headers["authorization"] for req in sent] == [
+            "Bearer " + x for x in [key, alternate, key]
+        ]
+        assert environ["OPENAI_API_KEY"] == key
+    for secret in [key, alternate]:
+        assert secret.encode() not in db.read_bytes()
+
+
+@pytest.mark.skipif(not KeyFile.available, reason="Requires Windows DPAPI")
+def test_saved_override_survives_restart_and_restore_discards_only_workbench_key(db):
+    other = "private-test-credential-for-workbench"
+    with local_client(db) as c:
+        before = c.get("/api/providers").json()
+        response = c.post(
+            path_for("deepseek"), json={"key": other, "override_environment": True, "remember": True}
+        )
+        assert response.status_code == 200
+        assert KEY not in response.text and other not in response.text
+    with local_client(db) as c:
+        catalog = c.app.state.catalog
+        assert catalog.resolve("deepseek", None).key == other and KEY in catalog.secrets
+        assert c.delete(path_for("deepseek")).json() == before
+        assert catalog.resolve("deepseek", None).key == KEY
+    with local_client(db) as c:
+        assert c.get("/api/providers").json() == before
+        assert c.app.state.catalog.resolve("deepseek", None).key == KEY

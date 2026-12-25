@@ -110,6 +110,7 @@ class Catalog:
         self.offline = offline
         self._files = {p.id: KeyFile(database, p.id) for p in PROVIDERS}
         self._keys: dict[str, str] = {}
+        self._environment: dict[str, str] = {}
         self._sources: dict[str, str] = {}
         self._conflicts: dict[str, str] = {}
         if offline:
@@ -126,17 +127,22 @@ class Catalog:
                 self._conflicts[p.id] = value
                 value = ""
             if value:
-                self._keys[p.id] = value
+                self._environment[p.id] = self._keys[p.id] = value
                 self._sources[p.id] = "environment"
-            elif self._files[p.id].available:
+            # A deliberate local override takes precedence. Do not silently fall back to a
+            # different account if the saved override cannot be opened.
+            if self._files[p.id].available:
                 try:
                     value = self._files[p.id].read()
                 except OSError:
+                    self._keys.pop(p.id, None)
                     self._sources[p.id] = "unreadable"
                 else:
-                    if value and value in configured.values():
+                    if value and any(
+                        credential == value and other != p.id for other, credential in configured.items()
+                    ):
+                        self._keys.pop(p.id, None)
                         self._sources[p.id] = "unreadable"
-                        self._conflicts[p.id] = value
                     elif value:
                         self._keys[p.id] = value
                         self._sources[p.id] = "windows"
@@ -144,7 +150,9 @@ class Catalog:
     @property
     def secrets(self) -> tuple[str, ...]:
         with self.lock:
-            return tuple(set(self._keys.values()) | set(self._conflicts.values()))
+            return tuple(
+                set(self._keys.values()) | set(self._conflicts.values()) | set(self._environment.values())
+            )
 
     def public(self) -> dict:
         with self.lock:
@@ -158,6 +166,7 @@ class Catalog:
                         "env": p.env,
                         "host": urlsplit(p.url).hostname,
                         "configured": p.id in self._keys,
+                        "has_environment": p.id in self._environment,
                         "source": self._sources.get(p.id, "conflict" if p.id in self._conflicts else "none"),
                         "models": [{"id": code, "name": name} for code, name in p.models],
                         "output_limit": p.output_limit,
@@ -170,18 +179,24 @@ class Catalog:
         if self.offline:
             raise ServiceError("服务以离线模式启动。请去掉 --offline 后重启。")
 
-    def configure(self, provider: str, value: str | None, remember: bool = False):
+    def configure(
+        self, provider: str, value: str | None, remember: bool = False, *, override_environment: bool = False
+    ):
         p = provider_for(provider)
         with self.lock:
             self._check_online()
-            if self._sources.get(p.id) == "environment":
-                raise ServiceError(f"请在系统中修改 {p.env} 并重启服务。")
+            if self._sources.get(p.id) == "environment" and (value is None or not override_environment):
+                raise ServiceError(f"无法直接删除 {p.env}，请在模型服务中选择更换密钥。")
             if value is not None:
                 value = value.strip()
                 if not re.fullmatch(r"[!-~]{8,1024}", value):
                     raise ServiceError("请输入完整的 API Key，不含空格或换行。", 422)
-                if value in self._conflicts.values() or any(
-                    k == value and pid != p.id for pid, k in self._keys.items()
+                if value == self._environment.get(p.id):
+                    raise ServiceError("该密钥与当前环境变量相同，请填写新密钥。", 422)
+                if (
+                    value in self._conflicts.values()
+                    or value in self._environment.values()
+                    or any(k == value and pid != p.id for pid, k in self._keys.items())
                 ):
                     raise ServiceError("该密钥已用于其他服务商，请检查选择的服务商。", 422)
             file = self._files[p.id]
@@ -197,6 +212,9 @@ class Catalog:
             if value:
                 self._keys[p.id] = value
                 self._sources[p.id] = "windows" if remember else "session"
+            elif p.id in self._environment:
+                self._keys[p.id] = self._environment[p.id]
+                self._sources[p.id] = "environment"
             else:
                 self._keys.pop(p.id, None)
                 self._sources.pop(p.id, None)

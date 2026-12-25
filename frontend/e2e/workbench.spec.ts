@@ -929,3 +929,41 @@ test('重复的服务商密钥会提示单独配置，旧型号只用于展示',
   await button(page, '选择模型').click()
   await expect(page.getByRole('menuitemradio', { name: 'deepseek-chat' })).toHaveCount(0)
 })
+
+test('认证失败可直接替换工作台密钥，不自动重试，移除替换后恢复环境变量', async ({ page }) => {
+  await openProject(page)
+  let requests = 0
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && req.url().endsWith('/api/runs')) requests++
+  })
+  await send(page, '直接回答凭证检查')
+  await expect(page.locator('.assistant .alert')).toContainText('HTTP 401')
+  await button(page, '更换密钥').click()
+  const input = page.getByLabel('API Key', { exact: true })
+  await expect(input).toHaveValue('')
+  await expect(page.locator('.env-override')).toContainText('不修改系统环境变量')
+  const replacement = 'browser-alternate-test-key'
+  await input.fill(replacement)
+  await button(page, '保存并使用模型').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(requests).toBe(1)
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(
+    replacement,
+  )
+  await button(page, '重新提问').click()
+  await expect(ask(page)).toHaveValue('直接回答凭证检查')
+  await button(page, '发送问题').click()
+  await button(page, '确认发送').click()
+  await expect(page.locator('.answer')).toHaveText('已收到问题。')
+  expect(requests).toBe(2)
+  await button(page, '设置').click()
+  await button(page, '管理 DeepSeek').click()
+  await expect(page.locator('.credential-source')).toContainText('本次服务')
+  await button(page, '恢复环境变量').click()
+  await expect(page.getByRole('dialog')).toContainText('DEEPSEEK_API_KEY')
+  await button(page, '确认恢复').click()
+  await button(page, '管理 DeepSeek').click()
+  await expect(page.locator('.credential-source')).toContainText('环境变量')
+  await expect(button(page, '恢复环境变量')).toHaveCount(0)
+  expect(requests).toBe(2)
+})

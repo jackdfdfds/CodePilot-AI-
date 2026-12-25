@@ -127,7 +127,9 @@ const draftKey = computed(() => openId.value || workspace.value?.id || '')
 const { choice, service, defaultModel, providers, pickModel, setDefault, applyCatalog, clearChoice } =
   useModels(setup, draftKey, current)
 const settingsPage = ref<'models' | 'advanced'>('models')
-function settings(page: 'models' | 'advanced' = 'models') {
+const editProvider = ref('')
+function settings(page: 'models' | 'advanced' = 'models', provider = '') {
+  editProvider.value = provider
   settingsPage.value = page
   show('settings')
 }
@@ -604,6 +606,7 @@ onUnmounted(() => {
               @context="showContext"
               @source="showSource"
               @edit="edit"
+              @credentials="settings('models', $event)"
             />
           </div>
         </main>
@@ -677,6 +680,7 @@ onUnmounted(() => {
     :policy="policy"
     :limit="limit"
     :initial-page="settingsPage"
+    :edit-provider="editProvider"
     :choice="choice"
     :default-model="defaultModel"
     :locked="!!active"

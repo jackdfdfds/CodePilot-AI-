@@ -117,7 +117,12 @@ def create_app(
             if data is None:
                 catalog.configure(provider, None)
             else:
-                catalog.configure(provider, data.key.get_secret_value(), data.remember)
+                catalog.configure(
+                    provider,
+                    data.key.get_secret_value(),
+                    data.remember,
+                    override_environment=data.override_environment,
+                )
             return catalog.public()
 
     @app.post("/api/providers/{provider}/credential")

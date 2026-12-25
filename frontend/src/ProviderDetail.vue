@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ref, computed, onBeforeUnmount, nextTick } from 'vue'
-import { ArrowUpRight, Check, CheckCircle2, KeyRound, LoaderCircle, Trash2 } from '@lucide/vue'
+import { ArrowUpRight, Check, CheckCircle2, KeyRound, LoaderCircle, RotateCcw, Trash2 } from '@lucide/vue'
 import { request } from './useWorkbench'
 import { missingText } from './present'
 import type { ModelChoice, ModelCatalog, Provider } from './types'
 import ProviderMark from './ProviderMark.vue'
 const props = defineProps<{
   provider: Provider
+  startEditing: boolean
   setup: ModelCatalog
   choice?: ModelChoice
   locked: boolean
@@ -28,7 +29,7 @@ const consoles: Record<string, string> = {
   zhipu: 'https://bigmodel.cn/usercenter/proj-mgmt/apikeys',
   kimi: 'https://platform.kimi.com/console/api-keys',
 }
-const editing = ref(false)
+const editing = ref(props.startEditing && props.provider.configured)
 const removing = ref(false)
 const key = ref('')
 const field = ref<HTMLInputElement>()
@@ -81,7 +82,13 @@ async function apply(remove = false) {
     try {
       const updated = await request<ModelCatalog>(
         'providers/' + p.id + '/credential',
-        remove ? {} : { key: key.value.trim(), remember: remember.value && props.setup.can_remember },
+        remove
+          ? {}
+          : {
+              key: key.value.trim(),
+              remember: remember.value && props.setup.can_remember,
+              override_environment: p.source === 'environment',
+            },
         remove ? 'DELETE' : 'POST',
       )
       key.value = ''
@@ -111,8 +118,12 @@ onBeforeUnmount(() => {
     </div>
     <div v-if="setup.offline" class="prefs-notice">离线模式下无法配置模型。</div>
     <template v-else-if="removing">
-      <h3>移除 {{ provider.name }} 的密钥？</h3>
-      <p class="fine-print">只清除此工作台保存的密钥，已有对话会保留。</p>
+      <h3>
+        {{
+          provider.has_environment ? '恢复环境变量 ' + provider.env : '移除 ' + provider.name + ' 的密钥'
+        }}？
+      </h3>
+      <p class="fine-print">将清除此工作台保存的密钥，已有对话会保留。</p>
     </template>
     <template v-else>
       <div v-if="adding" class="credential-input">
@@ -137,6 +148,9 @@ onBeforeUnmount(() => {
           <small v-if="!remember">未勾选时重启服务后失效</small>
         </label>
         <small v-else>仅本次服务有效，也可配置环境变量 {{ provider.env }}</small>
+        <small class="env-override" v-if="provider.has_environment"
+          >仅替换 CodePilot 使用的密钥，不修改系统环境变量。</small
+        >
         <small class="service-unavailable" v-if="provider.source === 'conflict'"
           >环境变量 {{ provider.env }} 与其他服务商使用了相同的密钥。请在此填写独立的
           {{ provider.name }} 密钥。</small
@@ -148,7 +162,7 @@ onBeforeUnmount(() => {
       <div class="credential-source" v-else>
         <CheckCircle2 />已配置<span>·</span>{{ origin }}
         <code v-if="provider.source === 'environment'">{{ provider.env }}</code>
-        <button v-else class="text-btn" @click="edit" :disabled="!writable">更换密钥</button>
+        <button class="text-btn" @click="edit" :disabled="!writable">更换密钥</button>
       </div>
       <div role="radiogroup" aria-label="选择使用的模型" class="service-models">
         <label v-for="m in provider.models" :key="m.id">
@@ -174,16 +188,19 @@ onBeforeUnmount(() => {
     <div class="pref-actions">
       <button
         v-if="removable && !editing && !removing"
-        class="text-btn remove-key"
+        :class="['text-btn', { 'remove-key': !provider.has_environment }]"
         @click="confirmRemoval"
         :disabled="!writable"
       >
-        <Trash2 />移除密钥
+        <template v-if="provider.has_environment"><RotateCcw />恢复环境变量</template
+        ><template v-else><Trash2 />移除密钥</template>
       </button>
       <button class="secondary" :disabled="busy" @click="cancel">
         {{ setup.offline ? '返回' : '取消' }}
       </button>
-      <button class="danger" v-if="removing" @click="apply(true)" :disabled="!writable">确认移除</button>
+      <button class="danger" v-if="removing" @click="apply(true)" :disabled="!writable">
+        {{ provider.has_environment ? '确认恢复' : '确认移除' }}
+      </button>
       <button class="primary" v-else-if="!setup.offline" @click="apply()" :disabled="!enabled">
         <LoaderCircle v-if="busy" class="spin" />{{ adding ? '保存并' : ''
         }}{{ hasProject ? '使用模型' : '设为默认' }}

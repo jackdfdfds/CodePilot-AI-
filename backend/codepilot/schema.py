@@ -140,6 +140,7 @@ class CreateRequest(Data):
 class Credential(Data):
     key: SecretStr
     remember: bool = False
+    override_environment: bool = False
 
 
 class Decision(Data):
