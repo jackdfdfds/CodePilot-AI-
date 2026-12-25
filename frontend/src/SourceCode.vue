@@ -1,54 +1,284 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
-import { Check, Copy, WrapText } from '@lucide/vue'
-import { highlight } from './markdown'
-const props = defineProps<{ text: string; filename: string; start: number; line?: number }>()
-const copied = ref('')
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { Check, Copy, WrapText, ListTree, CornerDownLeft, Hash, CodeXml, BookOpenText } from '@lucide/vue'
+import { languageName, localTarget, prettyJson, renderDocument } from './reader'
+import CodeLines from './CodeLines.vue'
+
+const props = defineProps<{
+  text: string
+  filename: string
+  start: number
+  line?: number
+  paths?: string[]
+  workspace?: string
+  total?: number
+  anchor?: string
+  scroll?: number
+}>()
+const emit = defineEmits<{ navigate: [path: string, anchor: string, scroll: number] }>()
+// Only the workspace reader receives a catalog. Historical citations always show the exact excerpt.
+const local = computed(() => !!props.paths)
+const language = computed(() => languageName(props.filename))
+const md = computed(() => local.value && language.value === 'Markdown' && (props.total || 0) <= 12000)
+const article = computed(() =>
+  md.value ? renderDocument(props.text, props.filename, props.workspace) : undefined,
+)
+const json = computed(() => (local.value && language.value === 'JSON' ? prettyJson(props.text) : undefined))
+const plain = computed(() => local.value && ['纯文本', 'reStructuredText'].includes(language.value))
+const readable = computed(() => md.value || plain.value || json.value !== undefined)
+const raw = ref(!!props.line || !readable.value)
+const previewing = computed(() => !raw.value && readable.value)
+const prose = computed(() => previewing.value && (md.value || plain.value))
 const wrap = ref(localStorage.getItem('cp.wrap') !== 'off')
+const displayed = computed(() => (previewing.value ? (json.value ?? props.text) : props.text))
+const source = ref<InstanceType<typeof CodeLines>>()
+const scroll = ref<HTMLElement>()
+const feedback = ref('')
+const popover = ref<'' | 'outline' | 'line'>('')
+const toolbar = ref<HTMLElement>()
+const jumpInput = ref<HTMLInputElement>()
+const jump = ref<number>()
+let timer: number | undefined
+
 function toggleWrap() {
   wrap.value = !wrap.value
   localStorage.setItem('cp.wrap', wrap.value ? 'on' : 'off')
 }
-const code = ref<HTMLElement>()
-const rows = computed(() => {
-  const lang = props.filename.split('.').pop()?.toLowerCase() || ''
-  return props.text.split('\n').map((text, i) => ({ number: i + props.start, html: highlight(text, lang) }))
-})
-async function copy() {
-  try {
-    await navigator.clipboard.writeText(props.text)
-    copied.value = '已复制'
-  } catch {
-    copied.value = '复制失败'
-  }
-  window.setTimeout(() => (copied.value = ''), 1800)
+function notify(message: string) {
+  feedback.value = message
+  clearTimeout(timer)
+  timer = window.setTimeout(() => (feedback.value = ''), 1900)
 }
-watch(
-  () => [props.line, props.text, props.start],
-  async () => {
-    await nextTick()
-    const el = code.value
-    if (!el) return
-    const hit = el.querySelector<HTMLElement>('.hit')
-    el.scrollTop = hit ? hit.offsetTop - el.clientHeight / 3 : 0
-    el.scrollLeft = 0
-  },
-  { immediate: true },
-)
+async function copy(value: string) {
+  try {
+    await navigator.clipboard.writeText(value)
+    notify('已复制')
+  } catch {
+    notify('复制失败，请手动选择内容')
+  }
+}
+function closePopup() {
+  const name = popover.value
+  popover.value = ''
+  toolbar.value?.querySelector<HTMLButtonElement>('[data-menu="' + name + '"]')?.focus()
+}
+function outside(event: Event) {
+  if (!toolbar.value?.contains(event.target as Node)) popover.value = ''
+}
+function showJump() {
+  popover.value = 'line'
+  jump.value = undefined
+  nextTick(() => jumpInput.value?.focus())
+}
+function shortcut(event: KeyboardEvent) {
+  if (
+    event.isComposing ||
+    !toolbar.value ||
+    toolbar.value.closest('[inert]') ||
+    document.querySelector('[role=dialog]')
+  )
+    return
+  if (popover.value && event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    closePopup()
+  } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'g' && props.total) {
+    event.preventDefault()
+    showJump()
+  }
+}
+async function go(line: number) {
+  if (!line || line > (props.total || 0)) {
+    notify('原文件中没有这一行')
+    return
+  }
+  if (popover.value) closePopup()
+  raw.value = true
+  await nextTick()
+  await source.value?.go(line)
+}
+function selectHeading(line: number) {
+  closePopup()
+  scrollToBlock(line)
+}
+function scrollToBlock(line: number) {
+  const el = scroll.value
+  if (!el) return
+  let block: HTMLElement | undefined
+  for (const node of el.querySelectorAll<HTMLElement>('[data-line]')) {
+    if (Number(node.dataset.line) > line) break
+    block = node
+  }
+  el.scrollTop = block
+    ? block.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 22
+    : 0
+}
+function anchorTo(name: string) {
+  if (!name) {
+    scroll.value?.scrollTo(0, 0)
+    return
+  }
+  const row = /^L(\d+)(?:-L?\d+)?$/i.exec(name)
+  if (row) {
+    void go(Number(row[1]))
+    return
+  }
+  const heading = article.value?.headings.find((h) => h.anchor === name.toLowerCase())
+  if (heading) scrollToBlock(heading.line)
+  else notify('没有找到对应章节')
+}
+function topLine() {
+  const el = scroll.value
+  if (!el) return 1
+  const top = el.getBoundingClientRect().top + 24
+  for (const node of el.querySelectorAll<HTMLElement>('[data-line]')) {
+    if (node.getBoundingClientRect().bottom > top) return Number(node.dataset.line)
+  }
+  return 1
+}
+async function mode(showSource: boolean) {
+  popover.value = ''
+  if (raw.value === showSource) return
+  const line = md.value ? (showSource ? topLine() : source.value?.topLine() || 1) : 1
+  raw.value = showSource
+  await nextTick()
+  if (showSource) await source.value?.go(line > 1 ? line : 0)
+  else if (md.value && line > 1) scrollToBlock(line)
+}
+function imageError(event: Event) {
+  const img = event.target
+  if (!(img instanceof HTMLImageElement)) return
+  const alt = document.createElement('span')
+  alt.textContent = img.alt
+  alt.className = 'image-alt'
+  img.replaceWith(alt)
+}
+function docClick(e: MouseEvent) {
+  const el = e.target as HTMLElement
+  const button = el.closest('button[data-copy]')
+  if (button) {
+    void copy(button.closest('.doc-snippet')?.querySelector('code')?.textContent || '')
+    return
+  }
+  const link = el.closest<HTMLAnchorElement>('a[data-link]')
+  if (!link) return
+  e.preventDefault()
+  const to = localTarget(props.filename, link.dataset.link || '', props.paths || [])
+  if (!to) return notify('项目中没有找到这个文件')
+  if (to.path === props.filename) anchorTo(to.anchor)
+  else emit('navigate', to.path, to.anchor, scroll.value?.scrollTop || 0)
+}
+onMounted(() => {
+  if (!local.value) return
+  document.addEventListener('pointerdown', outside)
+  document.addEventListener('focusin', outside)
+  document.addEventListener('keydown', shortcut, true)
+  if (props.anchor) anchorTo(props.anchor)
+  else if (scroll.value && props.scroll) scroll.value.scrollTop = props.scroll
+})
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  document.removeEventListener('pointerdown', outside)
+  document.removeEventListener('focusin', outside)
+  document.removeEventListener('keydown', shortcut, true)
+})
 </script>
 <template>
-  <div class="source-heading">
-    <span :title="filename">{{ filename }}</span>
-    <button class="icon" :aria-pressed="wrap" title="自动换行" aria-label="自动换行" @click="toggleWrap">
+  <div ref="toolbar" class="source-heading" :class="{ 'reader-tools': local }">
+    <span v-if="!local" :title="filename">{{ filename }}</span>
+    <div v-else-if="readable" class="reader-tabs" role="group" aria-label="阅读模式">
+      <button :aria-pressed="previewing" @click="mode(false)">
+        <BookOpenText />{{ json !== undefined ? '格式化' : '预览' }}
+      </button>
+      <button :aria-pressed="!previewing" @click="mode(true)"><CodeXml />源码</button>
+    </div>
+    <div v-else class="reader-language"><CodeXml />{{ language }}</div>
+    <div class="grow" v-if="local" />
+    <button
+      v-if="previewing && article?.headings.length"
+      class="icon outline-button"
+      data-menu="outline"
+      :aria-expanded="popover === 'outline'"
+      aria-label="文档大纲"
+      title="文档大纲"
+      @click="popover = popover === 'outline' ? '' : 'outline'"
+    >
+      <ListTree /><span>大纲</span>
+    </button>
+    <button
+      v-if="local && total"
+      data-menu="line"
+      class="icon"
+      title="跳转到行 (Ctrl+G)"
+      aria-label="跳转到行"
+      :aria-expanded="popover === 'line'"
+      @click="popover === 'line' ? closePopup() : showJump()"
+    >
+      <Hash />
+    </button>
+    <button
+      v-if="!prose"
+      class="icon"
+      :aria-pressed="wrap"
+      title="自动换行"
+      aria-label="自动换行"
+      @click="toggleWrap"
+    >
       <WrapText />
     </button>
-    <button class="icon" title="复制代码" aria-label="复制代码" @click="copy">
-      <Check v-if="copied === '已复制'" /><Copy v-else /></button
-    ><small v-if="copied">{{ copied }}</small>
+    <button
+      class="icon"
+      :title="local ? '复制全文' : '复制代码'"
+      :aria-label="local ? '复制全文' : '复制代码'"
+      @click="copy(displayed)"
+    >
+      <Check v-if="feedback === '已复制'" /><Copy v-else />
+    </button>
+    <nav v-if="popover === 'outline'" class="reader-popup outline-list" aria-label="文档大纲">
+      <button
+        v-for="h in article?.headings"
+        :key="h.anchor"
+        :title="h.text"
+        :style="{ paddingLeft: 10 + (h.level - 1) * 12 + 'px' }"
+        @click="selectHeading(h.line)"
+      >
+        <span>{{ h.text }}</span><small>{{ h.line }}</small>
+      </button>
+    </nav>
+    <form v-if="popover === 'line'" class="reader-popup line-form" @submit.prevent="go(Number(jump))">
+      <label
+        >跳转到行<input
+          ref="jumpInput"
+          type="number"
+          v-model="jump"
+          required
+          min="1"
+          :max="total"
+          :placeholder="'1 – ' + total"
+          inputmode="numeric"
+      /></label>
+      <button type="submit" class="icon" aria-label="跳转"><CornerDownLeft /></button>
+    </form>
+    <small v-if="feedback" class="reader-feedback" role="status">{{ feedback }}</small>
   </div>
-  <div ref="code" class="source-code" :class="{ wrapped: wrap }">
-    <div v-for="r in rows" :key="r.number" :class="{ hit: r.number === line }">
-      <i>{{ r.number }}</i><code v-html="r.html" />
-    </div>
+  <div v-if="local && !text" class="empty">空文件</div>
+  <div v-else-if="prose" ref="scroll" class="doc-scroll" tabindex="0" aria-label="文档内容">
+    <article
+      v-if="article"
+      class="project-doc"
+      v-html="article.html"
+      @click="docClick"
+      @error.capture="imageError"
+    />
+    <article v-else class="project-doc plain-text">{{ text }}</article>
   </div>
+  <CodeLines
+    v-else
+    ref="source"
+    :filename="filename"
+    :text="displayed"
+    :wrap="wrap"
+    :start="start"
+    :line="previewing ? 0 : line"
+  />
 </template>

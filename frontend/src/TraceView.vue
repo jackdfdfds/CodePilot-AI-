@@ -40,12 +40,14 @@ const props = defineProps<{
   busy: boolean
   last: boolean
   editable: boolean
+  retryFolder?: string
 }>()
 const emit = defineEmits<{
   decide: [id: string, action: string, decision: Decision]
   context: [run: Run]
   source: [op: Action, line: number]
   edit: [value: string]
+  retryFolder: []
   credentials: [provider: string]
 }>()
 const open = ref(false)
@@ -53,7 +55,7 @@ const copied = ref('')
 const active = computed(() => isActive(props.task))
 const ops = computed(() => props.task.rounds.flatMap((s) => s.actions))
 const progress = computed(
-  () => ops.value.filter((o) => o.status === 'done' || o.status === 'rejected').length,
+  () => ops.value.filter((o) => ['done', 'rejected', 'failed'].includes(o.status)).length,
 )
 const waiting = computed(() => ops.value.find((a) => a.status === 'waiting'))
 // Guard only the transition between actions, never delay the first decision.
@@ -70,6 +72,11 @@ const reads = computed(() =>
   ops.value.filter((a) => a.tool === 'read_file' && a.status === 'done' && !!a.result),
 )
 const html = computed(() => renderAnswer(props.task.answer || '', reads.value))
+const errorText = computed(() =>
+  props.task.error?.includes('该工具、路径或参数不在本次工作区授权范围内')
+    ? '有一项文件查询未能完成。选择要分析的文件或目录后，可以重新提问。'
+    : props.task.error,
+)
 const lastStep = computed(() => props.task.rounds.at(-1))
 const operation = computed(() => ops.value.find((a) => a.status === 'approved'))
 const loadingLabel = computed(() =>
@@ -211,7 +218,7 @@ async function handleClick(e: MouseEvent) {
       <div v-else-if="active" class="response-loading"><LoaderCircle class="spin" />{{ loadingLabel }}</div>
       <div v-if="task.answer" class="answer" v-html="html" @click="handleClick"></div>
       <div class="alert" v-if="task.error" role="alert">
-        <AlertCircle /><span>{{ task.error }}</span>
+        <AlertCircle /><span>{{ errorText }}</span>
         <button
           v-if="last && editable && task.error.includes('HTTP 401')"
           class="text-btn"
@@ -227,7 +234,7 @@ async function handleClick(e: MouseEvent) {
       <div class="inline-status" v-else-if="task.status === 'incomplete'">
         <AlertCircle />回答已达到长度上限，以上为已返回的内容。
       </div>
-      <div class="references" v-if="reads.length && task.answer">
+      <div class="references" v-if="reads.length && (task.answer || task.error)">
         <button
           v-for="op in reads"
           :key="op.id"
@@ -256,6 +263,15 @@ async function handleClick(e: MouseEvent) {
             @click="emit('edit', task.goal)"
           >
             <RefreshCw />重新提问
+          </button>
+          <button
+            v-if="retryFolder"
+            class="text-btn retry-folder"
+            :title="'将 ' + retryFolder + ' 和原问题放回输入框'"
+            :disabled="busy"
+            @click="emit('retryFolder')"
+          >
+            <Folder /><span>引用 {{ shortName(retryFolder) }}</span>
           </button>
         </template>
       </footer>

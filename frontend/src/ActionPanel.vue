@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, useId } from 'vue'
 import { ShieldCheck, Check, MessageSquarePlus, X } from '@lucide/vue'
 import type { Action, Decision, Run } from './types'
+import { selectedScope } from './scope'
 import { readingRange, actionName } from './present'
 const props = defineProps<{ op: Action; run: Run; provider: string; busy: boolean }>()
 const emit = defineEmits<{ decide: [action: string, decision: Decision] }>()
@@ -28,11 +29,11 @@ function decide(event: MouseEvent, decision: Decision) {
     <p>{{ hint }}。允许后，结果会发送到 {{ provider }}。</p>
     <div class="grant-scope" :id="scopeId">
       选“本次都允许”后，{{ provider }} 可在本次提问中查看目录、搜索和读取{{
-        run.selected_files.length ? '所选 ' + run.selected_files.length + ' 个文件' : '整个项目的可用文件'
+        run.selected_files.length ? selectedScope(run.selected_files) : '整个项目的可用文件'
       }}。
     </div>
     <details v-if="run.selected_files.length">
-      <summary>查看所选文件</summary>
+      <summary>查看所选范围</summary>
       <code v-for="path in run.selected_files" :key="path">{{ path }}</code>
     </details>
     <textarea

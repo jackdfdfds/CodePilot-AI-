@@ -9,6 +9,14 @@ class TaskFailure(Exception):
     """Safe for the browser. Never include exception text, provider responses or credentials."""
 
 
+class ToolHint(TaskFailure):
+    """Return a recoverable lookup problem without performing an operation."""
+
+    def __init__(self, detail: str, path: str | None = None):
+        super().__init__(detail)
+        self.path = path
+
+
 def tool_result(action: Action) -> str:
     data = {
         "status": action.status,
@@ -16,6 +24,8 @@ def tool_result(action: Action) -> str:
         "result": action.result,
         "feedback": action.feedback,
     }
+    if action.path:
+        data["path"] = action.path
     if action.start_line:
         data.update(start_line=action.start_line, end_line=action.end_line)
     if action.warning:

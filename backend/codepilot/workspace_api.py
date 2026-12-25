@@ -7,14 +7,23 @@ import threading
 from pathlib import Path
 
 import httpx
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from pydantic import Field
 
 from .catalog import KEY_NAMES, sensitive
 from .github import import_snapshot
 from .schema import Data, OpenWorkspace, ServiceError, Workspace
 from .tools import TaskFailure
-from .workspaces import LocalProject, check_root
+from .workspaces import LocalProject, blocked_entry, check_root, checked_bytes
+
+IMAGE_TYPES = {
+    ".png": ("image/png", b"\x89PNG\r\n\x1a\n"),
+    ".jpg": ("image/jpeg", b"\xff\xd8\xff"),
+    ".jpeg": ("image/jpeg", b"\xff\xd8\xff"),
+    ".webp": ("image/webp", b"RIFF"),
+    ".gif": ("image/gif", b"GIF8"),
+}
+MAX_IMAGE_BYTES = 4 * 1024 * 1024
 
 
 class Query(Data):
@@ -22,6 +31,7 @@ class Query(Data):
 
 
 class Preview(Data):
+    whole: bool = False
     file: str = Field(min_length=1, max_length=360)
     start_line: int = Field(ge=1, le=999_000, default=1)
 
@@ -108,11 +118,44 @@ def workspace_routes(app, database: Path, source_transport: httpx.BaseTransport 
             raise ServiceError("请输入至少两个字符的搜索词，请勿填写凭证。", 422)
         return project(workspace_id).find(data.query.strip())
 
+    @router.get("/{workspace_id}/image")
+    def image(workspace_id: str, file: str):
+        # Limited to raster images for the local Markdown viewer. No URLs, SVGs or model tools.
+        unavailable = ServiceError("项目图片不可用。", 404)
+        if (
+            len(file) > 360
+            or any(
+                blocked_entry(part)
+                or (os.path.isreserved(part) if hasattr(os.path, "isreserved") else Path(part).is_reserved())
+                for part in file.split("/")
+            )
+            or sensitive(file, app.state.catalog.secrets)
+        ):
+            raise unavailable
+        kind = IMAGE_TYPES.get(Path(file).suffix.lower())
+        if not kind:
+            raise unavailable
+        workspace, root = app.state.store.workspace(workspace_id)
+        if workspace.kind != "local":
+            raise unavailable
+        try:
+            data = checked_bytes(check_root(str(root)), file, None, MAX_IMAGE_BYTES)
+        except (ServiceError, TaskFailure) as exc:
+            raise unavailable from exc
+        media, prefix = kind
+        if not data.startswith(prefix) or (media == "image/webp" and data[8:12] != b"WEBP"):
+            raise unavailable
+        return Response(data, media_type=media, headers={"Cross-Origin-Resource-Policy": "same-origin"})
+
     @router.post("/{workspace_id}/preview")
     def preview(workspace_id: str, data: Preview):
         view = project(workspace_id)
         try:
-            op = view.plan("read_file", data.model_dump())
+            if data.file not in view.files:
+                raise TaskFailure("未找到此文件，请刷新项目后重试。")
+            if data.whole:
+                return view.document(data.file)
+            op = view.plan("read_file", {"file": data.file, "start_line": data.start_line})
             return view.preview(op)
         except TaskFailure as exc:
             raise ServiceError(str(exc), 422) from exc

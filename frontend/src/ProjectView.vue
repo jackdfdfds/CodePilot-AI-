@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, watch, ref, nextTick } from 'vue'
+import { computed, defineAsyncComponent, watch, ref, nextTick } from 'vue'
 import {
   ArrowLeft,
   Check,
   ChevronDown,
   ChevronRight,
-  ChevronLeft,
+  Files,
   Folder,
   RefreshCw,
   Search,
@@ -16,10 +16,11 @@ import {
   LoaderCircle,
 } from '@lucide/vue'
 import type { Workspace, Catalog, Preview, SearchResult } from './types'
+import { addPath, includesPath } from './scope'
 import { request } from './useWorkbench'
-import { missingText, fmt, sizeText } from './present'
-import SourceCode from './SourceCode.vue'
+import { missingText, fmt, sizeText, shortName } from './present'
 import FileIcon from './FileIcon.vue'
+const SourceCode = defineAsyncComponent(() => import('./SourceCode.vue'))
 const props = defineProps<{
   space: Workspace
   selected: string[]
@@ -34,7 +35,12 @@ const base = 'workspaces/' + props.space.id
 const warning = ref('')
 const filename = ref('')
 const preview = ref<Preview>()
-const earlier: number[] = []
+const history = ref<{ path: string; scroll: number }[]>([])
+const anchor = ref('')
+const scroll = ref(0)
+const listing = ref<HTMLElement>()
+let treeTop = 0
+const parentPath = computed(() => filename.value.split('/').slice(0, -1).join(' / '))
 const highlight = ref(0)
 const term = ref('')
 const input = ref<HTMLInputElement>()
@@ -49,7 +55,7 @@ const sizes = computed(() => new Map(props.catalog?.files.map((f) => [f.path, si
 const filtered = computed(() =>
   paths.value.filter(
     (p) =>
-      (!selectedOnly.value || props.selected.includes(p)) &&
+      (!selectedOnly.value || includesPath(props.selected, p)) &&
       p.toLowerCase().includes(term.value.trim().toLowerCase()),
   ),
 )
@@ -86,19 +92,24 @@ function fold(path: string) {
   if (collapsed.value.has(path)) collapsed.value.delete(path)
   else collapsed.value.add(path)
 }
+function inherited(path: string) {
+  return includesPath(props.selected, path) && !props.selected.includes(path)
+}
 function toggle(path: string) {
   const has = props.selected.includes(path)
-  if (!has && props.selected.length >= 12) {
-    warning.value = '最多选择 12 个文件。'
+  const next = has ? props.selected.filter((f) => f !== path) : addPath(props.selected, path)
+  if (next.length > 12) {
+    warning.value = '最多引用 12 个文件或目录。'
     return
   }
   warning.value = ''
-  const next = has ? props.selected.filter((f) => f !== path) : [...props.selected, path]
   if (!next.length) selectedOnly.value = false
   emit('choose', next)
 }
 function back() {
   ticket++
+  history.value = []
+  nextTick(() => listing.value?.scrollTo(0, treeTop))
   filename.value = ''
   warning.value = ''
   preview.value = undefined
@@ -110,39 +121,40 @@ function refresh() {
   collapsed.value.clear()
   emit('refresh')
 }
-async function open(path: string, start = 1, line = 0, paging = false) {
+function navigate(path: string, section: string, top: number) {
+  history.value.push({ path: filename.value, scroll: top })
+  if (history.value.length > 20) history.value.shift()
+  void open(path, 0, section)
+}
+function previous() {
+  const item = history.value.pop()
+  if (item) void open(item.path, 0, '', item.scroll)
+  else back()
+}
+async function open(path: string, line = 0, section = '', top = 0) {
   if (!path) {
     back()
     return
   }
-  if (!paging) earlier.length = 0
+  if (listing.value) treeTop = listing.value.scrollTop
   const tag = ++ticket
   filename.value = path
+  anchor.value = section
+  scroll.value = top
   highlight.value = line
   preview.value = undefined
   warning.value = ''
   try {
-    const result = await request<Preview>(base + '/preview', { file: path, start_line: start })
+    const result = await request<Preview>(base + '/preview', { file: path, whole: true })
     if (tag !== ticket) return
-    if (line > result.end && line > start && line <= result.total) {
-      void open(path, line, line)
-      return
-    }
-    if (result.total && result.end < start) {
-      warning.value = '此行已不存在，请刷新文件。'
-      return
+    if (line > result.total) {
+      warning.value = '此行已不存在，已打开当前文件。'
+      highlight.value = 0
     }
     preview.value = result
   } catch (e) {
     if (tag === ticket) warning.value = missingText(e)
   }
-}
-function page(forward: boolean) {
-  const p = preview.value
-  if (!p) return
-  if (forward) earlier.push(p.start)
-  const start = forward ? p.end + 1 : (earlier.pop() ?? Math.max(1, p.start - 160))
-  void open(filename.value, start, 0, true)
 }
 async function search() {
   if (finding.value || term.value.trim().length < 2) return
@@ -181,7 +193,8 @@ watch(
 watch(
   () => props.target,
   (t) => {
-    void open(t.path, Math.max(1, t.line - 4), t.line)
+    history.value = []
+    void open(t.path, t.line)
     if (!t.path) nextTick(() => input.value?.focus())
   },
   { immediate: true },
@@ -197,11 +210,35 @@ watch(
 </script>
 <template>
   <aside class="files-pane" :class="{ expanded }" aria-label="项目文件面板">
-    <header class="pane-header">
-      <button class="icon" v-if="filename" aria-label="返回文件列表" @click="back"><ArrowLeft /></button>
-      <h2>{{ filename ? '文件预览' : '项目文件' }}</h2>
-      <small v-if="filename">{{ sizes.get(filename) }}</small>
-      <small v-else-if="catalog">{{ fmt(catalog.files.length) }}</small>
+    <header class="pane-header" :class="{ 'reading-file': filename }">
+      <template v-if="filename">
+        <button
+          class="icon"
+          :aria-label="history.length ? '返回上一文件' : '返回文件列表'"
+          :title="history.length ? '返回上一文件' : '返回文件列表'"
+          @click="previous"
+        >
+          <ArrowLeft />
+        </button>
+        <FileIcon :path="filename" />
+        <div class="reader-title" :title="filename">
+          <h2>{{ shortName(filename) }}</h2>
+          <small v-if="parentPath">{{ parentPath }}</small>
+        </div>
+      </template>
+      <template v-else
+        ><h2>项目文件</h2>
+        <small v-if="catalog">{{ fmt(catalog.files.length) }}</small></template
+      >
+      <button
+        v-if="history.length"
+        class="icon"
+        title="返回文件列表"
+        aria-label="返回文件列表"
+        @click="back"
+      >
+        <Files />
+      </button>
       <span class="grow" />
       <button
         v-if="!filename"
@@ -226,28 +263,34 @@ watch(
     <div v-if="error || warning" class="alert" role="alert">{{ warning || error }}</div>
     <template v-if="filename">
       <template v-if="preview">
-        <SourceCode :text="preview.text" :filename="filename" :start="preview.start" :line="highlight" />
+        <SourceCode
+          :text="preview.text"
+          :filename="filename"
+          :start="preview.start"
+          :line="highlight"
+          :total="preview.total"
+          :paths="paths"
+          :workspace="space.kind === 'local' ? space.id : undefined"
+          :anchor="anchor"
+          :scroll="scroll"
+          @navigate="navigate"
+        />
         <div class="pager">
-          <small v-if="preview.total"
-            >{{ preview.start }}–{{ preview.end }} / {{ preview.total }} 行{{
-              preview.clipped ? ' · 长行已截取' : ''
-            }}</small
+          <small
+            >{{ filename.toLowerCase().endsWith('.json') ? '原文 ' : '' }}{{ fmt(preview.total) }} 行<span
+              v-if="sizes.has(filename)"
+            >
+              · {{ sizes.get(filename) }}</span
+            ></small
           >
-          <small v-else>空文件</small>
-          <button class="icon" aria-label="上一段" :disabled="preview.start <= 1" @click="page(false)">
-            <ChevronLeft />
-          </button>
           <button
-            class="icon"
-            aria-label="下一段"
-            :disabled="preview.end >= preview.total"
-            @click="page(true)"
+            class="secondary"
+            :aria-pressed="includesPath(selected, filename)"
+            :disabled="inherited(filename) || (!selected.includes(filename) && selected.length >= 12)"
+            @click="toggle(filename)"
           >
-            <ChevronRight />
-          </button>
-          <button class="secondary" :aria-pressed="selected.includes(filename)" @click="toggle(filename)">
-            <Check v-if="selected.includes(filename)" /><Plus v-else />{{
-              selected.includes(filename) ? '已选择' : '选择文件'
+            <Check v-if="includesPath(selected, filename)" /><Plus v-else />{{
+              inherited(filename) ? '目录已选' : selected.includes(filename) ? '已选择' : '选择文件'
             }}
           </button>
         </div>
@@ -274,32 +317,24 @@ watch(
         </button>
       </div>
       <div class="empty" v-if="loading"><LoaderCircle class="spin" />正在读取目录…</div>
-      <div class="tree matches" v-else-if="results">
+      <div ref="listing" class="tree matches" v-else-if="results">
         <small
           >命中 {{ results.matches.length }} 个文件，已检查 {{ results.scanned }} 个，跳过
           {{ results.skipped }} 个{{ results.limited ? '，仅展示部分结果' : '' }}</small
         >
         <section v-for="hit in results.matches" :key="hit.path">
-          <button
-            class="match"
-            :title="hit.path"
-            @click="open(hit.path, Math.max(1, hit.lines[0] - 4), hit.lines[0])"
-          >
+          <button class="match" :title="hit.path" @click="open(hit.path, hit.lines[0])">
             <FileIcon :path="hit.path" />{{ hit.path }}
           </button>
           <div class="hits">
-            <button
-              v-for="line in hit.lines"
-              :key="line"
-              @click="open(hit.path, Math.max(1, line - 4), line)"
-            >
+            <button v-for="line in hit.lines" :key="line" @click="open(hit.path, line)">
               第 {{ line }} 行
             </button>
           </div>
         </section>
         <div class="empty" v-if="!results.matches.length">未找到匹配的代码</div>
       </div>
-      <div class="tree" v-else>
+      <div ref="listing" class="tree" v-else>
         <p v-if="!tree.length" class="empty">没有匹配的文件</p>
         <div
           v-for="row in tree"
@@ -318,6 +353,15 @@ watch(
               row.name
             }}</span>
           </button>
+          <input
+            v-if="row.folder"
+            type="checkbox"
+            :aria-label="'选取目录 ' + row.path"
+            :title="inherited(row.path + '/') ? '已包含在上级目录中' : '引用整个目录（包含子目录）'"
+            :checked="includesPath(selected, row.path + '/')"
+            :disabled="inherited(row.path + '/') || addPath(selected, row.path + '/').length > 12"
+            @change="toggle(row.path + '/')"
+          />
           <template v-else>
             <button class="tree-file" :title="row.path" @click="open(row.path)">
               <FileIcon :path="row.path" /><span>{{ row.name }}</span>
@@ -326,8 +370,9 @@ watch(
             <input
               type="checkbox"
               :aria-label="'选取 ' + row.path"
-              :checked="selected.includes(row.path)"
-              :disabled="!selected.includes(row.path) && selected.length >= 12"
+              :checked="includesPath(selected, row.path)"
+              :title="inherited(row.path) ? '已包含在所选目录中' : '选择此文件'"
+              :disabled="inherited(row.path) || (!selected.includes(row.path) && selected.length >= 12)"
               @change="toggle(row.path)"
             />
           </template>
@@ -337,7 +382,7 @@ watch(
         <button class="text-btn" v-if="selected.length" :aria-pressed="selectedOnly" @click="restrict">
           {{ selectedOnly ? '显示全部' : '已选 ' + selected.length + ' / 12' }}
         </button>
-        <small v-else>{{ catalog?.limited ? '已达到目录显示上限' : '勾选文件可限定提问范围' }}</small>
+        <small v-else>{{ catalog?.limited ? '已达到目录显示上限' : '勾选文件或目录来限定范围' }}</small>
         <button class="secondary" @click="emit('close')">完成</button>
       </div>
     </template>

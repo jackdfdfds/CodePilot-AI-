@@ -18,16 +18,18 @@ from .workspaces import LocalProject
 
 
 class ReviewEnvironment:
-    def __init__(self, store: Store, task: str, project: LocalProject, *, allow_selected: bool = False):
+    def __init__(self, store: Store, task: str, project: LocalProject, *, automatic: bool = False):
         self.store = store
         self.task = task
         self.project = project
-        self.automatic = allow_selected
+        self.automatic = automatic
         self.denials: list[str] = []
         self.blocked: set[tuple] = set()
 
     def execute(self, action: dict) -> dict:
         action_id = action["id"]
+        if action["status"] == "failed":
+            return {"output": tool_result(Action.model_validate(action))}
         key = (action["tool"], action.get("file"), (action.get("query") or "").casefold())
         if key in self.blocked:
             with self.store.update(self.task, "action.blocked", action_id) as task:
@@ -39,9 +41,11 @@ class ReviewEnvironment:
         with self.store.update(self.task, event, action_id) as task:
             op = next(a for a in task.rounds[-1].actions if a.id == action_id)
             if self.automatic:
-                if task.selected_files and set(task.selected_files) != self.project.files.keys():
+                if tuple(task.selected_files) != self.project.selection:
                     raise TaskFailure("授权范围发生变化，已停止读取。")
-                if not task.read_grant_id and not (task.allow_selected and task.selected_files):
+                if not (
+                    task.read_grant_id or task.allow_project or (task.allow_selected and task.selected_files)
+                ):
                     raise TaskFailure("没有本次提问的读取授权，已停止读取。")
                 op.status = "approved"
                 op.scoped = True
@@ -51,7 +55,7 @@ class ReviewEnvironment:
         if not self.automatic:
             self.store.wait_for_decision(self.task)
         with self.store.changed:
-            task = self.store.get(self.task)
+            task = self.store.worker_run(self.task)
             op = next(a for a in task.rounds[-1].actions if a.id == action_id)
             if op.status == "rejected":
                 self.blocked.add(key)
@@ -141,12 +145,15 @@ class Runner:
         target = self.catalog.resolve(req.provider, req.model)
         if not req.consent:
             raise ServiceError("请先确认发送范围和模型费用。", 422)
+        if req.allow_project and (req.allow_selected or req.selected_files):
+            raise ServiceError("选定范围后仅允许读取已选文件或目录。", 422)
         if req.allow_selected and not req.selected_files:
-            raise ServiceError("批量授权仅限本次明确选择的文件。", 422)
+            raise ServiceError("请先选取要读取的文件或目录。", 422)
         if req.context.strategy == "truncate" and req.context.keep_ratio >= req.context.threshold:
             raise ServiceError("截断后的保留比例需要低于触发阈值。", 422)
         workspace, root = self.store.workspace(req.workspace_id)
         project = LocalProject(root, workspace.name, target.secrets, selected=req.selected_files)
+        project.prioritize(req.goal)
         prompt = self.build_prompt(req)
         run, created = self.store.create(req, target.model, project.name)
         if created:
@@ -173,7 +180,14 @@ class Runner:
             last = {"question": parent.goal, "answer": parent.answer[-8000:]}
             parts.append("上一轮问答（仅作参考）\n" + json.dumps(last, ensure_ascii=False))
         if req.allow_selected:
-            parts.append("本次授权文件\n" + json.dumps(req.selected_files, ensure_ascii=False))
+            label = (
+                "本次授权文件和目录（以 / 结尾的是目录）"
+                if any(p.endswith("/") for p in req.selected_files)
+                else "本次授权文件"
+            )
+            parts.append(label + "\n" + json.dumps(req.selected_files, ensure_ascii=False))
+        elif req.selected_files:
+            parts.append("用户已选择部分文件或目录。请先通过 list_files() 查看可用路径，再在所选范围内分析。")
         parts.append(req.goal.strip() if not parts else "当前问题\n" + req.goal.strip())
         return "\n\n".join(parts)
 
@@ -184,7 +198,9 @@ class Runner:
     def _drive(self, run: Run, project: LocalProject, prompt: str, target: Target) -> None:
         try:
             model = ProviderModel(target, self.transport, project=project, max_calls=run.max_calls)
-            env = ReviewEnvironment(self.store, run.id, project, allow_selected=run.allow_selected)
+            env = ReviewEnvironment(
+                self.store, run.id, project, automatic=run.allow_selected or run.allow_project
+            )
             agent = WorkbenchAgent(model, env, run.context or ContextPolicy())
             result = agent.run(prompt)
             if result.get("exit_status") != "Answered":

@@ -17,7 +17,7 @@ from . import MAX_CALLS, OUTPUT_LIMIT, REQUEST_LIMIT, ROOT, VERSION
 from .agent import Runner
 from .catalog import Catalog
 from .providers import MODEL_NAME
-from .schema import CreateRequest, Credential, Decision, Run, ServiceError
+from .schema import CreateRequest, Credential, Decision, RestoreRequest, Run, ServiceError
 from .store import Store, single_runner
 from .workspace_api import workspace_routes
 
@@ -133,6 +133,14 @@ def create_app(
     def clear_credential(provider: str):
         return configure(provider, None)
 
+    @app.delete("/api/conversations/{leaf_id}")
+    def remove_conversation(leaf_id: str):
+        return app.state.store.remove_conversation(leaf_id)
+
+    @app.post("/api/conversations/restore")
+    def restore_conversation(data: RestoreRequest):
+        return app.state.store.restore_conversation(data.token)
+
     @app.get("/api/runs/{run_id}")
     def read_run(run_id: str) -> Run:
         return app.state.store.get(run_id)
@@ -157,7 +165,7 @@ def create_app(
         return app.state.store.events(after, run_id)
 
     @app.websocket("/api/updates")
-    async def updates(ws: WebSocket, after: int = 0):
+    async def updates(ws: WebSocket, after: int = 0, history: int | None = None):
         if not same_origin(ws.headers, required=True) or after < 0:
             await ws.close(code=1008)
             return
@@ -165,11 +173,23 @@ def create_app(
         signal = asyncio.Event()
         subscribers.add(signal)
         cursor = after
+        version = app.state.store.history_version if history is None else history
 
         async def pump():
-            nonlocal cursor
+            nonlocal cursor, version
             while True:
                 signal.clear()
+                if version != app.state.store.history_version:
+                    snapshot = app.state.store.history()
+                    version = snapshot["history_version"]
+                    await ws.send_json(
+                        {
+                            "type": "history",
+                            "history_version": version,
+                            "runs": [h.model_dump() for h in snapshot["runs"]],
+                        }
+                    )
+                    continue
                 batch = app.state.store.events(cursor)
                 if batch:
                     cursor = batch[-1]["cursor"]

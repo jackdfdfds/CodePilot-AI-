@@ -55,7 +55,7 @@ async function allow(page: Page, expected: string) {
 async function noOverflow(page: Page) {
   const overflow = await page
     .locator(
-      'body,main,.desk,.topbar,.el-dialog,.el-dialog__body,.el-dialog__footer,.ask-tools,.files-pane,.reply,.answer,.prefs-content,.service-list,.model-menu,.service-detail,.decision,.grant-scope,.share-history,.ask-note',
+      'body,main,.desk,.topbar,.el-dialog,.el-dialog__body,.el-dialog__footer,.ask-tools,.files-pane,.reply,.answer,.prefs-content,.service-list,.model-menu,.service-detail,.decision,.grant-scope,.share-history,.ask-note,.access-menu,.doc-scroll,.project-doc,.reader-tools,.reader-popup,.pager,.reading-file,.source-code.wrapped,.undo-stack,.undo-notice',
     )
     .evaluateAll((items) =>
       items
@@ -96,10 +96,10 @@ test('首次打开直接选项目，兼容旧书签，不显示回放或练习',
   await expect(page.locator('.project-row .project-name')).toHaveText('order-api')
   await expect(page.locator('.project-kind')).toContainText('4 个文件')
   await expect(ask(page)).toBeVisible()
-  await expect(page.locator('.chat-list button')).toHaveCount(0)
+  await expect(page.locator('.chat-list .nav-btn')).toHaveCount(0)
 })
 
-test('查找文件、定位行、翻页和选择范围，刷新后仍绑定当前项目', async ({ page }) => {
+test('查找文件、定位行、连续阅读和选择范围，刷新后仍绑定当前项目', async ({ page }) => {
   const root = await openProject(page)
   await button(page, '项目文件').click()
   const term = page.getByLabel('搜索文件或代码')
@@ -114,10 +114,13 @@ test('查找文件、定位行、翻页和选择范围，刷新后仍绑定当�
   await expect(page.locator('.source-code.wrapped')).toHaveCount(0)
   await button(page, '放大面板').click()
   await expect(page.locator('.files-pane.expanded')).toBeVisible()
-  await button(page, '下一段').click()
-  await expect(page.locator('.pager')).toContainText('161–202')
-  await button(page, '上一段').click()
-  await expect(page.locator('.pager')).toContainText('1–160')
+  await expect(page.locator('.source-code [data-line]')).toHaveCount(202)
+  await expect(page.locator('.pager')).toContainText('202 行')
+  await button(page, '跳转到行').click()
+  await page.locator('.line-form input').fill('202')
+  await button(page, '跳转').click()
+  await expect(page.locator('.source-code .hit')).toHaveAttribute('data-line', '202')
+  await expect(page.locator('.source-code .hit')).toBeInViewport()
   await page.locator('.pager .secondary').click()
   await button(page, '返回文件列表').click()
   await button(page, '已选 1 / 12').click()
@@ -200,7 +203,7 @@ test('一次授权所选文件，回答可引用本次代码，追问默认不�
   await expect(page.locator('.budget-link')).toHaveAttribute('title', /上一轮问答/)
   await button(page, '发送问题').click()
   await expect(answer.last()).toContainText('收到上一个回答')
-  await expect(page.locator('.chat-list button')).toHaveCount(1)
+  await expect(page.locator('.chat-list .nav-btn')).toHaveCount(1)
   await page.reload()
   await connected(page)
   await expect(answer).toHaveCount(2)
@@ -370,7 +373,7 @@ test('项目间切换保留各自的草稿和选择，快捷键搜索对话并�
   await expect(page.locator('.project-row .project-name')).toHaveText('gateway')
   await expect(ask(page)).toHaveValue('')
   await expect(page.locator('.attachments')).toHaveCount(0)
-  await expect(page.locator('.chat-list button')).toHaveCount(0)
+  await expect(page.locator('.chat-list .nav-btn')).toHaveCount(0)
   await button(page, '切换项目').click()
   await page.locator('.space-list button').filter({ hasText: root }).click()
   await expect(ask(page)).toHaveValue('第一份草稿')
@@ -518,7 +521,9 @@ test('输入 @ 筛选路径并用键盘引用，文件去重且不误触发送',
   await input.fill('test@example.org')
   await expect(list).toHaveCount(0)
   await input.fill('请分析@src/')
-  await expect(list.getByRole('option')).toHaveCount(2)
+  await expect(list.getByRole('option')).toHaveCount(3)
+  await expect(list.getByRole('option', { name: 'src/', exact: true })).toBeVisible()
+  await input.press('ArrowDown')
   await input.press('ArrowDown')
   await expect(list.getByRole('option', { name: 'src/Other.java' })).toHaveAttribute(
     'aria-selected',
@@ -651,7 +656,7 @@ test('同名文件显示相对路径，达到 12 个文件后无法扩大范围'
   await expect(button(page, '移除 src/mod1/index.ts')).toContainText('src/mod1/index.ts')
   await ask(page).fill('检查 @run')
   await expect(page.getByRole('option', { name: 'run.py' })).toBeDisabled()
-  await expect(page.locator('.mentions')).toContainText('已选满 12 个文件')
+  await expect(page.locator('.mentions')).toContainText('已选满 12 项')
   await ask(page).press('Enter')
   await expect(page.locator('.attachments button')).toHaveCount(12)
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -1141,4 +1146,417 @@ test('发送尚未返回时切换项目，旧请求完成不会带走新项目�
   await expect(button(page, '移除 README.md')).toBeVisible()
   await expect(button(page, '移除 run.py')).toHaveCount(0)
   expect(new URL(page.url()).searchParams.has('run')).toBeFalsy()
+})
+
+test('最近对话一键删除整段，其他标签页同步，撤销后完整恢复', async ({ page, context }) => {
+  await openProject(page)
+  await send(page, '直接回答 保留这一条')
+  await expect(page.locator('.answer')).toBeVisible()
+  await page.keyboard.press('Control+k')
+  await send(page, '直接回答 清理这段对话')
+  await expect(page.locator('.answer')).toBeVisible()
+  await send(page, '第二个问题')
+  await expect(page.locator('.answer')).toHaveCount(2)
+  const old = page.url()
+  const url = currentAPI(page)
+  const extra = await context.newPage()
+  await extra.goto(old)
+  await connected(extra)
+  await expect(extra.locator('.answer')).toHaveCount(2)
+  const row = page.locator('.chat-row').filter({ hasText: '清理这段对话' })
+  await row.hover()
+  await row.getByTitle('删除对话').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(row).toHaveCount(0)
+  await expect(page.locator('.home')).toBeVisible()
+  await expect(page.locator('.chat-list .nav-btn')).toHaveCount(1)
+  await expect(extra.locator('.home')).toBeVisible()
+  await expect(extra.locator('.chat-list .nav-btn')).toHaveCount(1)
+  expect((await page.request.get(url)).status()).toBe(404)
+  await page.keyboard.press('Control+p')
+  await page.getByLabel('搜索全部对话').fill('第二个问题')
+  await expect(page.locator('.search-entry')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await button(page, '撤销').click()
+  await expect(extra.locator('.chat-list .nav-btn')).toHaveCount(2)
+  await extra.close()
+  await row.locator('.nav-btn').click()
+  await expect(page.locator('.answer')).toHaveCount(2)
+  expect(page.url()).toBe(old)
+  await page.reload()
+  await connected(page)
+  await expect(page.locator('.answer')).toHaveCount(2)
+})
+test('手机从搜索删除其他对话不丢草稿，刷新后不会复现，运行中不可删', async ({ page }) => {
+  await openProject(page)
+  await send(page, '直接回答 可删除的对话')
+  await expect(page.locator('.answer')).toBeVisible()
+  await page.keyboard.press('Control+k')
+  await ask(page).fill('当前项目草稿')
+  await page.setViewportSize({ width: 320, height: 650 })
+  await page.keyboard.press('Control+p')
+  const entry = page.locator('.search-entry').filter({ hasText: '可删除的对话' })
+  await entry.getByTitle('删除对话').first().click()
+  await expect(entry).toHaveCount(0)
+  await noOverflow(page)
+  await page.keyboard.press('Escape')
+  await expect(ask(page)).toHaveValue('当前项目草稿')
+  await page.reload()
+  await connected(page)
+  await send(page, '不要删除进行中的任务')
+  await expect(page.locator('.permission-card')).toBeVisible()
+  await button(page, '展开侧栏').click()
+  await expect(page.locator('.chat-list .nav-btn')).toHaveCount(1)
+  await expect(page.locator('.chat-list .remove-chat')).toHaveCount(0)
+})
+
+test('Markdown 连续阅读、目录跳转、代码复制与项目内链接，不运行 HTML 或加载远程图片', async ({
+  page,
+  context,
+}) => {
+  const root = await openProject(page)
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const clipboard = async () =>
+    (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n')
+  const fixture = [
+    '# 服务文档',
+    '',
+    '参见 [部署说明](#部署说明) 和 [外部资料](https://example.invalid/docs)。',
+    '',
+    '> 先运行测试',
+    '',
+    '- [x] 服务就绪',
+    '- [ ] 发布应用',
+    '',
+    '| 名称 | 说明 |',
+    '| --- | --- |',
+    '| 接口 | \x60/api\x60 |',
+    '| 项目使用说明 | 说明列应该自动换行，也应允许读取较长的内容，不能把第二列挤到屏幕外面。 |',
+    '',
+    '\x60\x60\x60python',
+    'print("中文")',
+    '\x60\x60\x60',
+    '',
+    '<script>document.body.hidden=true</script>',
+    '',
+    '![说明图](https://example.invalid/media.png)',
+    '',
+    '[错误路径](../../missing.md)',
+    '',
+    ...Array(100).fill('正文\n'),
+    '## 部署说明',
+    '',
+    '[启动入口](./run.py#L2)',
+    '',
+    ...Array(30).fill('尾部内容\n'),
+  ].join('\n')
+  writeFileSync(join(root, 'README.md'), fixture)
+  const network: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('example.invalid') || r.url().endsWith('/api/runs')) network.push(r.url())
+  })
+  await button(page, '切换浅色').click()
+  await button(page, '项目文件').click()
+  await page.locator('.tree-file[title="README.md"]').click()
+  const reader = page.locator('.project-doc')
+  await expect(reader.locator('h1')).toHaveText('服务文档')
+  await expect(reader.locator('blockquote')).toContainText('先运行测试')
+  await expect(reader.locator('.task-item')).toHaveCount(2)
+  await expect(reader.locator('.task-item.checked')).toHaveText('服务就绪')
+  await expect(reader.locator('table code')).toHaveText('/api')
+  await expect(reader.locator('img,script')).toHaveCount(0)
+  await expect(reader).toContainText('<script>')
+  await expect(reader.getByText('外部资料')).toHaveAttribute('rel', /noreferrer/)
+  await expect(reader.locator('h2')).not.toBeInViewport()
+  await reader.getByRole('button', { name: '复制代码' }).click()
+  await expect(page.locator('.reader-feedback')).toHaveText('已复制')
+  expect(await clipboard()).toBe('print("中文")\n')
+  await reader.getByText('错误路径').click()
+  await expect(page.locator('.reader-feedback')).toContainText('没有找到')
+  await button(page, '文档大纲').click()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.outline-list')).toHaveCount(0)
+  await expect(reader).toBeVisible()
+  await button(page, '文档大纲').click()
+  await page.locator('.outline-list button').filter({ hasText: '部署说明' }).click()
+  await expect(reader.locator('h2')).toBeInViewport()
+  await reader.getByText('启动入口').click()
+  await expect(page.locator('.source-code .hit')).toContainText('return 42')
+  await button(page, '返回上一文件').click()
+  await expect(reader.locator('h2')).toBeInViewport()
+  await button(page, '源码').click()
+  await expect(page.locator('.source-code .hit')).toContainText('## 部署说明')
+  await button(page, '预览').click()
+  await expect(reader.locator('h2')).toBeInViewport()
+  await reader.getByText('部署说明', { exact: true }).first().click()
+  await expect(reader.locator('h2')).toBeInViewport()
+  await button(page, '复制全文').click()
+  await expect.poll(clipboard).toBe(fixture)
+  await page.setViewportSize({ width: 320, height: 644 })
+  await button(page, '文档大纲').click()
+  await noOverflow(page)
+  await page.locator('.outline-list button').first().click()
+  await expect(reader.locator('h1')).toBeInViewport()
+  expect(
+    await reader.locator('.doc-table').evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1)
+  await button(page, '返回文件列表').click()
+  const find = page.getByLabel('搜索文件或代码')
+  await find.fill('## 部署说明')
+  await find.press('Enter')
+  await page.locator('.hits button').first().click()
+  await expect(page.locator('.source-code .hit')).toContainText('## 部署说明')
+  await expect(button(page, '源码')).toHaveAttribute('aria-pressed', 'true')
+  await noOverflow(page)
+  expect(network).toEqual([])
+})
+
+test('JSON 格式化保留大整数和转义，文本与无效 JSON 均能查看原文', async ({ page }) => {
+  const root = await openProject(page)
+  const original = '{"id":9007199254740993,"list":[false,null,{},[]],"note":"a\\\"b,:[]","scale":1.20e+10}'
+  writeFileSync(join(root, 'records.json'), original)
+  writeFileSync(join(root, 'broken.json'), '{"missing":')
+  writeFileSync(join(root, 'notes.txt'), 'first line\n<script>not a tag</script>\n')
+  await button(page, '项目文件').click()
+  await button(page, '刷新文件').click()
+  await page.locator('.tree-file[title="records.json"]').click()
+  await expect(button(page, '格式化')).toHaveAttribute('aria-pressed', 'true')
+  const rows = page.locator('.source-code code')
+  await expect(rows).toHaveCount(11)
+  expect((await rows.allTextContents()).join('').replaceAll(' ', '')).toBe(original)
+  await button(page, '源码').click()
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toHaveText(original)
+  await button(page, '返回文件列表').click()
+  await page.locator('.tree-file[title="broken.json"]').click()
+  await expect(rows).toHaveText('{"missing":')
+  await expect(button(page, '格式化')).toHaveCount(0)
+  await button(page, '返回文件列表').click()
+  await page.locator('.tree-file[title="notes.txt"]').click()
+  await expect(page.locator('.plain-text')).toContainText('<script>not a tag</script>')
+  await button(page, '源码').click()
+  await expect(rows).toHaveCount(2)
+})
+
+test('长源码按段渲染，跨行高亮、跳转、分页和行号都与原文一致', async ({ page }) => {
+  const root = await openProject(page)
+  writeFileSync(
+    join(root, 'src', 'Main.java'),
+    '/* block\r\nreference\r\n*/\r\n' + '// docs\r\n'.repeat(1600) + 'class Last {}\r\n',
+  )
+  await button(page, '项目文件').click()
+  await page.locator('.tree-file[title="src/Main.java"]').click()
+  await expect(page.locator('.source-code [data-line="2"] .hljs-comment')).toHaveText('reference')
+  await expect(page.locator('.source-pager')).toContainText('1–800 / 1604')
+  await button(page, '下一段').click()
+  await expect(page.locator('.source-pager')).toContainText('801–1600 / 1604')
+  await page.keyboard.press('Control+g')
+  await page.getByLabel('跳转到行', { exact: true }).and(page.locator('input')).fill('1604')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.source-code .hit')).toContainText('class Last')
+  await expect(page.locator('.source-code .hit')).toBeInViewport()
+  await expect(button(page, '下一段')).toBeDisabled()
+  await button(page, '上一段').click()
+  await expect(page.locator('.source-code [data-line]').first()).toHaveAttribute('data-line', '801')
+  await noOverflow(page)
+})
+
+test('引用目录会替换子文件，自动读取只看所选目录，切回询问后仍能手动批准', async ({ page }) => {
+  await openProject(page)
+  const access = button(page, '读取权限')
+  await expect(access).toContainText('读取前询问')
+  await attach(page, 'src/Main.java')
+  await ask(page).fill('请梳理 @src/')
+  await ask(page).press('Enter')
+  await expect(button(page, '移除 src/')).toBeVisible()
+  await expect(page.locator('.attachments button')).toHaveCount(1)
+  await expect(page.locator('.ask-note')).toContainText('所选 2 个文件')
+  await button(page, '项目文件').click()
+  const folder = page.getByLabel('选取目录 src', { exact: true })
+  const child = page.getByLabel('选取 src/Other.java', { exact: true })
+  await expect(folder).toBeChecked()
+  await expect(child).toBeChecked()
+  await expect(child).toBeDisabled()
+  await folder.uncheck()
+  await expect(child).toBeEnabled()
+  await folder.check()
+  await button(page, '完成').click()
+  await access.click()
+  await page.locator('.access-menu button').filter({ hasText: '自动读取' }).click()
+  await expect(page.locator('.ask-note')).toContainText('仅自动读取所选范围 · 2 个文件')
+  const request = page.waitForRequest('**/api/runs')
+  await send(page, '这部分做什么')
+  expect((await request).postDataJSON()).toMatchObject({
+    selected_files: ['src/'],
+    allow_selected: true,
+    allow_project: false,
+  })
+  await expect(page.locator('.answer')).toContainText('src/Other.java')
+  await expect(page.locator('.answer')).toContainText('src/Main.java')
+  await expect(page.locator('.answer')).not.toContainText('README.md')
+  await expect(page.locator('.permission-card')).toHaveCount(0)
+  await page.keyboard.press('Control+k')
+  await access.click()
+  await page.locator('.access-menu button').first().click()
+  await send(page, '先问我')
+  await expect(page.locator('.permission-card')).toBeVisible()
+})
+test('自动读取按项目和服务商记忆，未选文件时按需读取项目，手机可关闭并同步到其他标签', async ({
+  page,
+  context,
+}) => {
+  const root = await openProject(page, 'sample-worker')
+  const access = button(page, '读取权限')
+  await access.click()
+  await page.locator('.access-menu button').last().click()
+  await page.reload()
+  await connected(page)
+  await expect(access).toContainText('自动读取')
+  await button(page, '添加项目').click()
+  await page.getByLabel('本地项目路径').fill(makeSource('second-project'))
+  await button(page, '打开项目').click()
+  await expect(page.locator('.project-row .project-name')).toHaveText('second-project')
+  await expect(access).toContainText('读取前询问')
+  await button(page, '切换项目').click()
+  await page.locator('.space-list button').filter({ hasText: root }).click()
+  await expect(access).toContainText('自动读取')
+  await button(page, '设置').click()
+  await button(page, '添加 OpenAI').click()
+  await page.getByLabel('API Key', { exact: true }).fill('qa-auto-read-switch')
+  await button(page, '保存并使用模型').click()
+  await expect(access).toContainText('读取前询问')
+  await button(page, '选择模型').click()
+  await page.getByRole('menuitemradio', { name: 'DeepSeek Flash', exact: true }).click()
+  await expect(access).toContainText('自动读取')
+  const request = page.waitForRequest('**/api/runs')
+  await send(page, '按需查看项目')
+  expect((await request).postDataJSON()).toMatchObject({
+    selected_files: [],
+    allow_selected: false,
+    allow_project: true,
+  })
+  await expect(page.locator('.answer')).toContainText('run.py')
+  const extra = await context.newPage()
+  await extra.goto(page.url())
+  await connected(extra)
+  await expect(button(extra, '读取权限')).toContainText('自动读取')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await access.click()
+  await expect(page.locator('.access-menu')).toBeInViewport({ ratio: 1 })
+  await noOverflow(page)
+  await page.locator('.access-menu button').first().click()
+  await expect(button(extra, '读取权限')).toContainText('读取前询问')
+  await extra.close()
+  await page.reload()
+  await connected(page)
+  await expect(access).toHaveAttribute('title', '读取前询问')
+})
+test('搜索弹窗内可直接撤销删除并继续搜索', async ({ page }) => {
+  await openProject(page)
+  await send(page, '直接回答 可撤销')
+  await expect(page.locator('.answer')).toBeVisible()
+  await page.keyboard.press('Control+p')
+  const search = page.getByLabel('搜索全部对话')
+  await search.fill('可撤销')
+  const row = page.locator('.search-entry').filter({ hasText: '可撤销' })
+  await row.getByTitle('删除对话').first().click()
+  await expect(row).toHaveCount(0)
+  await button(page, '撤销').click()
+  await expect(row).toHaveCount(1)
+  await expect(search).toHaveValue('可撤销')
+  await row.locator('.open-result').click()
+  await expect(page.locator('.answer')).toBeVisible()
+})
+
+test('文档只加载项目内的配图，跨目录链接可以返回，模型看不到图片', async ({ page }) => {
+  const root = await openProject(page)
+  const bytes = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 18
+    canvas.height = 10
+    return canvas.toDataURL('image/png').split(',')[1]
+  })
+  writeFileSync(join(root, '图 表.png'), Buffer.from(bytes, 'base64'))
+  writeFileSync(
+    join(root, 'src', 'guide.md'),
+    [
+      '# 文档',
+      '',
+      '![图表](../%E5%9B%BE%20%E8%A1%A8.png)',
+      '![外部](//example.invalid/chart.png)',
+      '![外部](https://example.invalid/other.png)',
+      '![隐藏](../../hidden.png)',
+      '![矢量](../diagram.svg)',
+      '',
+      '[上一级](../README.md)',
+    ].join('\n'),
+  )
+  const loads: string[] = []
+  page.on('request', (r) => {
+    if (r.resourceType() === 'image' || r.url().endsWith('/api/runs')) loads.push(r.url())
+  })
+  await button(page, '项目文件').click()
+  await button(page, '刷新文件').click()
+  await page.locator('.tree-file[title="src/guide.md"]').click()
+  const image = page.locator('.project-doc img')
+  await expect(image).toHaveCount(1)
+  await expect(image).toHaveJSProperty('naturalWidth', 18)
+  await expect(page.locator('.image-alt')).toHaveCount(4)
+  expect(loads.filter((u) => !u.includes('/pilot.svg'))).toHaveLength(1)
+  expect(loads.some((u) => u.includes('/image?file='))).toBeTruthy()
+  await page.getByRole('link', { name: '上一级' }).click()
+  await expect(page.locator('.project-doc h1')).toHaveText('Project notes')
+  await button(page, '返回上一文件').click()
+  await expect(page.locator('.project-doc h1')).toHaveText('文档')
+  await button(page, '返回文件列表').click()
+  await expect(page.locator('.tree-file[title$=".png"]')).toHaveCount(0)
+})
+
+test('旧版目录查询失败可以引用目录并带回原问题，不自动重试或授权', async ({ page }) => {
+  await openProject(page)
+  await send(page, '直接回答 旧版查询')
+  await expect(page.locator('.answer')).toHaveCount(1)
+  const url = currentAPI(page)
+  const task: Run = await (await page.request.get(url)).json()
+  const failed = {
+    ...task,
+    status: 'failed',
+    goal: 'src/ 看看这个目录',
+    answer: null,
+    error: '该工具、路径或参数不在本次工作区授权范围内。',
+  }
+  await page.route('**' + url, (route) => route.fulfill({ json: failed }))
+  const submissions: string[] = []
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/runs')) submissions.push(r.url())
+  })
+  await page.reload()
+  await connected(page)
+  await expect(page.locator('.assistant .alert')).toContainText('选择要分析的文件或目录')
+  await button(page, '引用 src/').click()
+  await expect(ask(page)).toHaveValue(failed.goal)
+  await expect(button(page, '移除 src/')).toBeVisible()
+  await expect(page.locator('.permission input')).not.toBeChecked()
+  expect(submissions).toEqual([])
+})
+
+test('窄屏删除长标题时撤销和关闭仍可操作，连续两次点击不会误删下一条', async ({ page }) => {
+  await openProject(page)
+  await send(page, '直接回答 保留的对话')
+  await expect(page.locator('.answer')).toBeVisible()
+  await page.keyboard.press('Control+k')
+  await send(page, '直接回答 ' + '很长的对话标题'.repeat(7))
+  await expect(page.locator('.answer')).toBeVisible()
+  await page.setViewportSize({ width: 320, height: 650 })
+  await button(page, '展开侧栏').click()
+  const rows = page.locator('.chat-row')
+  await expect(rows).toHaveCount(2)
+  await rows.first().getByTitle('删除对话').dblclick()
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('保留的对话')
+  await expect(button(page, '关闭删除提示')).toBeInViewport({ ratio: 1 })
+  await expect(button(page, '撤销')).toBeInViewport({ ratio: 1 })
+  await noOverflow(page)
+  await button(page, '撤销').click()
+  await expect(rows).toHaveCount(2)
 })

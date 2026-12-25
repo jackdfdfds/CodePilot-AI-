@@ -451,8 +451,18 @@
 .references small {
   font: 11px var(--mono);
 }
+.assistant > footer .retry-folder {
+  min-width: 0;
+  max-width: 100%;
+}
+.assistant > footer .retry-folder span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .assistant > footer {
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 8px 18px;
   margin-top: 18px;
 }
 .assistant > footer .text-btn {

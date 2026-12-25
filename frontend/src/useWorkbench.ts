@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
-import type { Decision, NewTask, Run, RunHead, Setup, Workspace } from './types'
+import type { HistorySnapshot, Decision, NewTask, Run, RunHead, Setup, Workspace } from './types'
 import { isActive, missingText } from './present'
 
 export async function request<T>(path: string, body?: unknown, method = 'POST'): Promise<T> {
@@ -46,6 +46,72 @@ export function useWorkbench() {
     }
     return head.title
   }
+  const notices = ref<{ token: string; title: string }[]>([])
+  const noticeTimers = new Map<string, number>()
+  const deleted = new Set<string>()
+  let historyVersion = 0
+  function applyHistory(snapshot: HistorySnapshot, reconnect = false) {
+    if (!reconnect && snapshot.history_version <= historyVersion) return
+    historyVersion = snapshot.history_version
+    const remaining = new Set(snapshot.runs.map((r) => r.id))
+    for (const h of heads.value) {
+      if (!remaining.has(h.id)) {
+        deleted.add(h.id)
+        sessionStorage.removeItem('cp.files.' + h.workspace_id + '.' + h.id)
+      }
+    }
+    for (const id of remaining) deleted.delete(id)
+    heads.value = snapshot.runs.map((h) => {
+      const current = index.value.get(h.id)
+      return current && current.revision > h.revision ? current : h
+    })
+    if (openId.value && !remaining.has(openId.value)) browse(workspace.value || spaces.value[0])
+  }
+  function dismiss(token: string) {
+    notices.value = notices.value.filter((n) => n.token !== token)
+    window.clearTimeout(noticeTimers.get(token))
+    noticeTimers.delete(token)
+  }
+  // Removing a row moves the next trash button under the pointer, even during a double click.
+  let lastRemoval = -Infinity
+  async function removeConversation(leaf: RunHead) {
+    if (!online.value || busy.value || isActive(leaf) || performance.now() - lastRemoval < 350) return
+    lastRemoval = performance.now()
+    const title = threadTitle(leaf)
+    busy.value = true
+    error.value = ''
+    try {
+      const data = await request<HistorySnapshot & { token: string; undo_seconds: number }>(
+        'conversations/' + encodeURIComponent(leaf.id),
+        {},
+        'DELETE',
+      )
+      applyHistory(data)
+      const token = data.token
+      notices.value.unshift({ token, title })
+      noticeTimers.set(
+        token,
+        window.setTimeout(() => dismiss(token), (data.undo_seconds - 1) * 1000),
+      )
+    } catch (e) {
+      error.value = missingText(e)
+    } finally {
+      busy.value = false
+    }
+  }
+  async function undoRemoval(token: string) {
+    if (!online.value || busy.value) return
+    busy.value = true
+    error.value = ''
+    try {
+      applyHistory(await request<HistorySnapshot>('conversations/restore', { token }))
+      dismiss(token)
+    } catch (e) {
+      error.value = missingText(e)
+    } finally {
+      busy.value = false
+    }
+  }
   let cursor = 0
   let socket: WebSocket | undefined
   let retryTimer: number | undefined
@@ -88,6 +154,7 @@ export function useWorkbench() {
     restore()
   }
   function accept(run: Run) {
+    if (deleted.has(run.id)) return
     const i = heads.value.findIndex((h) => h.id === run.id)
     if (i >= 0 && heads.value[i].revision > run.revision) return
     const { id, title, workspace_id, parent_id, status, created_at, revision, provider, model } = run
@@ -143,8 +210,8 @@ export function useWorkbench() {
       const data = await request<Setup>('bootstrap')
       if (disposed) return
       setup.value = data
-      heads.value = data.runs
       spaces.value = data.workspaces
+      applyHistory(data, true)
       cursor = data.cursor
       const params = new URL(window.location.href).searchParams
       const target = openId.value || params.get('run')
@@ -161,7 +228,9 @@ export function useWorkbench() {
         else await choose(target)
       } else if (!workspace.value && spaces.value.length) browse(saved || spaces.value[0])
       if (disposed) return
-      const ws = new WebSocket('ws://' + window.location.host + '/api/updates?after=' + cursor)
+      const ws = new WebSocket(
+        'ws://' + window.location.host + '/api/updates?after=' + cursor + '&history=' + historyVersion,
+      )
       socket = ws
       ws.onopen = () => {
         online.value = true
@@ -171,8 +240,12 @@ export function useWorkbench() {
       ws.onerror = () => ws.close()
       ws.onclose = reconnect
       ws.onmessage = async (event) => {
-        const packet: { cursor: number; events: { run_id: string }[] } = JSON.parse(event.data)
-        if (packet.cursor <= cursor || socket !== ws) return
+        if (socket !== ws) return
+        const packet:
+          | ({ type: 'history' } & HistorySnapshot)
+          | { type: 'events'; cursor: number; events: { run_id: string }[] } = JSON.parse(event.data)
+        if (packet.type === 'history') return applyHistory(packet)
+        if (packet.cursor <= cursor) return
         cursor = packet.cursor
         try {
           await Promise.all(
@@ -203,7 +276,7 @@ export function useWorkbench() {
     try {
       const run = await request<Run>(path, body)
       // A late POST must not navigate away from a project the user just opened.
-      if (creating && origin === ticket) {
+      if (creating && origin === ticket && !deleted.has(run.id)) {
         if (previousSelection) sessionStorage.removeItem(previousSelection)
         await choose(run.id, run)
       } else accept(run)
@@ -222,6 +295,7 @@ export function useWorkbench() {
   onMounted(connect)
   onBeforeUnmount(() => {
     disposed = true
+    noticeTimers.forEach((timer) => window.clearTimeout(timer))
     window.clearTimeout(retryTimer)
     socket?.close()
   })
@@ -241,6 +315,10 @@ export function useWorkbench() {
     selectedFiles,
     conversations,
     threadTitle,
+    notices,
+    removeConversation,
+    undoRemoval,
+    dismiss,
     selectFiles,
     browse,
     choose,

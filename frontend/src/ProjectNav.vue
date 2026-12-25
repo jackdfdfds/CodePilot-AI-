@@ -16,11 +16,12 @@ import {
   Settings,
   SquarePen,
   Sun,
+  Trash2,
   CircleAlert,
   CircleDashed,
   CirclePause,
 } from '@lucide/vue'
-import { date, statusText } from './present'
+import { date, isActive, statusText } from './present'
 import type { RunHead, Workspace } from './types'
 import GitMark from './GitMark.vue'
 const props = defineProps<{
@@ -42,6 +43,7 @@ const emit = defineEmits<{
   projects: []
   pick: [project: Workspace]
   open: [id: string]
+  remove: [head: RunHead]
 }>()
 const copyStatus = ref('')
 const otherProjects = computed(() => props.spaces.filter((w) => w.id !== props.workspace?.id))
@@ -155,23 +157,33 @@ async function copyPath() {
         </button>
       </div>
       <nav class="chat-list" aria-label="最近对话">
-        <button
-          v-for="h in recent"
-          :key="h.id"
-          class="nav-btn"
-          :aria-current="activeId === h.id ? 'page' : undefined"
-          :title="[threadTitle(h), date(h.created_at), statusText[h.status]].join(' · ')"
-          @click="emit('open', h.id)"
-        >
-          <LoaderCircle v-if="h.status === 'running'" class="spin" />
-          <CirclePause v-else-if="h.status === 'waiting'" class="pending" />
-          <CircleAlert v-else-if="h.status === 'failed'" class="failed" />
-          <CircleDashed v-else-if="h.status === 'incomplete' || h.status === 'cancelled'" />
-          <MessageSquare v-else />
-          <span class="thread-name">{{ threadTitle(h) }}</span>
-          <time v-if="h.created_at" :datetime="h.created_at">{{ shortTime(h.created_at) }}</time>
-          <span class="sr-only">{{ statusText[h.status] }}</span>
-        </button>
+        <div v-for="h in recent" :key="h.id" class="chat-row" :class="{ removable: !isActive(h) }">
+          <button
+            class="nav-btn"
+            :aria-current="activeId === h.id ? 'page' : undefined"
+            :title="[threadTitle(h), date(h.created_at), statusText[h.status]].join(' · ')"
+            @click="emit('open', h.id)"
+          >
+            <LoaderCircle v-if="h.status === 'running'" class="spin" />
+            <CirclePause v-else-if="h.status === 'waiting'" class="pending" />
+            <CircleAlert v-else-if="h.status === 'failed'" class="failed" />
+            <CircleDashed v-else-if="h.status === 'incomplete' || h.status === 'cancelled'" />
+            <MessageSquare v-else />
+            <span class="thread-name">{{ threadTitle(h) }}</span>
+            <time v-if="h.created_at" :datetime="h.created_at">{{ shortTime(h.created_at) }}</time>
+            <span class="sr-only">{{ statusText[h.status] }}</span>
+          </button>
+          <button
+            v-if="!isActive(h)"
+            class="remove-chat icon"
+            :disabled="busy || !online"
+            title="删除对话"
+            :aria-label="'删除对话 ' + threadTitle(h)"
+            @click="$event.detail < 2 && emit('remove', h)"
+          >
+            <Trash2 />
+          </button>
+        </div>
         <p v-if="!recent.length" class="empty-history">暂无对话</p>
       </nav>
     </section>

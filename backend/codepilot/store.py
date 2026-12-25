@@ -2,6 +2,8 @@
 
 import sqlite3
 import threading
+import time
+from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -17,6 +19,8 @@ from .schema import (
     uid,
     utcnow,
 )
+
+UNDO_SECONDS = 12
 
 
 class Stopped(Exception):
@@ -50,6 +54,7 @@ class Store:
     def __init__(self, path: Path, publish: Callable[[], None]):
         self.changed = threading.Condition()
         self._publish = publish
+        self.history_version = 0
         self._closed = False
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path, check_same_thread=False, timeout=5)
@@ -82,8 +87,21 @@ class Store:
                 at TEXT NOT NULL,
                 UNIQUE (run_id, revision)
             );
+            CREATE TABLE IF NOT EXISTS removed_turns (
+                run_id TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
+                token TEXT NOT NULL,
+                expires REAL NOT NULL
+            );
+            CREATE TEMP VIEW visible_runs AS
+                SELECT rowid AS position, * FROM runs
+                WHERE json_extract(head, '$.mode') IN ('deepseek','agent')
+                AND id NOT IN (SELECT run_id FROM removed_turns);
         """)
         with self.changed:
+            self.purge_removed()
+            remaining = self.db.execute("SELECT MAX(expires) FROM removed_turns").fetchone()[0]
+            if remaining:
+                self._schedule_purge(remaining - time.time())
             for row in self.db.execute(
                 "SELECT document FROM runs WHERE status IN ('running','waiting')"
             ).fetchall():
@@ -136,26 +154,96 @@ class Store:
         root = Path(data.pop("root"))
         return Workspace(**data), root
 
+    def history(self) -> dict:
+        with self.changed:
+            heads = self.db.execute("SELECT head FROM visible_runs ORDER BY position DESC")
+            return {
+                "runs": [RunHead.model_validate_json(row[0]) for row in heads],
+                "history_version": self.history_version,
+            }
+
     def bootstrap(self) -> dict:
         with self.changed:
-            recent = [
-                row[0]
-                for row in self.db.execute(
-                    "SELECT head FROM runs WHERE json_extract(head, '$.mode') IN ('deepseek','agent') ORDER BY rowid DESC"
+            # Deleting the newest conversation must not turn the event clock backwards.
+            cursor = self.db.execute("SELECT seq FROM sqlite_sequence WHERE name='events'").fetchone()
+            return {**self.history(), "cursor": cursor[0] if cursor else 0, "workspaces": self.workspaces()}
+
+    def _history_changed(self) -> dict:
+        self.history_version += 1
+        self._publish()
+        return self.history()
+
+    def remove_conversation(self, leaf: str) -> dict:
+        with self.changed:
+            heads = {r.id: r for r in self.history()["runs"]}
+            if leaf not in heads:
+                raise ServiceError("这段对话已不存在。", 404)
+            children = Counter(r.parent_id for r in heads.values())
+            if children[leaf]:
+                raise ServiceError("对话已有新消息，请从最近对话中删除。")
+            turn = heads[leaf]
+            ids = []
+            # Walk up only the branch that disappears from the sidebar. Other leaves
+            # still refer to their common ancestors, including the original question.
+            while True:
+                if turn.status in ACTIVE:
+                    raise ServiceError("请先停止正在进行的对话。")
+                ids.append(turn.id)
+                parent = heads.get(turn.parent_id)
+                if not parent or children[parent.id] > 1 or parent.workspace_id != turn.workspace_id:
+                    break
+                turn = parent
+            token = uid()
+            until = time.time() + UNDO_SECONDS
+            with self.db:
+                self.db.executemany(
+                    "INSERT INTO removed_turns(run_id, token, expires) VALUES (?, ?, ?)",
+                    [(run_id, token, until) for run_id in ids],
                 )
-            ]
-            cursor = self.db.execute("SELECT IFNULL(MAX(cursor),0) FROM events").fetchone()[0]
-        return {
-            "runs": [RunHead.model_validate_json(head) for head in recent],
-            "cursor": cursor,
-            "workspaces": self.workspaces(),
-        }
+            self._schedule_purge(UNDO_SECONDS)
+            return {**self._history_changed(), "token": token, "undo_seconds": UNDO_SECONDS}
+
+    def restore_conversation(self, token: str) -> dict:
+        with self.changed:
+            rows = self.db.execute(
+                "SELECT run_id FROM removed_turns WHERE token=? AND expires>?", (token, time.time())
+            ).fetchall()
+            if not rows:
+                raise ServiceError("撤销时间已过或对话已恢复。", 410)
+            # A later deletion may have hidden the shared ancestors of this branch.
+            with self.db:
+                self.db.execute(
+                    """WITH RECURSIVE branch(id) AS (
+                        SELECT run_id FROM removed_turns WHERE token=?
+                        UNION
+                        SELECT json_extract(r.head, '$.parent_id') FROM runs r JOIN branch b ON r.id=b.id
+                    ) DELETE FROM removed_turns WHERE run_id IN (SELECT id FROM branch)""",
+                    (token,),
+                )
+            return self._history_changed()
+
+    def _schedule_purge(self, delay: float):
+        timer = threading.Timer(max(0, delay) + 0.1, self.purge_removed)
+        timer.daemon = True
+        timer.start()
+
+    def purge_removed(self):
+        with self.changed:
+            if self._closed:
+                return
+            now = time.time()
+            with self.db:
+                for table, column in (("events", "run_id"), ("runs", "id")):
+                    self.db.execute(
+                        f"DELETE FROM {table} WHERE {column} IN (SELECT run_id FROM removed_turns WHERE expires<=?)",
+                        (now,),
+                    )
 
     def events(self, after: int, run_id: str | None = None) -> list[dict]:
         with self.changed:
             data = self.db.execute(
-                """SELECT e.* FROM events e JOIN runs r ON r.id=e.run_id
-                   WHERE cursor>? AND (? IS NULL OR run_id=?) AND json_extract(r.head, '$.mode') IN ('deepseek','agent')
+                """SELECT e.* FROM events e JOIN visible_runs r ON r.id=e.run_id
+                   WHERE cursor>? AND (? IS NULL OR run_id=?)
                    ORDER BY cursor LIMIT 200""",
                 (after, run_id, run_id),
             )
@@ -166,7 +254,7 @@ class Store:
             if self._closed:
                 raise Stopped
             row = self.db.execute(
-                "SELECT document FROM runs WHERE id=? AND json_extract(head, '$.mode') IN ('deepseek','agent')",
+                "SELECT document FROM visible_runs WHERE id=?",
                 (run_id,),
             ).fetchone()
             if row is None:
@@ -203,10 +291,13 @@ class Store:
                     or run.max_calls != req.max_calls
                     or run.parent_id != req.parent_id
                     or run.allow_selected != req.allow_selected
+                    or run.allow_project != req.allow_project
                     or run.selected_files != req.selected_files
                 ):
                     raise ServiceError("请求编号已用于另一项任务。")
                 return run, False
+            if req.parent_id:
+                self.get(req.parent_id)  # A deletion can race prompt preparation.
             if self.active():
                 raise ServiceError("已有任务在运行，请先处理或停止该任务。")
             goal = req.goal.strip()
@@ -221,6 +312,7 @@ class Store:
                 selected_files=req.selected_files,
                 parent_id=req.parent_id,
                 allow_selected=req.allow_selected,
+                allow_project=req.allow_project,
                 mode="agent",
                 provider=req.provider,
                 share_history=req.share_history,
@@ -230,12 +322,20 @@ class Store:
             self._save(run, "run.created", request_id=req.request_id)
             return run, True
 
+    def worker_run(self, run_id: str) -> Run:
+        """A cancelled task may already be hidden or purged by the time its worker resumes."""
+        try:
+            run = self.get(run_id)
+        except ServiceError as error:
+            raise Stopped from error
+        if run.status not in ACTIVE:
+            raise Stopped
+        return run
+
     @contextmanager
     def update(self, run_id: str, kind: str, action_id: str | None = None) -> Iterator[Run]:
         with self.changed:
-            run = self.get(run_id)
-            if run.status not in ACTIVE:
-                raise Stopped
+            run = self.worker_run(run_id)
             yield run
             self._save(run, kind, action_id=action_id)
 
@@ -272,7 +372,7 @@ class Store:
 
     def wait_for_decision(self, run_id: str) -> None:
         with self.changed:
-            self.changed.wait_for(lambda: self._closed or self.get(run_id).status != "waiting")
+            self.changed.wait_for(lambda: self._closed or self.worker_run(run_id).status != "waiting")
             if self._closed:
                 raise Stopped
 

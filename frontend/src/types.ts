@@ -42,6 +42,7 @@ export interface Preview {
 }
 export interface Action {
   scoped: boolean
+  path: string | null
   query: string | null
   start_line: number | null
   end_line: number | null
@@ -103,6 +104,7 @@ export interface RunHead extends ModelChoice {
 export interface Run extends RunHead {
   read_grant_id: string | null
   allow_selected: boolean
+  allow_project: boolean
   context: Policy | null
   selected_files: string[]
   max_calls: number
@@ -114,12 +116,15 @@ export interface Run extends RunHead {
   error: string | null
   exit_status: string | null
 }
-export interface Setup extends ModelCatalog {
+export interface HistorySnapshot {
+  runs: RunHead[]
+  history_version: number
+}
+export interface Setup extends ModelCatalog, HistorySnapshot {
   version: string
   max_calls: number
   request_limit: number
   workspaces: Workspace[]
-  runs: RunHead[]
   cursor: number
 }
 export interface Decision {
@@ -136,6 +141,7 @@ export interface NewTask extends ModelChoice {
   max_calls: number
   parent_id: string | null
   allow_selected: boolean
+  allow_project: boolean
   goal: string
   consent: boolean
   request_id: string

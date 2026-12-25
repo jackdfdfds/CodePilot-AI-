@@ -22,7 +22,8 @@ export const statusText: Record<Status, string> = {
 }
 export const isActive = (run: RunHead) => ['running', 'waiting'].includes(run.status)
 export const fmt = (number: number) => number.toLocaleString('en-US')
-export const shortName = (file: string) => file.split(/[/\\]/).at(-1) || file
+export const shortName = (file: string) =>
+  file.endsWith('/') ? file.slice(0, -1).split('/').at(-1) + '/' : file.split(/[/\\]/).at(-1) || file
 export function selectionLabel(path: string, paths: string[]) {
   const name = shortName(path)
   return paths.some((other) => other !== path && shortName(other) === name) ? path : name
@@ -41,9 +42,11 @@ export const date = (value: string | null) =>
     : ''
 export const actionName = (op: Action) =>
   op.tool === 'list_files'
-    ? '查看项目目录'
+    ? op.path
+      ? '查看目录 ' + op.path
+      : '查看项目目录'
     : op.tool === 'search_code'
-      ? '搜索“' + op.query + '”'
+      ? (op.path ? '在 ' + op.path + ' 中' : '') + (op.query ? '搜索“' + op.query + '”' : '搜索代码')
       : '读取 ' + (op.file || '文件')
 export const readingRange = (op: Action) => {
   if (!op.start_line) return ''

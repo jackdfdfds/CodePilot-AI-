@@ -29,14 +29,37 @@ for (const [key, language] of Object.entries({
 const markdown = new MarkdownIt({ html: false, breaks: true, linkify: false, typographer: false })
 const esc = markdown.utils.escapeHtml
 const aliases = new Map(
-  Object.entries({ jsx: 'javascript', tsx: 'typescript', vue: 'xml', py: 'python', sh: 'bash' }),
+  Object.entries({
+    jsx: 'javascript',
+    mjs: 'javascript',
+    cjs: 'javascript',
+    tsx: 'typescript',
+    vue: 'xml',
+    svelte: 'xml',
+    py: 'python',
+    pyi: 'python',
+    sh: 'bash',
+    zsh: 'bash',
+    jsonc: 'json',
+    h: 'c',
+    hpp: 'cpp',
+    cc: 'cpp',
+    psm1: 'powershell',
+    toml: 'ini',
+    md: 'markdown',
+  }),
 )
 export function highlight(source: string, language: string) {
   const lang = aliases.get(language) || language
   // Never autodetect untrusted, potentially very long lines.
-  return source.length <= 24000 && lang && hljs.getLanguage(lang)
-    ? hljs.highlight(source, { language: lang, ignoreIllegals: true }).value
-    : esc(source)
+  if (source.length <= 24000 && lang && hljs.getLanguage(lang)) {
+    try {
+      return hljs.highlight(source, { language: lang, ignoreIllegals: true }).value
+    } catch {
+      // A grammar failure should never prevent reading the original text.
+    }
+  }
+  return esc(source)
 }
 // Model output never loads remote media or opens external URLs. Only approved source snapshots are interactive.
 markdown.renderer.rules.image = (t, i) => esc(t[i].content)

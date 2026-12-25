@@ -9,11 +9,12 @@ from . import CONTEXT_LIMIT, MAX_CALLS
 from .catalog import DEEPSEEK, Target, sensitive
 from .protocols import build_request, claude_response
 from .schema import Action, Usage
-from .tools import TaskFailure
+from .tools import TaskFailure, ToolHint
 
 SYSTEM = (
     "你是 CodePilot，只读代码助手。用中文直接回答，优先给出结论，然后给出简洁的依据。"
-    "需要定位时用 list_files 或 search_code，按需用 read_file 读取代码。"
+    "分析目录时先用 list_files(path=相对目录)，用 search_code(query=关键字,path=相对目录) 定位。"
+    "用 read_file 读取返回的相对文件名，每段最多 160 行。路径不存在时按工具提示改正，利用已读资料继续。"
     "若提供了文件范围，可直接申请读取。一次最多申请三个动作。"
     "对已核实的代码引用相对路径和行号，格式如 `src/main.py:25`。"
     "不要声称运行或修改了项目。拒绝的请求不可重试，证据不足时说明限制。"
@@ -28,7 +29,7 @@ def message(actions: list[tuple[str, Action]], content: str = "", usage: Usage |
     for call_id, action in actions:
         args = {
             k: v
-            for k, v in action.model_dump(include={"file", "query", "start_line", "end_line"}).items()
+            for k, v in action.model_dump(include={"file", "path", "query", "start_line", "end_line"}).items()
             if v is not None
         }
         calls.append(
@@ -177,7 +178,28 @@ class ProviderModel(BaseModelAdapter):
             ):
                 raise TaskFailure("工具调用编号无效。")
             fn = raw["function"]
-            actions.append((call_id, self.project.plan(fn["name"], json.loads(fn["arguments"]))))
+            name = fn["name"]
+            try:
+                arguments = fn.get("arguments")
+                if isinstance(arguments, str):
+                    try:
+                        arguments = json.loads(arguments)
+                    except json.JSONDecodeError:
+                        # plan() rejects unknown tools and turns non-object arguments into a safe hint.
+                        arguments = None
+                op = self.project.plan(name, arguments)
+            except ToolHint as exc:
+                # Keep the rest of a parallel batch usable and let the model correct its lookup.
+                op = Action(
+                    tool=name,
+                    label="调整查询",
+                    command=name + "()",
+                    status="failed",
+                    file=exc.path if name == "read_file" else None,
+                    path=exc.path if name != "read_file" else None,
+                    warning=str(exc),
+                )
+            actions.append((call_id, op))
         # Exclude private model reasoning and provider metadata from the frontend and database.
         content = "" if actions else (reply.get("content") or "").strip()
         if not actions and (not content or sensitive(content, self.target.secrets)):

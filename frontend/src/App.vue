@@ -1,5 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch, nextTick } from 'vue'
+import {
+  defineAsyncComponent,
+  computed,
+  onMounted,
+  onUnmounted,
+  reactive,
+  ref,
+  shallowRef,
+  watch,
+  nextTick,
+} from 'vue'
 import { ElDialog } from 'element-plus/es/components/dialog/index'
 import {
   ArrowDown,
@@ -23,11 +33,14 @@ import {
   Square,
   SquarePen,
   Sun,
+  Trash2,
+  Undo2,
   Workflow,
   X,
 } from '@lucide/vue'
 import { useWorkbench, request } from './useWorkbench'
 import { useModels } from './useModels'
+import { folders, includesPath, isFolder, leadingFolder } from './scope'
 import { actionName, date, defaultPolicy, fmt, isActive, missingText, statusText } from './present'
 import type { Action, Catalog, HistoryChoice, ModelChoice, NewTask, Policy, Run, Workspace } from './types'
 import ProjectView from './ProjectView.vue'
@@ -40,7 +53,7 @@ import SettingsDialog from './SettingsDialog.vue'
 import AskBox from './AskBox.vue'
 import ProjectNav from './ProjectNav.vue'
 import SignalArt from './SignalArt.vue'
-import SourceCode from './SourceCode.vue'
+const SourceCode = defineAsyncComponent(() => import('./SourceCode.vue'))
 
 const {
   setup,
@@ -51,6 +64,10 @@ const {
   heads,
   conversations,
   threadTitle,
+  notices,
+  removeConversation,
+  undoRemoval,
+  dismiss,
   online,
   active,
   error,
@@ -124,6 +141,23 @@ const drafts = reactive<Record<string, string>>({})
 const draftKey = computed(() => openId.value || workspace.value?.id || '')
 const { choice, service, defaultModel, providers, pickModel, setDefault, applyCatalog, clearChoice } =
   useModels(setup, draftKey, current)
+const accessKey = computed(() =>
+  workspace.value && service.value ? 'cp.read.' + workspace.value.id + '.' + service.value.id : '',
+)
+const automatic = ref(false)
+function readAccess() {
+  automatic.value = !!accessKey.value && localStorage.getItem(accessKey.value) === 'automatic'
+}
+watch(accessKey, readAccess, { immediate: true, flush: 'sync' })
+function changeAccess(value: boolean) {
+  if (!accessKey.value) return
+  if (value) localStorage.setItem(accessKey.value, 'automatic')
+  else localStorage.removeItem(accessKey.value)
+  automatic.value = value
+}
+function syncAccess(e: StorageEvent) {
+  if (e.key === accessKey.value || e.key === null) readAccess()
+}
 const settingsPage = ref<'models' | 'advanced'>('models')
 const editProvider = ref('')
 function settings(page: 'models' | 'advanced' = 'models', provider = '') {
@@ -144,12 +178,27 @@ const running = computed(() => !!current.value && isActive(current.value))
 const scopeMissing = computed(() =>
   !catalog.value
     ? []
-    : selectedFiles.value.filter((p) => !catalog.value?.files.some((file) => file.path === p)),
+    : selectedFiles.value.filter(
+        (p) =>
+          !catalog.value?.files.some((file) => (isFolder(p) ? file.path.startsWith(p) : file.path === p)),
+      ),
 )
 const recent = computed(() => conversations.value.filter((h) => h.workspace_id === workspace.value?.id))
 const hasArchive = computed(() =>
   heads.value.some((h) => !spaces.value.some((w) => w.id === h.workspace_id)),
 )
+const leaves = computed(() => new Set(conversations.value.map((h) => h.id)))
+watch(heads, (next, old) => {
+  if (next.length >= old.length) return
+  const kept = new Set(next.map((h) => h.id))
+  for (const h of old)
+    if (!kept.has(h.id)) {
+      delete drafts[h.id]
+      clearChoice(h.id)
+      if (usageTask.value?.id === h.id) usageTask.value = undefined
+    }
+  if (!current.value && (dialog.value === 'context' || dialog.value === 'source')) close()
+})
 const results = computed(() => {
   const query = search.value.trim().toLocaleLowerCase()
   const entries = query ? heads.value : conversations.value
@@ -186,6 +235,9 @@ const boxProps = computed(() => ({
   configured: !!service.value?.configured,
   selected: selectedFiles.value,
   paths: pickerPaths.value,
+  selectedCount: catalog.value?.files.filter((f) => includesPath(selectedFiles.value, f.path)).length || 0,
+  project: workspace.value?.name || '',
+  automatic: automatic.value,
   online: online.value,
   busy: busy.value,
   canSend: canSend.value,
@@ -199,10 +251,27 @@ const pickerPaths = computed(() => {
   const priority =
     /^(readme(\..+)?|package\.json|pom\.xml|pyproject\.toml|cargo\.toml|go\.mod|build\.gradle|main\.\w+|index\.\w+|app\.\w+|requirements\.txt|run\.py)$/i
   return [
-    ...files.filter((f) => priority.test(f.path)),
-    ...files.filter((f) => !priority.test(f.path)),
-  ].map((f) => f.path)
+    ...files.filter((f) => priority.test(f.path)).map((f) => f.path),
+    ...folders(files.map((f) => f.path)),
+    ...files.filter((f) => !priority.test(f.path)).map((f) => f.path),
+  ]
 })
+const retryFolder = computed(() => {
+  const task = current.value
+  if (
+    !task?.error ||
+    task.status !== 'failed' ||
+    selectedFiles.value.length ||
+    (text.value && text.value !== task.goal)
+  )
+    return
+  return leadingFolder(task.goal, pickerPaths.value)
+})
+function useRetryFolder() {
+  if (!current.value || !retryFolder.value) return
+  selectFiles([retryFolder.value])
+  edit(current.value.goal)
+}
 const starters = [
   {
     label: '梳理项目',
@@ -367,7 +436,8 @@ async function submit(allowSelected: boolean, history: HistoryChoice) {
     max_calls: limit.value,
     context: { ...policy.value },
     parent_id: history === 'new' ? null : parent.value?.id || null,
-    allow_selected: allowSelected && !!selectedFiles.value.length,
+    allow_selected: (allowSelected || automatic.value) && !!selectedFiles.value.length,
+    allow_project: automatic.value && !selectedFiles.value.length,
     consent: true,
     request_id: '',
   }
@@ -411,11 +481,13 @@ onMounted(() => {
   if (viewport.value) sizeObserver.observe(viewport.value)
   narrow.addEventListener('change', resize)
   window.addEventListener('keydown', key)
+  window.addEventListener('storage', syncAccess)
 })
 onUnmounted(() => {
   sizeObserver?.disconnect()
   narrow.removeEventListener('change', resize)
   window.removeEventListener('keydown', key)
+  window.removeEventListener('storage', syncAccess)
 })
 </script>
 
@@ -440,6 +512,7 @@ onUnmounted(() => {
       @projects="show('projects')"
       @pick="project"
       @open="open"
+      @remove="removeConversation"
     />
     <div class="desk" :inert="small && drawer">
       <header class="topbar">
@@ -580,6 +653,7 @@ onUnmounted(() => {
                   v-model="text"
                   v-bind="boxProps"
                   @scope="selectFiles"
+                  @access="changeAccess"
                   @files="files"
                   @send="submit"
                   @pick="useModel"
@@ -605,6 +679,8 @@ onUnmounted(() => {
               :task="run"
               :providers="providers"
               :last="run.id === current.id"
+              :retry-folder="run.id === current.id ? retryFolder : undefined"
+              @retry-folder="useRetryFolder"
               :editable="!!workspace"
               :busy="busy || !online"
               @decide="decide"
@@ -628,7 +704,8 @@ onUnmounted(() => {
           <div class="reply-frame">
             <div v-if="running" class="running-strip">
               <span class="state-dot" :class="{ amber: current.status === 'waiting' }" />{{
-                current.status === 'running' && (current.read_grant_id || current.allow_selected)
+                current.status === 'running' &&
+                (current.read_grant_id || current.allow_selected || current.allow_project)
                   ? '分析中 · 已允许本次读取'
                   : statusText[current.status]
               }}<button
@@ -652,6 +729,7 @@ onUnmounted(() => {
               v-model="text"
               v-bind="boxProps"
               @scope="selectFiles"
+              @access="changeAccess"
               @files="files"
               @send="submit"
               @pick="useModel"
@@ -679,6 +757,17 @@ onUnmounted(() => {
       </div>
     </div>
   </div>
+  <Teleport to="body">
+    <div v-if="notices.length" class="undo-stack" aria-live="polite">
+      <div v-for="n in notices" :key="n.token" class="undo-notice" role="status">
+        <Trash2 /><span :title="n.title">已删除「{{ n.title }}」</span>
+        <button class="text-btn" :disabled="busy || !online" @click="undoRemoval(n.token)">
+          <Undo2 />撤销
+        </button>
+        <button class="icon" aria-label="关闭删除提示" @click="dismiss(n.token)"><X /></button>
+      </div>
+    </div>
+  </Teleport>
   <WorkspaceDialog
     v-if="dialog === 'projects'"
     :spaces="spaces"
@@ -733,17 +822,30 @@ onUnmounted(() => {
       <button :aria-pressed="!archive" @click="archive = false">项目对话</button>
       <button :aria-pressed="archive" @click="archive = true">已归档</button>
     </div>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div class="search-list">
-      <button v-for="r in results" :key="r.id" @click="open(r.id)">
-        <MessageSquare /><span
-          ><strong>{{ search.trim() ? r.title : threadTitle(r) }}</strong
-          ><small
-            >{{ spaces.find((w) => w.id === r.workspace_id)?.name || '旧版对话' }} ·
-            {{ date(r.created_at) }}</small
-          ></span
+      <div v-for="r in results" :key="r.id" class="search-entry">
+        <button class="open-result" @click="open(r.id)">
+          <MessageSquare /><span
+            ><strong>{{ search.trim() ? r.title : threadTitle(r) }}</strong
+            ><small
+              >{{ spaces.find((w) => w.id === r.workspace_id)?.name || '旧版对话' }} ·
+              {{ date(r.created_at) }}</small
+            ></span
+          >
+          <small :class="'status-' + r.status">{{ statusText[r.status] }}</small>
+        </button>
+        <button
+          v-if="leaves.has(r.id) && !isActive(r)"
+          class="remove-chat icon"
+          :disabled="busy || !online"
+          :aria-label="'删除对话 ' + threadTitle(r)"
+          title="删除对话"
+          @click="$event.detail < 2 && removeConversation(r)"
         >
-        <small :class="'status-' + r.status">{{ statusText[r.status] }}</small>
-      </button>
+          <Trash2 />
+        </button>
+      </div>
       <div class="empty" v-if="!results.length">暂无匹配的对话</div>
     </div>
   </ElDialog>

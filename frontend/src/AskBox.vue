@@ -7,7 +7,6 @@ import {
   CornerDownLeft,
   FolderOpen,
   LoaderCircle,
-  LockKeyhole,
   Paperclip,
   Settings2,
   X,
@@ -17,11 +16,16 @@ import {
 import { shortName, selectionLabel, providerLabel, fmt, strategies } from './present'
 import FileIcon from './FileIcon.vue'
 import ModelPicker from './ModelPicker.vue'
+import ReadAccess from './ReadAccess.vue'
+import { addPath, includesPath, isFolder } from './scope'
 import type { HistoryChoice, ModelChoice, Policy, Provider } from './types'
 
 const props = defineProps<{
   modelValue: string
   selected: string[]
+  project: string
+  selectedCount: number
+  automatic: boolean
   paths: string[]
   online: boolean
   configured: boolean
@@ -38,6 +42,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: string]
   scope: [files: string[]]
+  access: [value: boolean]
   files: []
   send: [allowSelected: boolean, history: HistoryChoice]
   settings: [page: 'models' | 'advanced']
@@ -76,6 +81,7 @@ watch(
     () => props.choice?.provider,
     () => props.choice?.model,
     () => props.configured,
+    () => props.automatic,
     () => props.limit,
     () => props.policy,
   ],
@@ -103,14 +109,15 @@ const atLimit = computed(() => props.selected.length >= 12)
 const matches = computed(() => {
   const m = mention.value
   if (!m) return []
-  const q = m.query.toLocaleLowerCase()
+  const q = m.query.replaceAll('\\', '/').toLocaleLowerCase()
   if (!q) return props.paths.slice(0, 10)
   const direct: string[] = [],
     other: string[] = []
   for (const path of props.paths) {
-    if (shortName(path).toLocaleLowerCase().startsWith(q)) direct.push(path)
+    if (path.toLocaleLowerCase() === q) direct.unshift(path)
+    else if (shortName(path).toLocaleLowerCase().startsWith(q)) direct.push(path)
     else if (other.length < 10 && path.toLocaleLowerCase().includes(q)) other.push(path)
-    if (direct.length === 10) break
+    if (direct.length > 10) direct.length = 10
   }
   return direct.concat(other).slice(0, 10)
 })
@@ -170,9 +177,10 @@ function clearQuery() {
 }
 function select(path: string) {
   if (!mention.value) return
-  if (!props.selected.includes(path)) {
-    if (atLimit.value) return
-    emit('scope', [...props.selected, path])
+  if (!includesPath(props.selected, path)) {
+    const next = addPath(props.selected, path)
+    if (next.length > 12) return
+    emit('scope', next)
   }
   const cursor = clearQuery()
   nextTick(() => {
@@ -316,7 +324,9 @@ defineExpose({ focus })
         :value="modelValue"
         rows="1"
         :readonly="busy"
-        :placeholder="previousProvider ? '继续提问，输入 @ 引用文件…' : '提问或粘贴报错，输入 @ 引用文件…'"
+        :placeholder="
+          previousProvider ? '继续提问，输入 @ 引用文件或目录…' : '提问或粘贴报错，输入 @ 引用文件或目录…'
+        "
         maxlength="4000"
         aria-label="输入问题"
         aria-autocomplete="list"
@@ -353,7 +363,14 @@ defineExpose({ focus })
         />
         <span class="grow" />
         <span class="counter" v-if="modelValue.length >= 3500">{{ modelValue.length }} / 4000</span>
-        <span class="read-only" v-else title="仅能查看目录、搜索和读取文件"><LockKeyhole />只读</span>
+        <ReadAccess
+          v-if="configured && service && !offline"
+          :automatic="automatic"
+          :provider="service.name"
+          :project="project"
+          :busy="busy"
+          @change="emit('access', $event)"
+        />
         <button
           v-if="configured && !offline"
           class="budget-link"
@@ -396,7 +413,9 @@ defineExpose({ focus })
       </div>
     </div>
     <div class="ask-note danger-note" v-if="missing.length">
-      <CircleAlert />已选文件不可用，请移除或重新选择。
+      <CircleAlert />{{
+        missing.some(isFolder) ? '已选目录或文件不可用' : '已选文件不可用'
+      }}，请移除或重新选择。
     </div>
     <div class="ask-note" v-else-if="offline"><CircleAlert />离线模式 · 本次仅可浏览项目。</div>
     <div class="ask-note" v-else-if="!configured">
@@ -404,12 +423,14 @@ defineExpose({ focus })
       }}<button class="text-btn" @click="emit('settings', 'models')"><Settings2 />管理模型</button>
     </div>
     <div class="ask-note" v-else-if="selected.length">
+      <span v-if="automatic">仅自动读取所选范围 · {{ selectedCount }} 个文件</span>
       <label
+        v-else
         class="permission"
         :title="'仅本次提问，允许向 ' + service?.name + ' 发送所选文件名、搜索结果和读取的代码片段。'"
       >
         <input type="checkbox" v-model="allowSelected" :disabled="busy" />
-        本次直接读取所选 {{ selected.length }} 个文件
+        本次直接读取所选 {{ selectedCount }} 个文件
       </label>
       <span class="grow" /><button class="text-btn" :disabled="busy" @click="emit('scope', [])">
         清空选择
@@ -425,8 +446,8 @@ defineExpose({ focus })
         @mousedown.prevent
       >
         <div class="mention-title">
-          <AtSign />{{ atLimit ? '已选满 12 个文件' : '引用项目文件' }}<span class="grow" /><kbd>↑↓</kbd>
-          选择 <kbd>↵</kbd> 确认
+          <AtSign />{{ atLimit ? '已选满 12 项' : '引用文件或目录' }}<span class="grow" /><kbd>↑↓</kbd> 选择
+          <kbd>↵</kbd> 确认
         </div>
         <div ref="list" :id="popupId" role="listbox" aria-label="匹配的文件">
           <button
@@ -435,7 +456,7 @@ defineExpose({ focus })
             :key="path"
             :aria-selected="i === index"
             :aria-label="path"
-            :disabled="atLimit && !selected.includes(path)"
+            :disabled="atLimit && addPath(selected, path).length > 12"
             :title="path"
             tabindex="-1"
             role="option"
@@ -443,10 +464,11 @@ defineExpose({ focus })
             @click="select(path)"
           >
             <FileIcon :path="path" /><strong>{{ shortName(path) }}</strong>
-            <small v-if="path.includes('/')">{{ path.slice(0, path.lastIndexOf('/')) }}</small><span
+            <small v-if="isFolder(path)">{{ path.slice(0, -shortName(path).length) }}目录</small>
+            <small v-else-if="path.includes('/')">{{ path.slice(0, path.lastIndexOf('/')) }}</small><span
               class="grow"
             />
-            <Check v-if="selected.includes(path)" /><CornerDownLeft v-else-if="index === i" />
+            <Check v-if="includesPath(selected, path)" /><CornerDownLeft v-else-if="index === i" />
           </button>
         </div>
         <p v-if="!matches.length"><FileSearch />没有匹配的文件</p>

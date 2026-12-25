@@ -162,8 +162,20 @@
   margin-top: 15px;
   max-height: 50vh;
 }
+.search-entry {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.search-list .search-entry .open-result {
+  flex: 1;
+  min-width: 0;
+}
+.search-entry .remove-chat {
+  color: var(--muted);
+}
 .space-list button,
-.search-list button {
+.search-list .open-result {
   flex: none;
   justify-content: flex-start;
   text-align: left;
@@ -172,7 +184,7 @@
   gap: 12px;
 }
 .space-list button:hover,
-.search-list button:hover {
+.search-list .open-result:hover {
   background: var(--hover);
 }
 .space-list button[aria-current] {
@@ -180,7 +192,7 @@
   color: var(--accent-ink);
 }
 .space-list button > span,
-.search-list button > span {
+.search-list .open-result > span {
   min-width: 0;
   flex: 1;
 }
@@ -203,7 +215,7 @@
   font: 12px/1.8 var(--mono);
 }
 .space-list button > svg,
-.search-list button > svg {
+.search-list .open-result > svg {
   width: 18px;
   height: 18px;
   color: var(--sub);

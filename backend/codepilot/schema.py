@@ -59,6 +59,7 @@ class Action(Data):
     label: str
     command: str
     file: str | None = None
+    path: str | None = None
     query: str | None = None
     start_line: int | None = None
     end_line: int | None = None
@@ -103,6 +104,7 @@ class Run(RunHead):
     goal: str
     project: str = ""
     allow_selected: bool = False
+    allow_project: bool = False
     # The waiting action where the user granted access for the rest of this question.
     # Keep allow_selected immutable so creation retries retain their original meaning.
     read_grant_id: str | None = None
@@ -131,6 +133,7 @@ class CreateRequest(Data):
     share_history: bool = False
     parent_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     allow_selected: bool = False
+    allow_project: bool = False
     goal: str = Field(min_length=1, max_length=4000)
     consent: bool = False
     request_id: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
@@ -144,6 +147,10 @@ class Credential(Data):
     key: SecretStr
     remember: bool = False
     override_environment: bool = False
+
+
+class RestoreRequest(Data):
+    token: str = Field(pattern=r"^[a-f0-9]{32}$")
 
 
 class Decision(Data):
