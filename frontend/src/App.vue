@@ -5,6 +5,9 @@ import {
   ArrowRight,
   BookOpen,
   ChevronRight,
+  ChevronsUpDown,
+  Files,
+  Gauge,
   CircleAlert,
   CircleCheck,
   Cpu,
@@ -26,11 +29,32 @@ import { date, isActive, isReplay, modes, statusText } from './present'
 import { useWorkbench } from './useWorkbench'
 import TaskDialog from './TaskDialog.vue'
 import TraceView from './TraceView.vue'
-import type { NewTask } from './types'
+import ProjectView from './ProjectView.vue'
+import WorkspaceDialog from './WorkspaceDialog.vue'
+import ContextDialog from './ContextDialog.vue'
+import type { NewTask, Workspace, Policy } from './types'
 
-const { setup, current, heads, active, online, error, busy, choose, create, decide, cancel } =
-  useWorkbench()
-const dialog = ref<'' | 'guide' | 'environment' | 'create' | 'stop'>('')
+const {
+  setup,
+  current,
+  heads,
+  active,
+  online,
+  error,
+  busy,
+  choose,
+  create,
+  decide,
+  cancel,
+  spaces,
+  workspace,
+  browse,
+  browsing,
+  selectedFiles,
+  selectFiles,
+} = useWorkbench()
+const dialog = ref<'' | 'guide' | 'environment' | 'create' | 'stop' | 'workspace' | 'context'>('')
+const preset = ref<Policy>()
 const phone = window.matchMedia('(max-width: 940px)')
 const narrow = ref(phone.matches)
 const drawer = ref(false)
@@ -40,7 +64,9 @@ const query = ref('')
 const filterInput = ref<HTMLInputElement>()
 const main = ref<HTMLElement>()
 const recorded = computed(() => heads.value.filter(isReplay))
-const history = computed(() => heads.value.filter((h) => !isReplay(h)))
+const history = computed(() =>
+  heads.value.filter((h) => !isReplay(h) && h.workspace_id === workspace.value?.id),
+)
 const results = computed(() =>
   history.value.filter((h) => h.title.toLowerCase().includes(query.value.trim().toLowerCase())),
 )
@@ -68,7 +94,21 @@ function open(id: string) {
   main.value?.scrollTo(0, 0)
   if (id !== current.value?.id) void choose(id)
 }
+function switchSpace(space: Workspace) {
+  dialog.value = ''
+  drawer.value = false
+  query.value = ''
+  filtering.value = false
+  main.value?.scrollTo(0, 0)
+  browse(space)
+}
+function practice(policy: Policy) {
+  switchSpace(spaces.value.find((w) => w.kind === 'practice')!)
+  taskButton()
+  preset.value = policy
+}
 function taskButton() {
+  preset.value = undefined
   if (active.value) {
     open(active.value.id)
     return
@@ -210,10 +250,33 @@ onUnmounted(() => {
         </button>
         <i class="bar-separator"></i>
         <span class="crumb">工作台</span><ChevronRight class="crumb-arrow" />
-        <div class="project" :title="current?.project || setup?.project">
-          <Folder />{{ (current?.project || setup?.project || '练习项目').split('/').at(-1) }}
-        </div>
+        <button
+          class="project"
+          :title="workspace?.path"
+          aria-label="切换工作区"
+          :disabled="!workspace || !online"
+          @click="dialog = 'workspace'"
+        >
+          <Folder /><span>{{ workspace?.name || '加载中' }}</span
+          ><ChevronsUpDown />
+        </button>
+        <button
+          class="files-link"
+          v-if="workspace && workspace.kind !== 'practice' && !browsing"
+          @click="switchSpace(workspace)"
+          aria-label="项目文件"
+        >
+          <Files /><span>项目文件</span>
+        </button>
         <div class="bar-end">
+          <button
+            class="context-link"
+            aria-label="上下文管理"
+            title="上下文管理与策略对比"
+            @click="dialog = 'context'"
+          >
+            <Gauge /><span>上下文</span>
+          </button>
           <button
             v-if="narrow"
             type="button"
@@ -241,15 +304,22 @@ onUnmounted(() => {
             <CircleAlert /><span>{{ error }}</span>
             <button class="icon-btn" aria-label="关闭提示" @click="error = ''"><X /></button>
           </div>
-          <button
-            class="return-live"
-            v-if="active && current && current.id !== active.id"
-            @click="open(active.id)"
-          >
+          <button class="return-live" v-if="active && current?.id !== active.id" @click="open(active.id)">
             <Radio />{{ statusText[active.status] }} · 返回当前任务 <ArrowRight />
           </button>
+          <ProjectView
+            v-if="browsing && workspace"
+            :key="workspace.id"
+            :space="workspace"
+            :selected="selectedFiles"
+            :enabled="online"
+            :active="!!active"
+            @choose="selectFiles"
+            @create="taskButton"
+            @switch="dialog = 'workspace'"
+          />
           <TraceView
-            v-if="current"
+            v-else-if="current"
             :key="current.id"
             :task="current"
             :online="online"
@@ -257,6 +327,7 @@ onUnmounted(() => {
             :paused="!!dialog || drawer"
             @decide="decide"
             @cancel="dialog = 'stop'"
+            @context="dialog = 'context'"
             @new="taskButton"
           />
           <div v-else class="loading" role="status">
@@ -268,9 +339,26 @@ onUnmounted(() => {
     </div>
   </div>
 
+  <WorkspaceDialog
+    v-if="workspace && dialog === 'workspace'"
+    :current="workspace"
+    :spaces="spaces"
+    @select="switchSpace"
+    @close="dialog = ''"
+  />
+  <ContextDialog
+    v-if="dialog === 'context'"
+    :task="current"
+    :can-practice="online && !active"
+    @practice="practice"
+    @close="dialog = ''"
+  />
   <TaskDialog
-    v-if="setup && dialog === 'create'"
+    v-if="setup && workspace && dialog === 'create'"
     :setup="setup"
+    :workspace="workspace"
+    :selected-files="selectedFiles"
+    :preset="preset"
     :busy="busy"
     :error="error"
     :online="online"
@@ -301,6 +389,22 @@ onUnmounted(() => {
     @close="dialog = ''"
   >
     <div class="help-grid">
+      <div>
+        <Folder />
+        <div>
+          <b>打开项目</b>
+          <p>
+            点击顶部工作区名称，选择本地文件夹或导入公开 GitHub 快照。勾选文件可限定本次任务的访问范围。
+          </p>
+        </div>
+      </div>
+      <div>
+        <Gauge />
+        <div>
+          <b>管理上下文</b>
+          <p>在新建任务中选择策略。点击顶部“上下文”核对用量、压缩前后变化，或运行免费的策略对比。</p>
+        </div>
+      </div>
       <div>
         <History />
         <div>
@@ -344,7 +448,7 @@ onUnmounted(() => {
         <KeyRound />后端密钥 <strong>{{ setup?.deepseek_enabled ? '已配置' : '未配置' }}</strong>
       </div>
       <div>
-        <Folder />练习项目 <strong>{{ setup?.project }}</strong>
+        <Folder />当前工作区 <strong>{{ workspace?.name }}</strong>
       </div>
       <div><LockKeyhole />工具权限 <strong>只读 · 逐项审批</strong></div>
     </div>

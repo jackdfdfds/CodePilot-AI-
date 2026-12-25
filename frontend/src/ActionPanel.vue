@@ -56,7 +56,25 @@ const labels: Record<string, string> = {
   <OutputText :text="op.command" :label="isReplay(task) ? '执行命令' : '只读工具'" kind="command" />
   <div v-if="op.status === 'waiting'" class="review" aria-live="polite">
     <div class="review-title"><ShieldCheck />等待你的审批</div>
-    <p v-if="task.mode === 'demo'">
+    <details v-if="task.selected_files.length" class="review-scope">
+      <summary>仅限已选的 {{ task.selected_files.length }} 个文件</summary>
+      <code v-for="file in task.selected_files" :key="file">{{ file }}</code>
+    </details>
+    <p v-if="task.workspace_id !== 'practice'">
+      {{
+        op.tool === 'read_file'
+          ? '读取上述文件第 ' + op.start_line + '–' + op.end_line + ' 行，最多 8,000 字符。'
+          : op.tool === 'search_code'
+            ? '在任务范围内搜索，只返回匹配的相对路径和行号。'
+            : '列出任务范围内的相对文件名。'
+      }}
+      {{
+        task.mode === 'demo'
+          ? '仅在本机展示，练习不会调用模型。'
+          : '同意后结果可能随分析或摘要请求发送给 DeepSeek。拒绝后只反馈拒绝状态和你的说明。'
+      }}
+    </p>
+    <p v-else-if="task.mode === 'demo'">
       {{
         op.file ? '读取这个练习文件并在本地显示内容。' : '列出两个练习文件的名称。'
       }}本次练习不访问外部模型。
@@ -183,6 +201,7 @@ const labels: Record<string, string> = {
     <OutputText
       v-else-if="op.result"
       :text="op.result"
+      :start="op.start_line || 1"
       :label="op.tool === 'read_file' && op.file ? op.file : '原始输出'"
       :kind="op.tool === 'read_file' ? 'file' : 'output'"
     />

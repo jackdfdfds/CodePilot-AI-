@@ -2,7 +2,13 @@
 import { computed, ref } from 'vue'
 import { Check, Copy, FileCode2, Terminal } from '@lucide/vue'
 
-const props = defineProps<{ text: string; label: string; kind: 'answer' | 'command' | 'output' | 'file' }>()
+const props = defineProps<{
+  text: string
+  label: string
+  kind: 'answer' | 'command' | 'output' | 'file'
+  start?: number
+  highlight?: number
+}>()
 const copied = ref<'done' | 'failed' | ''>('')
 async function copy() {
   try {
@@ -13,7 +19,7 @@ async function copy() {
   }
   window.setTimeout(() => (copied.value = ''), 1750)
 }
-const lines = computed(() => props.text.trimEnd().split('\n'))
+const lines = computed(() => (props.kind === 'file' ? props.text : props.text.trimEnd()).split('\n'))
 const split = (s: string) =>
   s.split(
     /(#[^\n]*|'[^']*'|"[^"]*"|\b(?:if|def|else|import|from|return|in|raise|class|with|continue|for|as|self|assert|not)\b)/g,
@@ -24,7 +30,7 @@ const chunks = (s: string) => s.split(/(\x60[^\x60]+\x60|\*\*[^*]+\*\*)/g)
   <div :class="['output', kind]">
     <div class="output-head">
       <Terminal v-if="kind === 'command'" /><FileCode2 v-else-if="kind === 'file'" />
-      <strong>{{ label }}</strong>
+      <strong :title="label">{{ label }}</strong>
       <button type="button" class="copy" @click="copy" :aria-label="'复制' + label" :title="'复制' + label">
         <Check v-if="copied === 'done'" /><Copy v-else />{{
           copied === 'done' ? '已复制' : copied === 'failed' ? '请手动复制' : '复制'
@@ -32,8 +38,8 @@ const chunks = (s: string) => s.split(/(\x60[^\x60]+\x60|\*\*[^*]+\*\*)/g)
       </button>
     </div>
     <div v-if="kind === 'file'" class="source-code">
-      <div v-for="(line, i) in lines" :key="i">
-        <i>{{ i + 1 }}</i><code
+      <div v-for="(line, i) in lines" :key="i" :class="{ hit: highlight === i + (start || 1) }">
+        <i>{{ i + (start || 1) }}</i><code
           ><span
             v-for="(word, w) in split(line)"
             :key="w"

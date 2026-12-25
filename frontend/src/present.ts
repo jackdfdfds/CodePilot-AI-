@@ -1,4 +1,10 @@
-import type { Action, Mode, Round, Run, RunHead, Status, Tone } from './types'
+import type { Action, Mode, Round, Run, RunHead, Status, Tone, Strategy } from './types'
+export const strategies: Record<Strategy, string> = {
+  compact: '智能压缩',
+  truncate: '历史截断',
+  full: '全量保留',
+}
+export const effectText = { compact: '已压缩', truncate: '已截断', skipped: '已跳过', none: '完整保留' }
 
 export const modes: Record<Mode, string> = {
   recording: 'DeepSeek 记录',
@@ -54,6 +60,8 @@ export function summarize(step: Round, run: Run): { tone: Tone; text: string } {
   const isLast = run.rounds.length === step.number
   if (isLast && run.status === 'failed') return { tone: 'error', text: '任务中断' }
   if (isLast && run.status === 'cancelled') return { tone: 'off', text: '已停止' }
+  if (step.kind === 'summary')
+    return step.summary ? { tone: 'ok', text: '摘要已生成' } : { tone: 'active', text: '压缩中' }
   if (step.warning) return { tone: 'wait', text: '格式错误' }
   if (a.some((x) => x.status === 'waiting')) return { tone: 'wait', text: '待审批' }
   if (a.some((x) => x.status === 'queued' || x.status === 'approved'))
@@ -68,7 +76,10 @@ export function summarize(step: Round, run: Run): { tone: Tone; text: string } {
       : { tone: 'ok', text: cases.length + ' 项通过' }
   }
   if (a.some((x) => x.status === 'failed')) return { tone: 'error', text: '执行失败' }
-  if (a.some((x) => x.warning)) return { tone: 'wait', text: a[0].result ? '编码异常' : '输出为空' }
+  if (a.some((x) => x.warning)) {
+    if (!isReplay(run)) return { tone: 'wait', text: '请核对读取范围' }
+    return { tone: 'wait', text: a[0].result ? '编码异常' : '输出为空' }
+  }
   if (a[0].tool === 'submit') return { tone: 'ok', text: '已提交' }
   if (a[0].tool === 'edit') return { tone: 'ok', text: '已修改' }
   return { tone: 'ok', text: a.length > 1 ? a.length + ' 个动作' : '执行成功' }

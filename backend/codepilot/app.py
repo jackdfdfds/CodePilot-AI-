@@ -13,12 +13,14 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import MAX_CALLS, PROJECT, ROOT, VERSION
+from . import MAX_CALLS, PROJECT, REQUEST_LIMIT, ROOT, VERSION
 from .agent import Runner
+from .comparison import compare
 from .providers import MODEL_NAME
 from .schema import CreateRequest, Decision, Run, ServiceError
 from .store import Store, single_runner
 from .tools import FILES, Practice
+from .workspace_api import workspace_routes
 
 
 def same_origin(headers, *, required=False) -> bool:
@@ -34,6 +36,7 @@ def create_app(
     key: str | None = None,
     project: Practice | None = None,
     transport: httpx.BaseTransport | None = None,
+    source_transport: httpx.BaseTransport | None = None,
 ) -> FastAPI:
     database = db_path or Path(os.getenv("CODEPILOT_DB") or ROOT / ".state" / "workbench.sqlite3")
     secret = (key if key is not None else os.getenv("DEEPSEEK_API_KEY", "")).strip()
@@ -55,6 +58,7 @@ def create_app(
                 app.state.store.close()
 
     app = FastAPI(title="CodePilot AI", version=VERSION, lifespan=lifespan, docs_url=None, redoc_url=None)
+    app.include_router(workspace_routes(app, secret, database, source_transport))
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 
     @app.middleware("http")
@@ -95,7 +99,12 @@ def create_app(
             "deepseek_enabled": bool(secret),
             "model": MODEL_NAME,
             "max_calls": MAX_CALLS,
+            "request_limit": REQUEST_LIMIT,
         }
+
+    @app.get("/api/context/comparison")
+    def comparison():
+        return compare()
 
     @app.get("/api/runs/{run_id}")
     def read_run(run_id: str) -> Run:

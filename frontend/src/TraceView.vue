@@ -12,6 +12,7 @@ import {
   Cpu,
   Database,
   FolderClosed,
+  Gauge,
   ListTree,
   LockKeyhole as LockIcon,
   LoaderCircle,
@@ -25,7 +26,7 @@ import {
   Zap,
 } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { isReplay, isActive, fmt, modes, statusText, summarize, two, usage } from './present'
+import { isReplay, isActive, fmt, modes, statusText, summarize, two, usage, strategies } from './present'
 import type { Run, Round } from './types'
 import ActionPanel from './ActionPanel.vue'
 import OutputText from './OutputText.vue'
@@ -35,6 +36,7 @@ const emit = defineEmits<{
   decide: [task: string, id: string, allow: boolean, feedback: string]
   cancel: []
   new: []
+  context: []
 }>()
 const replay = computed(() => isReplay(props.task))
 const active = computed(() => isActive(props.task))
@@ -151,6 +153,7 @@ onBeforeUnmount(() => {
 })
 function subtitle(s: Round) {
   if (s.usage) return fmt(s.usage.prompt + s.usage.completion) + ' Token'
+  if (s.kind === 'summary') return '上下文压缩'
   if (s.warning && !s.actions.length) return '未执行动作'
   if (!s.actions.length) return props.task.answer ? '最终答复' : '模型请求'
   const a = s.actions[0]
@@ -161,6 +164,7 @@ function subtitle(s: Round) {
     edit: '代码修改',
     submit: '任务结束',
     list_files: '目录浏览',
+    search_code: '代码搜索',
     inspect: '路径检查',
   }[a.tool]
 }
@@ -170,7 +174,15 @@ function subtitle(s: Round) {
   <section class="task-head">
     <div class="heading">
       <div class="title-line">
-        <h1>{{ task.mode === 'deepseek' ? '练习项目只读分析' : task.title }}</h1>
+        <h1>
+          {{
+            task.mode === 'deepseek'
+              ? task.workspace_id === 'practice'
+                ? '练习项目只读分析'
+                : '项目只读分析'
+              : task.title
+          }}
+        </h1>
         <span :class="['state', task.status]">
           <CheckCircle2 v-if="['completed', 'submitted'].includes(task.status)" />
           <LoaderCircle v-else-if="task.status === 'running'" class="spin" />
@@ -183,20 +195,30 @@ function subtitle(s: Round) {
       <p v-if="task.title !== task.goal || !replay" class="goal">
         {{
           task.mode === 'demo'
-            ? '逐个审批练习目录和源文件的读取请求，查看授权范围对分析结果的影响。'
+            ? '逐项审批目录和源文件的读取请求，查看授权范围对分析结果的影响。'
             : task.goal
         }}
       </p>
       <div class="meta">
         <span :title="task.model"><Cpu />{{ modes[task.mode] }}</span>
-        <span :title="task.project"><FolderClosed />{{ task.project }}</span>
+        <span class="project-name" :title="task.project"><FolderClosed />{{ task.project }}</span>
+        <span v-if="task.workspace_id !== 'practice'" :title="task.selected_files.join('\n')"
+          ><LockIcon />{{
+            task.selected_files.length ? '限定 ' + task.selected_files.length + ' 个文件' : '全部可用文件'
+          }}</span
+        >
         <span
           ><Workflow />{{ task.rounds.length }} 轮{{
-            replay && task.mode === 'replay' ? '预设回复' : '调用'
+            task.mode === 'replay' || task.mode === 'demo' ? '预设回复' : '调用'
           }}</span
         >
         <span><Zap />{{ actionCount }} 个动作</span>
-        <span :title="token.description"><Database />Token {{ token.label }}</span>
+        <span v-if="task.mode === 'demo'"><Database />本机练习 · 无计费</span>
+        <span v-else :title="token.description"><Database />Token {{ token.label }}</span>
+        <button v-if="task.context" class="context-chip" @click="emit('context')">
+          <Gauge />{{ strategies[task.context.strategy] }} · {{ task.rounds.length }} /
+          {{ task.max_calls }} 次<ChevronRight />
+        </button>
       </div>
     </div>
     <div v-if="replay" class="playback" role="group" aria-label="回放控制">
@@ -291,6 +313,21 @@ function subtitle(s: Round) {
           <h3>{{ step.title }}</h3>
         </div>
         <p v-if="step.note" class="step-note">{{ step.note }}</p>
+        <button
+          v-if="step.context && step.context.effect !== 'none'"
+          class="context-change"
+          @click="emit('context')"
+        >
+          <Gauge />{{
+            step.context.effect === 'compact'
+              ? '已压缩历史'
+              : step.context.effect === 'truncate'
+                ? '已截断历史'
+                : '保留最近一轮'
+          }}
+          <span>约 {{ fmt(step.context.before) }} → {{ fmt(step.context.after) }} Token</span
+          ><ChevronRight />
+        </button>
         <div v-if="step.warning && step.warning !== task.error" class="notice warning">
           <TriangleAlert />{{ step.warning }}
         </div>
@@ -312,6 +349,12 @@ function subtitle(s: Round) {
           :step="step"
           :busy="busy || !online"
           @decide="(id, allow, feedback) => emit('decide', task.id, id, allow, feedback)"
+        />
+        <OutputText
+          v-else-if="step.summary"
+          :label="task.mode === 'demo' ? '本机预设摘要' : '上下文摘要'"
+          :text="step.summary"
+          kind="answer"
         />
         <OutputText v-else-if="result" label="分析结果" :text="result" kind="answer" />
         <div v-else-if="task.status === 'running'" class="loading" role="status">

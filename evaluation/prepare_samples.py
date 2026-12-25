@@ -133,7 +133,25 @@ def prepare(source: Path, output: Path) -> None:
         if hashlib.sha256(raw).hexdigest() != fingerprint:
             raise ValueError(f"{filename} has changed. Review the new trace before updating the fingerprint.")
         run = normalize(json.loads(raw), kind)
-        text = run.model_dump_json(indent=2)
+        # Keep the reviewed V1.0 fixtures reproducible. They predate workspace
+        # scopes, line ranges and context policies, so do not backfill them.
+        text = run.model_dump_json(
+            indent=2,
+            exclude={
+                "context": True,
+                "max_calls": True,
+                "selected_files": True,
+                "workspace_id": True,
+                "rounds": {
+                    "__all__": {
+                        "kind": True,
+                        "context": True,
+                        "summary": True,
+                        "actions": {"__all__": {"query", "start_line", "end_line"}},
+                    }
+                },
+            },
+        )
         if re.search(
             r"(?i)(?:[a-z]:\\\\|/users/|/home/|\bsk-[a-z0-9_-]{8}|api_key|bearer |reasoning_content)", text
         ):

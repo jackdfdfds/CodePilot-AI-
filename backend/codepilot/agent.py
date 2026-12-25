@@ -1,35 +1,47 @@
 """Bridge the pinned mini-SWE-agent loop to an event log and asynchronous web approvals."""
 
+import json
 import logging
-import os
-import sys
 import threading
 from contextlib import suppress
 
 import httpx
 
-from . import MAX_CALLS, ROOT
-from .providers import MODEL_NAME, SYSTEM, BaseModelAdapter, DeepSeekModel, OfflineModel, sensitive
-from .schema import Action, CreateRequest, Round, Run, ServiceError, Usage
+from . import PRACTICE_ID
+from .context import ObservedContext, selector_config
+from .providers import (
+    MODEL_NAME,
+    SYSTEM,
+    WORKSPACE_SYSTEM,
+    BaseModelAdapter,
+    DeepSeekModel,
+    OfflineModel,
+    sensitive,
+)
+from .schema import Action, ContextPolicy, CreateRequest, Run, ServiceError, Usage
 from .store import Stopped, Store, interrupt
 from .tools import Practice, TaskFailure, tool_result
-
-# The vendor package reads a global .env on import. Isolate it from the upstream CLI's settings.
-os.environ["MSWEA_GLOBAL_CONFIG_DIR"] = str(ROOT / ".state" / "vendor-config")
-os.environ["MSWEA_SILENT_STARTUP"] = "1"
-sys.path.insert(0, str(ROOT / "backend" / "vendor"))
-from minisweagent.agents.default import DefaultAgent  # noqa: E402
-from minisweagent.exceptions import Submitted  # noqa: E402
+from .upstream import DefaultAgent, Submitted
+from .workspaces import LocalProject
 
 
 class ReviewEnvironment:
-    def __init__(self, store: Store, task: str, project: Practice):
+    def __init__(self, store: Store, task: str, project: Practice | LocalProject):
         self.store = store
         self.task = task
         self.project = project
+        self.denials: list[str] = []
+        self.blocked: set[tuple] = set()
 
     def execute(self, action: dict) -> dict:
         action_id = action["id"]
+        key = (action["tool"], action.get("file"), (action.get("query") or "").casefold())
+        if key in self.blocked:
+            with self.store.update(self.task, "action.blocked", action_id) as task:
+                op = next(a for a in task.rounds[-1].actions if a.id == action_id)
+                op.status = "rejected"
+                op.feedback = "此前已拒绝，后端已拦截重复请求。"
+            return {"output": tool_result(op)}
         with self.store.update(self.task, "action.waiting", action_id) as task:
             op = next(a for a in task.rounds[-1].actions if a.id == action_id)
             op.status = "waiting"
@@ -40,16 +52,23 @@ class ReviewEnvironment:
             task = self.store.get(self.task)
             op = next(a for a in task.rounds[-1].actions if a.id == action_id)
             if op.status == "rejected":
+                self.blocked.add(key)
+                if op.tool == "read_file":
+                    self.project.exclude(op.file)
+                self.denials.append(json.dumps([op.command, op.feedback], ensure_ascii=False))
                 return {"output": tool_result(op)}
             if task.status != "running" or op.status != "approved":
                 raise Stopped
-            # Serialise these bounded local reads with cancellation. Never hold this lock during inference.
-            with self.store.update(self.task, "action.executed", action_id) as task:
-                op = next(a for a in task.rounds[-1].actions if a.id == action_id)
-                op.result = self.project.observe(op)
-                op.status = "done"
-                op.returncode = 0
-            return {"output": tool_result(op)}
+        # Do not block cancellation or SQLite readers during a local search.
+        result = self.project.observe(op)
+        warning = op.warning
+        with self.store.update(self.task, "action.executed", action_id) as task:
+            op = next(a for a in task.rounds[-1].actions if a.id == action_id)
+            op.result = result
+            op.warning = warning
+            op.status = "done"
+            op.returncode = 0
+        return {"output": tool_result(op)}
 
     def get_template_vars(self) -> dict:
         return {}
@@ -59,22 +78,18 @@ class ReviewEnvironment:
 
 
 class WorkbenchAgent(DefaultAgent):
-    def __init__(self, model: BaseModelAdapter, env: ReviewEnvironment):
+    def __init__(self, model: BaseModelAdapter, env: ReviewEnvironment, policy: ContextPolicy):
+        model.context_window = policy.window
         super().__init__(
             model,
             env,
-            system_template=SYSTEM,
+            system_template=SYSTEM if env.project.practice else WORKSPACE_SYSTEM,
             instance_template="{{task}}",
-            step_limit=MAX_CALLS,
+            step_limit=model.max_calls,
             cost_limit=0,
-            context={"context_class": "full"},
+            context=selector_config(policy),
         )
-
-    def query(self) -> dict:
-        if self.n_calls < MAX_CALLS:
-            with self.env.store.update(self.env.task, "model.requested") as run:
-                run.rounds.append(Round(number=self.n_calls + 1, title="等待模型回复"))
-        return super().query()
+        self.context = ObservedContext(self.context, policy)
 
     def execute_actions(self, message: dict) -> list[dict]:
         plans = [Action.model_validate(a) for a in message["extra"]["actions"]]
@@ -118,19 +133,37 @@ class Runner:
                 raise ServiceError("请在后端设置 DEEPSEEK_API_KEY 并重启服务。", 409)
             if not req.consent:
                 raise ServiceError("请先确认发送范围和模型费用。", 422)
-        run, created = self.store.create(req, MODEL_NAME if req.mode == "deepseek" else "OfflineModel")
+        if req.context.strategy == "truncate" and req.context.keep_ratio >= req.context.threshold:
+            raise ServiceError("截断后的保留比例需要低于触发阈值。", 422)
+        project = self.project
+        if req.workspace_id != PRACTICE_ID:
+            workspace, root = self.store.workspace(req.workspace_id)
+            project = LocalProject(root, workspace.name, self.key, selected=req.selected_files)
+        elif req.selected_files:
+            raise ServiceError("练习项目使用固定的两个文件。", 422)
+        run, created = self.store.create(
+            req, MODEL_NAME if req.mode == "deepseek" else "OfflineModel", project.name
+        )
         if created:
-            threading.Thread(target=self._drive, args=(run,), name=f"run-{run.id[:8]}", daemon=True).start()
+            threading.Thread(
+                target=self._drive, args=(run, project), name=f"run-{run.id[:8]}", daemon=True
+            ).start()
         return run
 
     def check_text(self, value: str):
         if not value.strip() or sensitive(value, self.key):
             raise ServiceError("请填写有效文本，不要输入密钥或访问凭证。", 422)
 
-    def _drive(self, run: Run) -> None:
+    def _drive(self, run: Run, project) -> None:
         try:
-            model = DeepSeekModel(self.key, self.transport) if run.mode == "deepseek" else OfflineModel()
-            agent = WorkbenchAgent(model, ReviewEnvironment(self.store, run.id, self.project))
+            model = (
+                DeepSeekModel(self.key, self.transport, project=project, max_calls=run.max_calls)
+                if run.mode == "deepseek"
+                else OfflineModel(project, run.max_calls)
+            )
+            agent = WorkbenchAgent(
+                model, ReviewEnvironment(self.store, run.id, project), run.context or ContextPolicy()
+            )
             result = agent.run(run.goal)
             if result.get("exit_status") != "Answered":
                 raise TaskFailure("已达到调用上限，停止本次任务。")
@@ -148,4 +181,6 @@ class Runner:
                 step = task.rounds[-1]
                 if step.title == "等待模型回复":
                     step.title = "模型调用失败"
+                elif step.kind == "summary" and not step.summary:
+                    step.title = "生成摘要失败"
                 step.warning = reason

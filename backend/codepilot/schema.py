@@ -6,11 +6,11 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import PROJECT
+from . import CONTEXT_LIMIT, MAX_CALLS, PRACTICE_ID, PROJECT, REQUEST_LIMIT
 
 Mode = Literal["recording", "replay", "demo", "deepseek"]
 Status = Literal["running", "waiting", "completed", "cancelled", "failed", "incomplete", "submitted"]
-Tool = Literal["list_files", "read_file", "test", "edit", "submit", "inspect"]
+Tool = Literal["list_files", "read_file", "search_code", "test", "edit", "submit", "inspect"]
 ActionStatus = Literal["queued", "waiting", "approved", "done", "failed", "rejected", "cancelled", "skipped"]
 ACTIVE = {"running", "waiting"}
 HISTORY = {"recording", "replay"}
@@ -28,12 +28,41 @@ class Data(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
+class ContextPolicy(Data):
+    strategy: Literal["compact", "truncate", "full"] = "compact"
+    window: int = Field(default=CONTEXT_LIMIT, ge=512, le=CONTEXT_LIMIT)
+    threshold: int = Field(default=90, ge=20, le=95)
+    keep_ratio: int = Field(default=50, ge=5, le=90)
+
+
+class ContextStats(Data):
+    before: int
+    after: int
+    effect: Literal["none", "compact", "truncate", "skipped"] = "none"
+    removed_turns: int = 0
+    detail: str = ""
+
+
+class Workspace(Data):
+    id: str
+    name: str
+    path: str
+    kind: Literal["practice", "local", "github"] = "local"
+
+
+class OpenWorkspace(Data):
+    path: str = Field(min_length=1, max_length=1024)
+
+
 class Action(Data):
     id: str = Field(default_factory=uid)
     tool: Tool
     label: str
     command: str
     file: str | None = None
+    query: str | None = None
+    start_line: int | None = None
+    end_line: int | None = None
     status: ActionStatus = "queued"
     result: str | None = None
     returncode: int | None = None
@@ -53,6 +82,9 @@ class Round(Data):
     warning: str | None = None
     usage: Usage | None = None
     actions: list[Action] = Field(default_factory=list)
+    kind: Literal["analysis", "summary"] = "analysis"
+    context: ContextStats | None = None
+    summary: str | None = None
 
 
 class RunHead(Data):
@@ -62,6 +94,7 @@ class RunHead(Data):
     status: Status
     created_at: str | None = None
     revision: int = 0
+    workspace_id: str = PRACTICE_ID
 
 
 class Run(RunHead):
@@ -72,6 +105,9 @@ class Run(RunHead):
     answer: str | None = None
     error: str | None = None
     exit_status: str | None = None
+    context: ContextPolicy | None = None
+    max_calls: int = MAX_CALLS
+    selected_files: list[str] = Field(default_factory=list)
 
     def head(self) -> RunHead:
         return RunHead(**{key: getattr(self, key) for key in RunHead.model_fields})
@@ -87,6 +123,10 @@ class CreateRequest(Data):
     goal: str = Field(min_length=1, max_length=800)
     consent: bool = False
     request_id: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    context: ContextPolicy = Field(default_factory=ContextPolicy)
+    max_calls: int = Field(default=MAX_CALLS, ge=3, le=REQUEST_LIMIT)
+    workspace_id: str = Field(default=PRACTICE_ID, pattern=r"^(practice|[a-f0-9]{32})$")
+    selected_files: list[str] = Field(default_factory=list, max_length=12)
 
 
 class Decision(Data):

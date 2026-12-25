@@ -1,4 +1,4 @@
-"""V1 capability boundary. No caller can pass a directory, executable, or shell command."""
+"""Read-only capabilities for the bundled, fingerprinted practice files."""
 
 import hashlib
 import json
@@ -54,8 +54,17 @@ def parse_tool(name: str, args: dict) -> Action:
 class Practice:
     """Only the two reviewed source files can be returned, even after a local edit."""
 
+    specs = TOOL_SPECS
+    plan = staticmethod(parse_tool)
+    name = PROJECT
+    practice = True
+
     def __init__(self, project: Path = ROOT / PROJECT):
         self.project = project
+
+    def exclude(self, file: str | None):
+        # The practice project offers no cross-file search.
+        pass
 
     def _regular(self, file: str) -> Path:
         target = self.project / file
@@ -85,7 +94,14 @@ class Practice:
 
 
 def tool_result(action: Action) -> str:
-    return json.dumps(
-        {"status": action.status, "file": action.file, "result": action.result, "feedback": action.feedback},
-        ensure_ascii=False,
-    )
+    data = {
+        "status": action.status,
+        "file": action.file,
+        "result": action.result,
+        "feedback": action.feedback,
+    }
+    if action.start_line:
+        data.update(start_line=action.start_line, end_line=action.end_line)
+    if action.warning:
+        data["warning"] = action.warning
+    return json.dumps(data, ensure_ascii=False)

@@ -1,14 +1,25 @@
 """One runner per local workbench. Publish only after state and event have committed."""
 
-import json
 import sqlite3
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
 
+from . import PRACTICE_ID, PROJECT
 from .samples import samples
-from .schema import ACTIVE, HISTORY, CreateRequest, Decision, Run, ServiceError, utcnow
+from .schema import (
+    ACTIVE,
+    HISTORY,
+    CreateRequest,
+    Decision,
+    Run,
+    RunHead,
+    ServiceError,
+    Workspace,
+    uid,
+    utcnow,
+)
 
 
 class Stopped(Exception):
@@ -49,6 +60,13 @@ class Store:
         self.db.executescript("""
             PRAGMA journal_mode=WAL;
             PRAGMA foreign_keys=ON;
+            CREATE TABLE IF NOT EXISTS workspaces (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                path TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                root TEXT NOT NULL UNIQUE
+            );
             CREATE TABLE IF NOT EXISTS runs (
                 id TEXT PRIMARY KEY,
                 request_id TEXT UNIQUE,
@@ -96,13 +114,42 @@ class Store:
         self.changed.notify_all()
         self._publish()
 
+    def workspaces(self) -> list[Workspace]:
+        practice = Workspace(id=PRACTICE_ID, name="buggy_app", path=PROJECT, kind="practice")
+        with self.changed:
+            local = self.db.execute("SELECT id,name,path,kind FROM workspaces ORDER BY rowid DESC")
+            return [practice, *(Workspace(**dict(row)) for row in local)]
+
+    def register(self, root: Path, *, source: str | None = None) -> Workspace:
+        import os
+
+        key = os.path.normcase(str(root))
+        with self.changed, self.db:
+            self.db.execute(
+                "INSERT OR IGNORE INTO workspaces(id,name,path,kind,root) VALUES(?,?,?,?,?)",
+                (uid(), root.name, source or str(root), "github" if source else "local", key),
+            )
+            row = self.db.execute("SELECT id,name,path,kind FROM workspaces WHERE root=?", (key,)).fetchone()
+            return Workspace(**dict(row))
+
+    def workspace(self, workspace_id: str) -> tuple[Workspace, Path]:
+        with self.changed:
+            row = self.db.execute("SELECT * FROM workspaces WHERE id=?", (workspace_id,)).fetchone()
+        if not row:
+            raise ServiceError("找不到该工作区，请重新打开项目。", 404)
+        data = dict(row)
+        root = Path(data.pop("root"))
+        return Workspace(**data), root
+
     def bootstrap(self) -> dict:
         with self.changed:
             recent = [row[0] for row in self.db.execute("SELECT head FROM runs ORDER BY rowid DESC")]
             cursor = self.db.execute("SELECT IFNULL(MAX(cursor),0) FROM events").fetchone()[0]
         return {
-            "runs": [json.loads(head) for head in recent] + [run.head() for run in self.history.values()],
+            "runs": [RunHead.model_validate_json(head) for head in recent]
+            + [run.head() for run in self.history.values()],
             "cursor": cursor,
+            "workspaces": self.workspaces(),
         }
 
     def events(self, after: int, run_id: str | None = None) -> list[dict]:
@@ -125,12 +172,19 @@ class Store:
                 raise ServiceError("未找到这条任务记录。", 404)
             return Run.model_validate_json(row[0])
 
-    def create(self, req: CreateRequest, model: str) -> tuple[Run, bool]:
+    def create(self, req: CreateRequest, model: str, project: str = PROJECT) -> tuple[Run, bool]:
         with self.changed:
             previous = self.db.execute("SELECT id FROM runs WHERE request_id=?", (req.request_id,)).fetchone()
             if previous:
                 run = self.get(previous[0])
-                if run.goal != req.goal.strip() or run.mode != req.mode:
+                if (
+                    run.goal != req.goal.strip()
+                    or run.mode != req.mode
+                    or run.workspace_id != req.workspace_id
+                    or run.context != req.context
+                    or run.max_calls != req.max_calls
+                    or run.selected_files != req.selected_files
+                ):
                     raise ServiceError("请求编号已用于另一项任务。")
                 return run, False
             if self.db.execute("SELECT 1 FROM runs WHERE status IN ('running','waiting')").fetchone():
@@ -140,6 +194,11 @@ class Store:
                 title=" ".join(goal.split())[:48],
                 goal=goal,
                 model=model,
+                project=project,
+                workspace_id=req.workspace_id,
+                context=req.context,
+                max_calls=req.max_calls,
+                selected_files=req.selected_files,
                 mode=req.mode,
                 status="running",
                 created_at=utcnow(),
