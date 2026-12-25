@@ -28,6 +28,24 @@
   margin-bottom: 32px;
   text-align: center;
 }
+.signal-toggle {
+  position: relative;
+  border-radius: 12px;
+}
+.signal-toggle > .lucide {
+  position: absolute;
+  left: calc(100% + 5px);
+  top: calc(50% - 12px);
+  color: var(--muted);
+  width: 15px;
+  height: 15px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.signal-toggle:is(:hover, :focus-visible) > .lucide,
+.signal-toggle > .lucide-play {
+  opacity: 1;
+}
 .signal {
   display: block;
   width: 256px;
@@ -478,7 +496,7 @@
   }
 }
 @media (max-height: 450px) {
-  .signal {
+  .signal-toggle {
     display: none;
   }
   .intro {

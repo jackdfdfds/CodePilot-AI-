@@ -71,6 +71,7 @@ const archive = ref(false)
 const searchInput = ref<HTMLInputElement>()
 const askBox = ref<InstanceType<typeof AskBox>>()
 const viewport = ref<HTMLElement>()
+const signal = ref<InstanceType<typeof SignalArt>>()
 // Keep the end of a thread visible when the reader was already there.
 let stickToEnd = true
 const showLatest = ref(false)
@@ -109,6 +110,9 @@ watch(
 const panel = ref(false)
 const panelWidth = ref(0)
 const expanded = ref(false)
+const coverIntro = computed(
+  () => !!dialog.value || drawer.value || (panel.value && (small.value || expanded.value)),
+)
 const target = ref({ path: '', line: 0 })
 const snapshot = shallowRef<{ op: Action; line: number }>()
 const usageTask = shallowRef<Run>()
@@ -527,9 +531,9 @@ onUnmounted(() => {
             <LoaderCircle class="spin" />正在打开…
           </div>
           <div class="welcome" v-else-if="!current && !workspace">
-            <div class="welcome-content">
+            <div class="welcome-content" @input="signal?.pulse()">
               <div class="intro">
-                <SignalArt />
+                <SignalArt ref="signal" :suspended="coverIntro" />
                 <h1>打开一个项目</h1>
               </div>
               <OpenProject v-if="online" @open="project" />
@@ -537,9 +541,9 @@ onUnmounted(() => {
             </div>
           </div>
           <div v-else-if="workspace && !current" class="home">
-            <div class="home-content">
+            <div class="home-content" @input="signal?.pulse()">
               <div class="intro">
-                <SignalArt />
+                <SignalArt ref="signal" :suspended="coverIntro" />
                 <h1>从哪段代码开始？</h1>
               </div>
               <div v-if="catalogError" class="alert">

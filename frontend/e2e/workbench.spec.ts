@@ -642,3 +642,41 @@ test('同名文件显示相对路径，达到 12 个文件后无法扩大范围'
   await expect(button(page, '移除 run.py')).toBeVisible()
   await expect(page.locator('.attachments button')).toHaveCount(1)
 })
+
+test('波形连续起伏，暂停与恢复不影响输入，尊重系统减少动态效果设置', async ({ page }) => {
+  await openProject(page)
+  const wave = page.locator('.intro .signal')
+  const changed = () =>
+    wave.evaluate(async (svg) => {
+      const lines = [...svg.querySelectorAll('path')]
+      const before = lines.map((path) => path.getAttribute('d'))
+      const start = performance.now()
+      do {
+        await new Promise(requestAnimationFrame)
+      } while (performance.now() - start < 120)
+      return lines.filter((path, i) => path.getAttribute('d') !== before[i]).length
+    })
+  // The test suite defaults to reduced motion.
+  await expect(button(page, '播放波形动画')).toBeVisible()
+  expect(await changed()).toBe(0)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect.poll(changed).toBe(17)
+  const title = page.locator('.intro h1')
+  const layout = await title.boundingBox()
+  await ask(page).fill('入口在哪里')
+  await button(page, '暂停波形动画').click()
+  await expect(button(page, '播放波形动画')).toBeVisible()
+  expect(await changed()).toBe(0)
+  await button(page, '播放波形动画').press('Space')
+  await expect.poll(changed).toBe(17)
+  await expect(ask(page)).toHaveValue('入口在哪里')
+  expect(await title.boundingBox()).toEqual(layout)
+  await button(page, '设置').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  expect(await changed()).toBe(0)
+  await button(page, '取消').click()
+  await expect.poll(changed).toBe(17)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(button(page, '播放波形动画')).toBeVisible()
+  expect(await changed()).toBe(0)
+})
