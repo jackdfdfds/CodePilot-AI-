@@ -40,6 +40,14 @@ export interface Preview {
   clipped: boolean
   total: number
 }
+export interface FileTarget {
+  path: string
+  line?: number
+  endLine?: number
+  op?: Action
+  anchor?: string
+  scroll?: number
+}
 export interface Action {
   scoped: boolean
   path: string | null

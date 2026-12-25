@@ -29,7 +29,7 @@ import {
   statusText,
   usage,
 } from './present'
-import type { Run, Action, Decision, Provider } from './types'
+import type { Run, Action, Decision, Provider, FileTarget } from './types'
 import ActionPanel from './ActionPanel.vue'
 import FileIcon from './FileIcon.vue'
 import { createAnswerRenderer } from './markdown'
@@ -41,12 +41,13 @@ const props = defineProps<{
   busy: boolean
   last: boolean
   editable: boolean
+  readingSource?: string
   retryFolder?: string
 }>()
 const emit = defineEmits<{
   decide: [id: string, action: string, decision: Decision]
   context: [run: Run]
-  source: [op: Action, line: number]
+  source: [file: FileTarget, button: HTMLElement]
   edit: [value: string]
   retryFolder: []
   credentials: [provider: string]
@@ -70,8 +71,24 @@ function decide(action: string, decision: Decision) {
 }
 onBeforeUnmount(() => window.clearTimeout(unlock))
 const reads = computed(() =>
-  ops.value.filter((a) => a.tool === 'read_file' && a.status === 'done' && !!a.result),
+  ops.value.filter((a) => a.tool === 'read_file' && a.status === 'done' && a.file && a.result),
 )
+const references = computed(() => {
+  const unique = new Map<string, Action>()
+  for (const op of reads.value) {
+    const key = op.file + ':' + (op.start_line || 1)
+    if (!unique.has(key)) unique.set(key, op)
+  }
+  const paths = [...new Set(reads.value.map((op) => op.file!))]
+  return [...unique.values()].map((op) => {
+    const path = op.file!
+    const parts = path.split('/')
+    let name = parts.pop()!
+    while (parts.length && paths.some((p) => p !== path && (p === name || p.endsWith('/' + name))))
+      name = parts.pop() + '/' + name
+    return { op, path, name }
+  })
+})
 const render = createAnswerRenderer()
 const blocks = computed(() => render(props.task.answer || props.draft, reads.value, !!props.draft))
 const errorText = computed(() =>
@@ -109,12 +126,20 @@ async function copy() {
   }
   window.setTimeout(() => (copied.value = ''), 1800)
 }
+function showSource(op: Action, e: MouseEvent) {
+  const button = (e.target as HTMLElement).closest('button')
+  if (!button) return
+  const start = op.start_line || 1
+  const line = Number(button.dataset.line) || (start > 1 ? start : 0)
+  const endLine = Number(button.dataset.endLine) || undefined
+  emit('source', { path: op.tool === 'read_file' ? op.file || '' : '', line, endLine, op }, button)
+}
 async function handleClick(e: MouseEvent) {
   const target = (e.target as HTMLElement).closest('button')
   if (!target) return
   if (target.dataset.source) {
     const op = reads.value.find((a) => a.id === target.dataset.source)
-    if (op) emit('source', op, Number(target.dataset.line) || 0)
+    if (op) showSource(op, e)
   } else if (target.hasAttribute('data-copy')) {
     const text = target.closest('.codeblock')?.querySelector('code')?.textContent
     if (!text) return
@@ -196,7 +221,7 @@ async function handleClick(e: MouseEvent) {
           </button>
           <p v-if="s.summary">{{ s.summary }}</p>
           <div v-for="op in s.actions" :key="op.id" class="trace-op">
-            <button class="op-target" :disabled="op.status !== 'done'" @click="emit('source', op, 0)">
+            <button class="op-target" :disabled="op.status !== 'done'" @click="showSource(op, $event)">
               <Folder v-if="op.tool === 'list_files'" /><FileSearch
                 v-else-if="op.tool === 'search_code'"
               /><Code2 v-else />
@@ -249,15 +274,21 @@ async function handleClick(e: MouseEvent) {
             : '回答已达到长度上限，以上为已返回的内容。'
         }}
       </div>
-      <div class="references" v-if="reads.length && (task.answer || task.error)">
+      <div
+        class="references"
+        v-if="references.length && (task.answer || draft || !active)"
+        role="group"
+        aria-label="引用文件"
+      >
         <button
-          v-for="op in reads"
+          v-for="{ op, path, name } in references"
           :key="op.id"
-          :title="(op.file || '') + ' ' + readingRange(op)"
-          @click="emit('source', op, 0)"
+          :title="path + ' · ' + readingRange(op)"
+          :aria-current="readingSource === op.id ? 'true' : undefined"
+          @click="showSource(op, $event)"
         >
-          <FileIcon :path="op.file!" /><span>{{ shortName(op.file!) }}</span
-          ><small v-if="op.start_line">L{{ op.start_line }}</small>
+          <FileIcon :path="path" /><span>{{ name }}</span
+          ><small v-if="op.start_line && op.start_line > 1">L{{ op.start_line }}</small>
         </button>
       </div>
       <footer v-if="!active">

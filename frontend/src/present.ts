@@ -22,6 +22,13 @@ export const statusText: Record<Status, string> = {
 }
 export const isActive = (run: RunHead) => ['running', 'waiting'].includes(run.status)
 export const fmt = (number: number) => number.toLocaleString('en-US')
+// Workspace documents include final line endings. Saved excerpts are already joined by the backend.
+export function sourceLines(text: string, excerpt = false) {
+  if (excerpt) return text ? text.split('\n') : []
+  const lines = text.split(/\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]/)
+  if (lines.at(-1) === '') lines.pop()
+  return lines
+}
 export const shortName = (file: string) =>
   file.endsWith('/') ? file.slice(0, -1).split('/').at(-1) + '/' : file.split(/[/\\]/).at(-1) || file
 export function selectionLabel(path: string, paths: string[]) {

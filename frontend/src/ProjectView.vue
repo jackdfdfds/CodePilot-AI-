@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, watch, ref, nextTick } from 'vue'
+import { computed, defineAsyncComponent, watch, ref, shallowRef, nextTick } from 'vue'
 import {
   ArrowLeft,
   Check,
@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Files,
   Folder,
+  History,
   RefreshCw,
   Search,
   X,
@@ -15,33 +16,61 @@ import {
   Minimize2,
   LoaderCircle,
 } from '@lucide/vue'
-import type { Workspace, Catalog, Preview, SearchResult } from './types'
+import type { Workspace, Catalog, FileTarget, Preview, SearchResult } from './types'
 import { addPath, includesPath } from './scope'
 import { request } from './useWorkbench'
-import { missingText, fmt, sizeText, shortName } from './present'
+import { actionName, missingText, fmt, readingRange, sizeText, shortName, sourceLines } from './present'
 import FileIcon from './FileIcon.vue'
 const SourceCode = defineAsyncComponent(() => import('./SourceCode.vue'))
 const props = defineProps<{
-  space: Workspace
+  space?: Workspace
   selected: string[]
   catalog?: Catalog
   loading: boolean
   error: string
   expanded: boolean
-  target: { path: string; line: number }
+  target: FileTarget
 }>()
-const emit = defineEmits<{ choose: [files: string[]]; close: []; expand: []; refresh: [] }>()
-const base = 'workspaces/' + props.space.id
+const emit = defineEmits<{
+  choose: [files: string[]]
+  close: []
+  expand: []
+  refresh: []
+  reading: [id?: string]
+}>()
+const base = 'workspaces/' + props.space?.id
 const warning = ref('')
-const filename = ref('')
+const view = shallowRef<FileTarget>({ path: '' })
+const filename = computed(() => view.value.path)
+const source = computed(() => view.value.op)
 const preview = ref<Preview>()
-const history = ref<{ path: string; scroll: number }[]>([])
-const anchor = ref('')
-const scroll = ref(0)
+const unavailable = ref('')
+const history = ref<FileTarget[]>([])
+const saved = ref(false)
+const missingLine = computed(
+  () => !!preview.value && (view.value.endLine || view.value.line || 0) > preview.value.total,
+)
+const excerptStatus = computed(() => {
+  if (!props.space) return '项目已归档'
+  if (!preview.value) return '当前文件暂不可用'
+  return missingLine.value ? '当前文件缺少引用行' : '回答时读取的内容'
+})
+const changed = computed(() => {
+  const op = source.value
+  const file = preview.value
+  if (!op?.result || !file) return false
+  // Compare only what the agent saw, preserving blank lines across different line endings.
+  const start = (op.start_line || 1) - 1
+  const lines = sourceLines(file.text)
+  if (op.warning?.includes('超过字符上限')) return !lines[start]?.startsWith(op.result)
+  return sourceLines(op.result, true).some((line, i) => lines[start + i] !== line)
+})
 const listing = ref<HTMLElement>()
 let treeTop = 0
 const parentPath = computed(() => filename.value.split('/').slice(0, -1).join(' / '))
-const highlight = ref(0)
+const highlight = computed(() =>
+  (view.value.line || 0) <= (preview.value?.total || 0) ? view.value.line : 0,
+)
 const term = ref('')
 const input = ref<HTMLInputElement>()
 const results = ref<SearchResult>()
@@ -109,10 +138,12 @@ function toggle(path: string) {
 function back() {
   ticket++
   history.value = []
-  nextTick(() => listing.value?.scrollTo(0, treeTop))
-  filename.value = ''
+  view.value = { path: '' }
+  emit('reading')
   warning.value = ''
   preview.value = undefined
+  saved.value = false
+  nextTick(() => listing.value?.scrollTo(0, treeTop))
 }
 function refresh() {
   back()
@@ -122,42 +153,48 @@ function refresh() {
   emit('refresh')
 }
 function navigate(path: string, section: string, top: number) {
-  history.value.push({ path: filename.value, scroll: top })
+  history.value.push({ path: filename.value, op: source.value, scroll: top })
   if (history.value.length > 20) history.value.shift()
-  void open(path, 0, section)
+  void open({ path, anchor: section })
 }
 function previous() {
   const item = history.value.pop()
-  if (item) void open(item.path, 0, '', item.scroll)
+  if (item) void open(item)
   else back()
 }
-async function open(path: string, line = 0, section = '', top = 0) {
-  if (!path) {
+async function open(file: FileTarget) {
+  const { path, op } = file
+  if (!path && !op) {
     back()
     return
   }
   if (listing.value) treeTop = listing.value.scrollTop
   const tag = ++ticket
-  filename.value = path
-  anchor.value = section
-  scroll.value = top
-  highlight.value = line
+  view.value = file
+  emit('reading', op?.id)
+  saved.value = !props.space && !!op
   preview.value = undefined
+  unavailable.value = ''
   warning.value = ''
+  if (!path || !props.space) return
   try {
     const result = await request<Preview>(base + '/preview', { file: path, whole: true })
     if (tag !== ticket) return
-    if (line > result.total) {
-      warning.value = '此行已不存在，已打开当前文件。'
-      highlight.value = 0
-    }
     preview.value = result
+    if (missingLine.value) {
+      if (op) saved.value = true
+      else warning.value = '此行已不存在，已打开当前文件。'
+    }
   } catch (e) {
-    if (tag === ticket) warning.value = missingText(e)
+    if (tag !== ticket) return
+    if (op) {
+      unavailable.value = missingText(e)
+      saved.value = true
+    } else warning.value = missingText(e)
   }
 }
 async function search() {
-  if (finding.value || term.value.trim().length < 2) return
+  if (!props.space || finding.value || term.value.trim().length < 2) return
   const tag = ++searchID
   finding.value = true
   warning.value = ''
@@ -194,8 +231,8 @@ watch(
   () => props.target,
   (t) => {
     history.value = []
-    void open(t.path, t.line)
-    if (!t.path) nextTick(() => input.value?.focus())
+    void open(t)
+    if (!t.path && !t.op) nextTick(() => input.value?.focus())
   },
   { immediate: true },
 )
@@ -209,10 +246,11 @@ watch(
 )
 </script>
 <template>
-  <aside class="files-pane" :class="{ expanded }" aria-label="项目文件面板">
-    <header class="pane-header" :class="{ 'reading-file': filename }">
-      <template v-if="filename">
+  <aside class="files-pane" :class="{ expanded }" aria-label="项目文件面板" tabindex="-1">
+    <header class="pane-header" :class="{ 'reading-file': filename || source }">
+      <template v-if="filename || source">
         <button
+          v-if="space"
           class="icon"
           :aria-label="history.length ? '返回上一文件' : '返回文件列表'"
           :title="history.length ? '返回上一文件' : '返回文件列表'"
@@ -220,10 +258,16 @@ watch(
         >
           <ArrowLeft />
         </button>
-        <FileIcon :path="filename" />
-        <div class="reader-title" :title="filename">
+        <FileIcon v-if="filename" :path="filename" />
+        <Search v-else-if="source?.tool === 'search_code'" />
+        <Folder v-else />
+        <div v-if="filename" class="reader-title" :title="filename" aria-live="polite">
           <h2>{{ shortName(filename) }}</h2>
           <small v-if="parentPath">{{ parentPath }}</small>
+        </div>
+        <div v-else-if="source" class="reader-title" :title="actionName(source)">
+          <h2>{{ actionName(source) }}</h2>
+          <small>本次操作结果</small>
         </div>
       </template>
       <template v-else
@@ -241,7 +285,7 @@ watch(
       </button>
       <span class="grow" />
       <button
-        v-if="!filename"
+        v-if="!filename && !source"
         class="icon"
         title="刷新文件"
         aria-label="刷新文件"
@@ -260,29 +304,55 @@ watch(
       </button>
       <button class="icon" aria-label="关闭项目文件" @click="emit('close')"><X /></button>
     </header>
-    <div v-if="error || warning" class="alert" role="alert">{{ warning || error }}</div>
+    <div v-if="warning || (error && !source)" class="alert" role="alert">{{ warning || error }}</div>
     <template v-if="filename">
-      <template v-if="preview">
+      <template v-if="saved && source">
+        <SourceCode
+          :text="source.result || ''"
+          :filename="filename"
+          :start="source.start_line || 1"
+          :line="view.line"
+          :end-line="view.endLine"
+          :excerpt="readingRange(source)"
+        />
+        <div class="pager">
+          <small role="status" :title="unavailable || undefined">{{ excerptStatus }}</small>
+          <button v-if="preview" class="secondary" @click="saved = false">查看当前文件</button>
+          <button v-else-if="space" class="text-btn" @click="open(view)"><RefreshCw />重试</button>
+        </div>
+      </template>
+      <template v-else-if="preview">
         <SourceCode
           :text="preview.text"
           :filename="filename"
           :start="preview.start"
           :line="highlight"
+          :end-line="view.endLine"
           :total="preview.total"
           :paths="paths"
-          :workspace="space.kind === 'local' ? space.id : undefined"
-          :anchor="anchor"
-          :scroll="scroll"
+          :workspace="space?.kind === 'local' ? space.id : undefined"
+          :anchor="view.anchor"
+          :scroll="view.scroll"
           @navigate="navigate"
         />
         <div class="pager">
-          <small
+          <small v-if="changed" role="status" class="source-changed">引用内容已变化</small>
+          <small v-else
             >{{ filename.toLowerCase().endsWith('.json') ? '原文 ' : '' }}{{ fmt(preview.total) }} 行<span
-              v-if="sizes.has(filename)"
+              v-if="!source && sizes.has(filename)"
             >
               · {{ sizes.get(filename) }}</span
             ></small
           >
+          <button
+            v-if="source"
+            class="text-btn show-excerpt"
+            aria-label="查看读取片段"
+            :title="'查看回答时读取的内容 · ' + readingRange(source)"
+            @click="saved = true"
+          >
+            <History />读取片段
+          </button>
           <button
             class="secondary"
             :aria-pressed="includesPath(selected, filename)"
@@ -297,6 +367,9 @@ watch(
       </template>
       <div v-else-if="!warning" class="empty"><LoaderCircle class="spin" />正在读取…</div>
     </template>
+    <pre v-else-if="source" :key="source.id" class="raw-result" tabindex="0">{{
+      source.result || '没有返回内容'
+    }}</pre>
     <template v-else>
       <form class="search-field" @submit.prevent="search">
         <Search /><input
@@ -323,11 +396,11 @@ watch(
           {{ results.skipped }} 个{{ results.limited ? '，仅展示部分结果' : '' }}</small
         >
         <section v-for="hit in results.matches" :key="hit.path">
-          <button class="match" :title="hit.path" @click="open(hit.path, hit.lines[0])">
+          <button class="match" :title="hit.path" @click="open({ path: hit.path, line: hit.lines[0] })">
             <FileIcon :path="hit.path" />{{ hit.path }}
           </button>
           <div class="hits">
-            <button v-for="line in hit.lines" :key="line" @click="open(hit.path, line)">
+            <button v-for="line in hit.lines" :key="line" @click="open({ path: hit.path, line })">
               第 {{ line }} 行
             </button>
           </div>
@@ -363,7 +436,7 @@ watch(
             @change="toggle(row.path + '/')"
           />
           <template v-else>
-            <button class="tree-file" :title="row.path" @click="open(row.path)">
+            <button class="tree-file" :title="row.path" @click="open({ path: row.path })">
               <FileIcon :path="row.path" /><span>{{ row.name }}</span>
             </button>
             <small class="file-size">{{ sizes.get(row.path) }}</small>

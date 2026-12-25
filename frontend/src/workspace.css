@@ -732,7 +732,8 @@
   flex-direction: column;
   overflow: hidden;
 }
-.files-pane.expanded {
+.files-pane.expanded,
+.shell:not(.has-files) .files-pane {
   position: absolute;
   inset: 0;
   z-index: 4;
@@ -983,41 +984,27 @@
   background: var(--accent-tint);
   padding: 2px 6px;
 }
-.snapshot {
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--rule);
-  border-radius: 10px;
-  max-height: 65vh;
+.pager .show-excerpt {
+  margin-right: 9px;
+  min-height: 32px;
+  flex: none;
 }
-.snapshot .source-heading {
-  border-top: none;
+.pager .source-changed {
+  color: var(--amber);
 }
 .raw-result {
-  font-size: 12px;
-  margin-top: 12px;
-  padding: 14px;
-  background: var(--tint);
-  border-radius: 9px;
+  flex: 1;
+  border-top: 1px solid var(--rule);
+  padding: 15px 18px;
+  color: var(--text);
+  background: var(--bg);
+  font: 13px/1.85 var(--mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  max-height: 54vh;
   overflow: auto;
 }
-@media (max-width: 940px) {
-  .files-pane,
-  .files-pane.expanded {
-    position: absolute;
-    z-index: 5;
-    inset: 0;
-    border: none;
-    grid-column: auto;
-    grid-row: auto;
-  }
-  .pane-header .expand {
-    display: none;
-  }
+.shell:not(.has-files) .pane-header .expand {
+  display: none;
 }
 @media (max-width: 405px) {
   .pager {

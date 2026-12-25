@@ -881,9 +881,6 @@ main {
   .desk {
     width: 100%;
   }
-  .has-files .desk-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .topbar,
   .topbar:has(.workspace-switch) {
     min-height: 53px;

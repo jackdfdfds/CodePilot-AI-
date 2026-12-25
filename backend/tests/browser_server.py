@@ -18,7 +18,7 @@ if __name__ == "__main__":
         os.environ.pop(name, None)
 
 
-def paced_answer():
+def paced_answer(*, citation=False):
     """Give the browser time to scroll, reconnect or stop before the last SSE frame."""
 
     def frame(delta, reason=None):
@@ -26,6 +26,8 @@ def paced_answer():
         return ("data: " + json.dumps({"choices": choices}, ensure_ascii=False) + "\n\n").encode()
 
     yield frame({"reasoning_content": "private-planning"})
+    if citation:
+        yield frame({"content": "入口见 `run.py:1-2`。\n\n"})
     yield frame({"content": "## 请求流程\n\n先看 **请求入口**，再看[参数说明](https://docs.invalid/"})
     for part in (
         "routes)。\n\n",
@@ -55,6 +57,10 @@ def answer(request):
     if goal == "逐段介绍请求流程" and payload.get("stream"):
         return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=paced_answer())
     results = [json.loads(m["content"]) for m in messages if m["role"] == "tool"]
+    if "流式核对入口" in goal and payload.get("stream") and any(r.get("file") for r in results):
+        return httpx.Response(
+            200, headers={"content-type": "text/event-stream"}, content=paced_answer(citation=True)
+        )
     calls = []
     total = 208
     finish = "stop"
@@ -75,6 +81,15 @@ def answer(request):
         text = "## 回答起点\n\n" + "需要逐项核实结果。\n\n" * 55 + "回答末尾"
     elif "直接回答" in goal or "上一轮问答" in goal:
         text = "收到上一个回答。" if "上一轮问答" in goal else "已收到问题。"
+    elif "核对引用行" in goal:
+        if not results:
+            ask("read_file", file="src/Main.java", start_line=790, end_line=824)
+            ask("read_file", file="src/Main.java", start_line=790, end_line=798)
+        else:
+            text = "## 入口\n\n" + "检查参数和请求上下文，准备处理下一条消息。" * 55
+            text += "\n\n`src/Main.java:796-804` 处理参数，`src/Main.java#L810-L812` 返回结果。\n\n"
+            text += "继续核对执行顺序。\n\n" * 25
+            text += "未读取的范围 `src/Main.java:810-900` 和文件 `run.py`。"
     elif len(messages) == 2 and "tools" in payload:
         ask("list_files")
     elif (

@@ -1,15 +1,5 @@
 <script setup lang="ts">
-import {
-  defineAsyncComponent,
-  computed,
-  onMounted,
-  onUnmounted,
-  reactive,
-  ref,
-  shallowRef,
-  watch,
-  nextTick,
-} from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch, nextTick } from 'vue'
 import { ElDialog } from 'element-plus/es/components/dialog/index'
 import {
   ArrowDown,
@@ -21,7 +11,6 @@ import {
   CircleCheck,
   FileCode2,
   Folder,
-  FolderOpen,
   Gauge,
   LoaderCircle,
   Menu,
@@ -41,8 +30,17 @@ import {
 import { useWorkbench, request } from './useWorkbench'
 import { useModels } from './useModels'
 import { folders, includesPath, isFolder, leadingFolder } from './scope'
-import { actionName, date, defaultPolicy, fmt, isActive, missingText, statusText } from './present'
-import type { Action, Catalog, HistoryChoice, ModelChoice, NewTask, Policy, Run, Workspace } from './types'
+import { date, defaultPolicy, fmt, isActive, missingText, statusText } from './present'
+import type {
+  Catalog,
+  FileTarget,
+  HistoryChoice,
+  ModelChoice,
+  NewTask,
+  Policy,
+  Run,
+  Workspace,
+} from './types'
 import ProjectView from './ProjectView.vue'
 import FileDivider from './FileDivider.vue'
 import WorkspaceDialog from './WorkspaceDialog.vue'
@@ -53,7 +51,6 @@ import SettingsDialog from './SettingsDialog.vue'
 import AskBox from './AskBox.vue'
 import ProjectNav from './ProjectNav.vue'
 import SignalArt from './SignalArt.vue'
-const SourceCode = defineAsyncComponent(() => import('./SourceCode.vue'))
 
 const {
   setup,
@@ -83,7 +80,7 @@ const {
   cancel,
   openId,
 } = useWorkbench()
-const dialog = ref<'' | 'settings' | 'context' | 'projects' | 'search' | 'source'>('')
+const dialog = ref<'' | 'settings' | 'context' | 'projects' | 'search'>('')
 const search = ref('')
 const archive = ref(false)
 const searchInput = ref<HTMLInputElement>()
@@ -124,6 +121,8 @@ function latest() {
 const collapsed = ref(localStorage.getItem('cp.collapsed') === 'yes')
 const narrow = window.matchMedia('(max-width: 940px)')
 const small = ref(narrow.matches)
+const splitScreen = window.matchMedia('(min-width: 768px)')
+const canSplit = ref(splitScreen.matches)
 const drawer = ref(false)
 const landing = computed(() => !workspace.value && !current.value && !spaces.value.length)
 const navShown = computed(() => !landing.value && (small.value ? drawer.value : !collapsed.value))
@@ -139,14 +138,14 @@ watch(
   },
   { immediate: true },
 )
-const panel = ref(false)
+const target = shallowRef<FileTarget>()
+const panel = computed(() => !!target.value)
+const readingSource = ref<string>()
+let sourceButton: HTMLElement | undefined
 const panelWidth = ref(0)
 const expanded = ref(false)
-const coverIntro = computed(
-  () => !!dialog.value || drawer.value || (panel.value && (small.value || expanded.value)),
-)
-const target = ref({ path: '', line: 0 })
-const snapshot = shallowRef<{ op: Action; line: number }>()
+const coversChat = computed(() => panel.value && (!canSplit.value || expanded.value))
+const coverIntro = computed(() => !!dialog.value || drawer.value || coversChat.value)
 const usageTask = shallowRef<Run>()
 const catalog = shallowRef<Catalog>()
 const catalogError = ref('')
@@ -212,7 +211,8 @@ watch(heads, (next, old) => {
       clearChoice(h.id)
       if (usageTask.value?.id === h.id) usageTask.value = undefined
     }
-  if (!current.value && (dialog.value === 'context' || dialog.value === 'source')) close()
+  if (!current.value && dialog.value === 'context') close()
+  if (!current.value && target.value?.op) closeFiles()
 })
 const results = computed(() => {
   const query = search.value.trim().toLocaleLowerCase()
@@ -316,6 +316,7 @@ const starters = [
 ]
 function resize() {
   small.value = narrow.matches
+  canSplit.value = splitScreen.matches
   drawer.value = false
 }
 function toggleSide() {
@@ -347,18 +348,43 @@ function showContext(run: Run) {
   usageTask.value = run
   show('context')
 }
-function showSource(op: Action, line: number) {
-  snapshot.value = { op, line }
-  show('source')
+// Opening the reader reflows long answers. Keep the clicked reference at the same height.
+function keepReference(button?: HTMLElement) {
+  const main = viewport.value
+  if (!main || !button || !main.contains(button) || !canSplit.value) return
+  const { top, bottom } = button.getBoundingClientRect()
+  const bounds = main.getBoundingClientRect()
+  if (bottom < bounds.top || top > bounds.bottom) return
+  if (stickToEnd && button.closest('.references')) return
+  return () => {
+    if (!main.contains(button)) return
+    main.scrollTop += button.getBoundingClientRect().top - top
+    trackPosition()
+  }
 }
-function files(path = '', line = 0) {
+function showSource(file: FileTarget, button: HTMLElement) {
+  const restore = !panel.value && keepReference(button)
+  sourceButton = button
+  target.value = file
+  if (restore) nextTick(restore)
+  if (!canSplit.value || button.matches(':focus-visible'))
+    nextTick(() => document.querySelector<HTMLElement>('.files-pane')?.focus({ preventScroll: true }))
+}
+function files() {
   if (!workspace.value) return
-  panel.value = true
-  target.value = { path, line }
+  sourceButton = undefined
+  target.value = { path: '' }
 }
 function closeFiles() {
-  panel.value = false
+  const button = sourceButton
+  const restore = keepReference(button)
+  const focus = coversChat.value || document.activeElement?.closest('.files-pane')
+  sourceButton = undefined
+  readingSource.value = undefined
+  target.value = undefined
   expanded.value = false
+  if (restore) nextTick(restore)
+  if (button && focus) nextTick(() => button.focus({ preventScroll: true }))
 }
 async function loadFiles() {
   const id = ++catalogId
@@ -482,7 +508,7 @@ async function submit(allowSelected: boolean, history: HistoryChoice) {
     requestKey = ''
     if (drafts[key] === draft) drafts[key] = ''
     clearChoice(key)
-    if (small.value && w.id === workspace.value?.id) closeFiles()
+    if (!canSplit.value && w.id === workspace.value?.id) closeFiles()
   }
 }
 function key(e: KeyboardEvent) {
@@ -513,6 +539,7 @@ onMounted(() => {
   })
   if (viewport.value) sizeObserver.observe(viewport.value)
   narrow.addEventListener('change', resize)
+  splitScreen.addEventListener('change', resize)
   document.addEventListener('selectionchange', trackSelection)
   window.addEventListener('keydown', key)
   window.addEventListener('storage', syncAccess)
@@ -520,6 +547,7 @@ onMounted(() => {
 onUnmounted(() => {
   sizeObserver?.disconnect()
   narrow.removeEventListener('change', resize)
+  splitScreen.removeEventListener('change', resize)
   document.removeEventListener('selectionchange', trackSelection)
   window.removeEventListener('keydown', key)
   window.removeEventListener('storage', syncAccess)
@@ -527,7 +555,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="shell" :class="{ 'rail-closed': !navShown, 'has-files': panel }">
+  <div class="shell" :class="{ 'rail-closed': !navShown, 'has-files': panel && canSplit }">
     <button v-if="small && drawer" class="scrim" aria-label="关闭侧栏" @click="drawer = false" />
     <ProjectNav
       v-if="navShown"
@@ -645,7 +673,7 @@ onUnmounted(() => {
       </header>
       <div ref="deskUndo" class="undo-host desk-undo" />
       <div class="desk-body" :style="{ '--files-width': panelWidth ? panelWidth + 'px' : undefined }">
-        <main ref="viewport" @scroll.passive="trackPosition" :inert="panel && (small || expanded)">
+        <main ref="viewport" @scroll.passive="trackPosition" :inert="coversChat">
           <div v-if="error && !dialog" class="alert global" role="alert">
             <CircleAlert /><span>{{ error }}</span
             ><button class="icon" aria-label="关闭提示" @click="error = ''"><X /></button>
@@ -718,6 +746,7 @@ onUnmounted(() => {
               :draft="run.id === current.id ? streamingText : ''"
               :providers="providers"
               :last="run.id === current.id"
+              :reading-source="readingSource"
               :retry-folder="run.id === current.id ? retryFolder : undefined"
               @retry-folder="useRetryFolder"
               :editable="!!workspace"
@@ -732,14 +761,14 @@ onUnmounted(() => {
         </main>
         <button
           class="to-latest icon"
-          v-if="current && !loading && showLatest && !(panel && (small || expanded))"
+          v-if="current && !loading && showLatest && !coversChat"
           title="回到最新消息"
           aria-label="回到最新消息"
           @click="latest"
         >
           <ArrowDown />
         </button>
-        <div class="reply" v-if="current && !loading" :inert="panel && (small || expanded)">
+        <div class="reply" v-if="current && !loading" :inert="coversChat">
           <div class="reply-frame">
             <div v-if="running && (!workspace || catalogError)" class="running-strip">
               <span class="state-dot" :class="{ amber: current.status === 'waiting' }" />{{ runLabel }}
@@ -774,10 +803,10 @@ onUnmounted(() => {
             />
           </div>
         </div>
-        <FileDivider v-if="panel && workspace && !small && !expanded" @width="panelWidth = $event" />
+        <FileDivider v-if="panel && !coversChat" @width="panelWidth = $event" />
         <ProjectView
-          v-if="panel && workspace"
-          :key="workspace.id"
+          v-if="target"
+          :key="workspace?.id"
           :space="workspace"
           :selected="selectedFiles"
           :catalog="catalog"
@@ -786,6 +815,7 @@ onUnmounted(() => {
           :expanded="expanded"
           :target="target"
           :inert="busy"
+          @reading="readingSource = $event"
           @choose="selectFiles"
           @close="closeFiles"
           @expand="expanded = !expanded"
@@ -889,36 +919,5 @@ onUnmounted(() => {
       <div class="empty" v-if="!results.length">暂无匹配的对话</div>
     </div>
     <div ref="searchUndo" class="undo-host" />
-  </ElDialog>
-  <ElDialog
-    v-if="dialog === 'source' && snapshot"
-    :model-value="true"
-    title="本次读取结果"
-    align-center
-    width="850px"
-    @close="close"
-  >
-    <div class="snapshot" v-if="snapshot.op.tool === 'read_file'">
-      <SourceCode
-        :text="snapshot.op.result || ''"
-        :filename="snapshot.op.file || ''"
-        :start="snapshot.op.start_line || 1"
-        :line="snapshot.line"
-      />
-    </div>
-    <template v-else
-      ><h3>{{ actionName(snapshot.op) }}</h3>
-      <pre class="raw-result">{{ snapshot.op.result || '没有返回内容' }}</pre>
-    </template>
-    <template #footer>
-      <button class="secondary" @click="close">关闭</button>
-      <button
-        v-if="workspace && snapshot.op.file"
-        class="primary"
-        @click="(files(snapshot.op.file, snapshot.line || snapshot.op.start_line || 1), close())"
-      >
-        <FolderOpen />查看当前文件
-      </button>
-    </template>
   </ElDialog>
 </template>

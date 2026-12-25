@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Check, Copy, WrapText, ListTree, CornerDownLeft, Hash, CodeXml, BookOpenText } from '@lucide/vue'
+import {
+  Check,
+  Copy,
+  WrapText,
+  ListTree,
+  CornerDownLeft,
+  Hash,
+  CodeXml,
+  BookOpenText,
+  History,
+} from '@lucide/vue'
 import { languageName, localTarget, prettyJson, renderDocument } from './reader'
 import CodeLines from './CodeLines.vue'
 
@@ -9,6 +19,8 @@ const props = defineProps<{
   filename: string
   start: number
   line?: number
+  endLine?: number
+  excerpt?: string
   paths?: string[]
   workspace?: string
   total?: number
@@ -16,7 +28,7 @@ const props = defineProps<{
   scroll?: number
 }>()
 const emit = defineEmits<{ navigate: [path: string, anchor: string, scroll: number] }>()
-// Only the workspace reader receives a catalog. Historical citations always show the exact excerpt.
+// Only current files get the catalog. Saved excerpts keep their original text and line numbers.
 const local = computed(() => !!props.paths)
 const language = computed(() => languageName(props.filename))
 const md = computed(() => local.value && language.value === 'Markdown' && (props.total || 0) <= 12000)
@@ -87,7 +99,7 @@ function shortcut(event: KeyboardEvent) {
     showJump()
   }
 }
-async function go(line: number) {
+async function go(line: number, endLine?: number) {
   if (!line || line > (props.total || 0)) {
     notify('原文件中没有这一行')
     return
@@ -95,7 +107,7 @@ async function go(line: number) {
   if (popover.value) closePopup()
   raw.value = true
   await nextTick()
-  await source.value?.go(line)
+  await source.value?.go(line, endLine)
 }
 function selectHeading(line: number) {
   closePopup()
@@ -118,9 +130,9 @@ function anchorTo(name: string) {
     scroll.value?.scrollTo(0, 0)
     return
   }
-  const row = /^L(\d+)(?:-L?\d+)?$/i.exec(name)
+  const row = /^L(\d+)(?:-L?(\d+))?$/i.exec(name)
   if (row) {
-    void go(Number(row[1]))
+    void go(Number(row[1]), Number(row[2]) || undefined)
     return
   }
   const heading = article.value?.headings.find((h) => h.anchor === name.toLowerCase())
@@ -184,8 +196,10 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <div ref="toolbar" class="source-heading" :class="{ 'reader-tools': local }">
-    <span v-if="!local" :title="filename">{{ filename }}</span>
+  <div ref="toolbar" class="source-heading reader-tools">
+    <div v-if="!local" class="reader-language">
+      <History />读取片段<span v-if="excerpt">· {{ excerpt }}</span>
+    </div>
     <div v-else-if="readable" class="reader-tabs" role="group" aria-label="阅读模式">
       <button :aria-pressed="previewing" @click="mode(false)">
         <BookOpenText />{{ json !== undefined ? '格式化' : '预览' }}
@@ -193,7 +207,7 @@ onBeforeUnmount(() => {
       <button :aria-pressed="!previewing" @click="mode(true)"><CodeXml />源码</button>
     </div>
     <div v-else class="reader-language"><CodeXml />{{ language }}</div>
-    <div class="grow" v-if="local" />
+    <div class="grow" />
     <button
       v-if="previewing && article?.headings.length"
       class="icon outline-button"
@@ -261,7 +275,7 @@ onBeforeUnmount(() => {
     </form>
     <small v-if="feedback" class="reader-feedback" role="status">{{ feedback }}</small>
   </div>
-  <div v-if="local && !text" class="empty">空文件</div>
+  <div v-if="!text" class="empty">{{ local ? '空文件' : '本次读取没有内容' }}</div>
   <div v-else-if="prose" ref="scroll" class="doc-scroll" tabindex="0" aria-label="文档内容">
     <article
       v-if="article"
@@ -280,5 +294,7 @@ onBeforeUnmount(() => {
     :wrap="wrap"
     :start="start"
     :line="previewing ? 0 : line"
+    :end-line="previewing ? undefined : endLine"
+    :excerpt="!local"
   />
 </template>

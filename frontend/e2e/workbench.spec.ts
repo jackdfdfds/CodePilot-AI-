@@ -55,7 +55,7 @@ async function allow(page: Page, expected: string) {
 async function noOverflow(page: Page) {
   const overflow = await page
     .locator(
-      'body,main,.desk,.topbar,.el-dialog,.el-dialog__body,.el-dialog__footer,.ask-tools,.files-pane,.reply,.answer,.prefs-content,.service-list,.model-menu,.service-detail,.decision,.grant-scope,.share-history,.ask-note,.access-menu,.doc-scroll,.project-doc,.reader-tools,.reader-popup,.pager,.reading-file,.source-code.wrapped,.undo-host,.undo-notice',
+      'body,main,.desk,.topbar,.el-dialog,.el-dialog__body,.el-dialog__footer,.ask-tools,.files-pane,.reply,.answer,.references,.prefs-content,.service-list,.model-menu,.service-detail,.decision,.grant-scope,.share-history,.ask-note,.access-menu,.doc-scroll,.project-doc,.reader-tools,.reader-popup,.pager,.reading-file,.source-code.wrapped,.undo-host,.undo-notice',
     )
     .evaluateAll((items) =>
       items
@@ -194,7 +194,12 @@ test('一次授权所选文件，回答可引用本次代码，追问默认不�
   expect(JSON.stringify(doc)).not.toContain('Other.java')
   writeFileSync(join(root, 'run.py'), 'def replacement():\n    return 1\n')
   await answer.locator('.citation').click()
-  await expect(page.locator('.snapshot .hit')).toContainText('def run')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.files-pane .hit')).toContainText('def replacement')
+  await expect(page.locator('.pager')).toContainText('引用内容已变化')
+  await button(page, '查看读取片段').click()
+  await expect(page.locator('.files-pane .hit')).toContainText('def run')
+  await expect(page.locator('.reader-language')).toContainText('第 1–2 行')
   await button(page, '查看当前文件').click()
   await expect(page.locator('.files-pane .hit')).toContainText('def replacement')
   await button(page, '关闭项目文件').click()
@@ -293,8 +298,11 @@ test('设置保存后触发压缩，显示真实的请求记录、用量和原�
   await expect(page.locator('.log-list details')).toContainText('已检查项目')
   await button(page, '完成').click()
   await page.locator('.details-toggle').click()
+  await page.locator('.op-target').first().click()
+  await expect(page.locator('.files-pane .raw-result')).toContainText('run.py')
   await page.locator('.op-target').last().click()
-  await expect(page.locator('.snapshot')).toContainText('def run')
+  await expect(page.locator('.files-pane .source-code')).toContainText('def run')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 test('修改预算撤掉临时读取授权，请求失败时草稿和选择保留，重试不产生新编号', async ({ page }) => {
   await openProject(page)
@@ -416,15 +424,182 @@ test('笔记本和平板手机均能使用文件面板、直接发送、阅读�
   await expect(page.locator('.answer .citation')).toBeVisible()
   await noOverflow(page)
   await page.locator('.answer .citation').click()
-  await expect(page.locator('.snapshot .hit')).toContainText('def run')
+  await expect(page.locator('.files-pane .hit')).toContainText('def run')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await noOverflow(page)
-  await button(page, '关闭').click()
+  await button(page, '关闭项目文件').click()
+  await expect(page.locator('.answer .citation')).toBeFocused()
+  await page.locator('.references button').click()
+  await expect(page.locator('.files-pane .source-code')).toContainText('def run')
+  await button(page, '查看读取片段').click()
+  await noOverflow(page)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.references button')).toBeFocused()
   await button(page, '上下文与用量').click()
   await noOverflow(page)
   await button(page, '完成').click()
   await button(page, '展开侧栏').click()
   await expect(page.locator('.sidebar')).toBeVisible()
   await button(page, '收起侧栏').click()
+})
+
+test('底部同名文件在右栏切换，Markdown 直接排版，浏览和返回均保留草稿与范围', async ({ page }) => {
+  const root = await openProject(page)
+  writeFileSync(join(root, 'src', 'README.md'), '# Source notes\n\n[启动脚本](../run.py)\n')
+  await page.reload()
+  await connected(page)
+  await attach(page, 'README.md')
+  await attach(page, 'src/README.md')
+  await send(page, '对照两份说明', true)
+  const refs = page.locator('.references button')
+  await expect(refs).toHaveText(['README.md', 'src/README.md'])
+  await button(page, '移除 src/README.md').click()
+  await ask(page).fill('继续追问的草稿')
+  const sent: string[] = []
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && !req.url().endsWith('/preview')) sent.push(req.url())
+  })
+  await refs.first().click()
+  const pane = page.locator('.files-pane')
+  await expect(pane.locator('.project-doc h1')).toHaveText('Project notes')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(refs.first()).toHaveAttribute('aria-current', 'true')
+  await expect(page.locator('main')).not.toHaveAttribute('inert', '')
+  await expect(ask(page)).toBeEditable()
+  const chat = await page.locator('main').boundingBox()
+  expect((await pane.boundingBox())!.x).toBeGreaterThanOrEqual(chat!.x + chat!.width - 1)
+  await refs.last().click()
+  await expect(pane).toHaveCount(1)
+  await expect(pane.locator('.project-doc h1')).toHaveText('Source notes')
+  await expect(refs.last()).toHaveAttribute('aria-current', 'true')
+  await expect(refs.first()).not.toHaveAttribute('aria-current', 'true')
+  await pane.getByText('启动脚本').click()
+  await expect(pane.locator('.source-code')).toContainText('def run')
+  await expect(page.locator('.references [aria-current]')).toHaveCount(0)
+  await button(page, '返回上一文件').click()
+  await expect(pane.locator('.project-doc h1')).toHaveText('Source notes')
+  await expect(refs.last()).toHaveAttribute('aria-current', 'true')
+  await page.locator('.answer .citation').last().click()
+  await expect(pane.locator('.hit')).toContainText('# Source notes')
+  await expect(button(page, '源码')).toHaveAttribute('aria-pressed', 'true')
+  await noOverflow(page)
+  await page.keyboard.press('Escape')
+  await expect(pane).toHaveCount(0)
+  await expect(ask(page)).toHaveValue('继续追问的草稿')
+  await expect(page.locator('.attachments button')).toHaveCount(1)
+  await expect(button(page, '移除 README.md')).toBeVisible()
+  expect(sent).toEqual([])
+})
+
+test('连续切换底部文件时迟到结果不覆盖选择，文件移走后仍可查看读取片段和重试', async ({ page }) => {
+  const root = await openProject(page)
+  await attach(page, 'README.md')
+  await attach(page, 'run.py')
+  await send(page, '入口和说明', true)
+  const refs = page.locator('.references button')
+  await expect(refs).toHaveCount(2)
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/preview', async (route) => {
+    if (route.request().postDataJSON().file === 'run.py') await gate
+    await route.continue()
+  })
+  const response = page.waitForResponse(
+    (r) => r.url().endsWith('/preview') && r.request().postDataJSON().file === 'run.py',
+  )
+  try {
+    await refs.last().click()
+    await expect(page.locator('.reader-title h2')).toHaveText('run.py')
+    await refs.first().click()
+    await expect(page.locator('.project-doc h1')).toHaveText('Project notes')
+  } finally {
+    release()
+  }
+  await (await response).finished()
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  await expect(page.locator('.project-doc h1')).toHaveText('Project notes')
+  renameSync(join(root, 'run.py'), join(root, 'moved.py'))
+  await refs.last().click()
+  await expect(page.locator('.pager')).toContainText('当前文件暂不可用')
+  await expect(page.locator('.reader-language')).toContainText('读取片段')
+  await expect(page.locator('.files-pane .source-code')).toContainText('def run')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  renameSync(join(root, 'moved.py'), join(root, 'run.py'))
+  await button(page, '重试').click()
+  await expect(button(page, '查看读取片段')).toBeVisible()
+  await expect(page.locator('.source-changed')).toHaveCount(0)
+  await button(page, '返回文件列表').click()
+  await expect(page.locator('.references [aria-current]')).toHaveCount(0)
+})
+
+test('长回答定位整段引用，跨页保留高亮，重新点击与关闭时不丢失阅读位置', async ({ page }) => {
+  const root = await openProject(page)
+  const file = join(root, 'src', 'Main.java')
+  writeFileSync(
+    file,
+    Array.from(
+      { length: 1750 },
+      (_, i) => '// row ' + (i + 1) + (i < 789 ? ' example'.repeat(11) : ''),
+    ).join('\r\n'),
+  )
+  await attach(page, 'src/Main.java')
+  await send(page, '核对引用行', true)
+  const links = page.locator('.answer .citation')
+  await expect(links).toHaveText(['src/Main.java:796-804', 'src/Main.java#L810-L812'])
+  const ref = page.locator('.references button')
+  await expect(ref).toHaveCount(1)
+  await expect(ref).toContainText('L790')
+  await links.first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  const position = async () => (await links.first().boundingBox())!.y
+  const top = await position()
+  await links.first().click()
+  const hits = page.locator('.files-pane .hit')
+  await expect(hits).toHaveCount(5)
+  await expect(hits.first()).toHaveAttribute('data-line', '796')
+  await expect(hits.first()).toBeInViewport()
+  await expect(page.locator('.source-changed')).toHaveCount(0)
+  expect(Math.abs((await position()) - top)).toBeLessThan(12)
+  await button(page, '下一段').click()
+  await expect(hits).toHaveCount(4)
+  await expect(hits.last()).toHaveAttribute('data-line', '804')
+  await links.last().click()
+  await expect(hits).toHaveCount(3)
+  await expect(hits.first()).toHaveAttribute('data-line', '810')
+  await page.locator('.source-code').evaluate((el) => (el.scrollTop = el.scrollHeight))
+  await links.last().click()
+  await expect(hits.first()).toBeInViewport()
+  await button(page, '查看读取片段').click()
+  await expect(hits).toHaveCount(3)
+  await expect(hits.last()).toHaveAttribute('data-line', '812')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.files-pane')).toHaveCount(0)
+  expect(Math.abs((await position()) - top)).toBeLessThan(12)
+  await ref.click()
+  await expect(hits).toHaveCount(1)
+  await expect(hits).toHaveAttribute('data-line', '790')
+  await expect(hits).toBeInViewport()
+  await expect(ref).toBeInViewport()
+  await button(page, '自动换行').click()
+  await expect(hits).toBeInViewport()
+  await button(page, '自动换行').click()
+  await expect(hits).toBeInViewport()
+  await page.setViewportSize({ width: 768, height: 800 })
+  await expect(hits).toBeInViewport()
+  await expect(page.locator('main')).not.toHaveAttribute('inert', '')
+  const other = page.locator('.source-code [data-line="450"]')
+  await other.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  await expect(hits).not.toBeInViewport()
+  await button(page, '放大面板').click()
+  await expect(other).toBeInViewport()
+  await button(page, '收起面板').click()
+  await expect(other).toBeInViewport()
+  writeFileSync(file, 'class Shortened {}\n')
+  await ref.click()
+  await expect(page.locator('.reader-language')).toContainText('读取片段')
+  await expect(hits).toHaveAttribute('data-line', '790')
+  await button(page, '查看当前文件').click()
+  await expect(page.locator('.files-pane .source-code')).toContainText('class Shortened')
+  await noOverflow(page)
 })
 
 test('打开长回复定位到首段，搜索中间问题可以返回当时的回答', async ({ page }) => {
@@ -470,7 +645,21 @@ test('未关联项目的旧问答只出现在归档，对新项目和发送范�
         goal: old.title,
         answer: '保留的历史回答',
         selected_files: [],
-        rounds: [],
+        rounds: [
+          {
+            number: 1,
+            actions: [
+              {
+                id: 'old-read',
+                file: 'run.py',
+                tool: 'read_file',
+                status: 'done',
+                start_line: 20,
+                result: 'historical_content()',
+              },
+            ],
+          },
+        ],
         max_calls: 4,
       },
     })
@@ -482,7 +671,17 @@ test('未关联项目的旧问答只出现在归档，对新项目和发送范�
   await page.locator('.search-list button').filter({ hasText: old.title }).click()
   await expect(page.locator('.answer')).toHaveText('保留的历史回答')
   await expect(ask(page)).toHaveCount(0)
+  const previews: string[] = []
+  page.on('request', (req) => {
+    if (req.url().endsWith('/preview')) previews.push(req.url())
+  })
+  await page.locator('.references button').click()
+  await expect(page.locator('.files-pane .hit')).toContainText('historical_content()')
+  await expect(page.locator('.pager')).toContainText('项目已归档')
+  await expect(button(page, '返回文件列表')).toHaveCount(0)
+  expect(previews).toEqual([])
   await page.keyboard.press('Control+k')
+  await expect(page.locator('.files-pane')).toHaveCount(0)
   await expect(page.locator('.project-row .project-name')).toHaveText('query-engine')
   await expect(ask(page)).toHaveValue('')
 })
@@ -634,7 +833,11 @@ test('文件预览可拖宽、用键盘调整、记住宽度并恢复默认值',
   await noOverflow(page)
   await separator.dblclick()
   await expect.poll(width).toEqual(initial)
-  await page.setViewportSize({ width: 770, height: 600 })
+  await page.setViewportSize({ width: 768, height: 600 })
+  await expect(separator).toBeVisible()
+  await expect(page.locator('main')).not.toHaveAttribute('inert', '')
+  await noOverflow(page)
+  await page.setViewportSize({ width: 767, height: 600 })
   await expect(separator).toHaveCount(0)
   await noOverflow(page)
 })
@@ -1633,6 +1836,33 @@ test('撤销数量按各自时限更新，收起侧栏后提示不会盖住对�
   await button(page, '展开侧栏').click()
   await expect(page.locator('.chat-row')).toHaveCount(1)
   await expect(row).toContainText('应用入口')
+})
+
+test('生成中可用键盘打开引用和起草追问，完成后继续阅读，切换对话清空右栏', async ({ page }) => {
+  await openProject(page)
+  await attach(page, 'run.py')
+  await send(page, '流式核对入口', true)
+  const answer = page.locator('.answer')
+  const link = answer.locator('.citation')
+  const pane = page.locator('.files-pane')
+  await expect(answer).toHaveAttribute('aria-busy', 'true')
+  await link.press('Enter')
+  await expect(pane).toBeFocused()
+  await expect(pane.locator('.hit')).toHaveCount(2)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(link).toBeFocused()
+  await page.locator('.references button').click()
+  await expect(pane.locator('.source-code')).toContainText('def run')
+  await expect(answer).toHaveAttribute('aria-busy', 'true')
+  await ask(page).fill('请再分析返回值')
+  await expect(answer).toHaveAttribute('aria-busy', 'false', { timeout: 10000 })
+  await expect(pane.locator('.source-code')).toContainText('return 42')
+  await expect(page.locator('.references button')).toHaveAttribute('aria-current', 'true')
+  await expect(ask(page)).toHaveValue('请再分析返回值')
+  await page.keyboard.press('Control+k')
+  await expect(pane).toHaveCount(0)
+  await expect(ask(page)).toHaveValue('')
 })
 
 test('流式正文先于完成事件到达，保留已排版的块，滚动不抢阅读位置', async ({ page }) => {

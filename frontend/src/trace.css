@@ -479,8 +479,15 @@
   border-radius: 8px;
   padding: 5px 9px;
 }
+.references button[aria-current='true'] {
+  color: var(--accent-ink);
+  border-color: var(--focus);
+  background: var(--accent-tint);
+}
 .references small {
   font: 11px var(--mono);
+  white-space: nowrap;
+  color: inherit;
 }
 .assistant > footer .retry-folder {
   min-width: 0;

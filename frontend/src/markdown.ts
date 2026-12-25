@@ -61,7 +61,7 @@ export function highlight(source: string, language: string) {
   }
   return esc(source)
 }
-// Model output never loads remote media or opens external URLs. Only approved source snapshots are interactive.
+// Model output never loads remote media or opens external URLs. Only approved reads are interactive.
 markdown.renderer.rules.image = (t, i) => esc(t[i].content)
 markdown.renderer.rules.link_open = () => '<span>'
 markdown.renderer.rules.link_close = () => '</span>'
@@ -78,14 +78,17 @@ markdown.renderer.rules.fence = (tokens, i) => {
 }
 markdown.renderer.rules.code_inline = (tokens, i, _options, env: { reads: Action[] }) => {
   const label = tokens[i].content
-  const match = /^(.*?)(?:(?::|#L)(\d+)(?:[-–]\d+)?)?$/.exec(label)
+  const match = /^(.*?)(?:(?::|#L)(\d+)(?:[-–]L?(\d+))?)?$/.exec(label)
   const path = match?.[1]?.replace(/^\.\//, '')
   const line = Number(match?.[2]) || 0
+  const end = Number(match?.[3] || line)
   const source = env.reads.find(
     (a) =>
       a.file === path &&
-      (!line ||
-        ((a.start_line || 1) <= line && line < (a.start_line || 1) + (a.result || '').split('\n').length)),
+      (!match?.[2] ||
+        ((a.start_line || 1) <= line &&
+          end >= line &&
+          end < (a.start_line || 1) + (a.result || '').split('\n').length)),
   )
   if (!source) return '<code>' + esc(label) + '</code>'
   return (
@@ -93,6 +96,8 @@ markdown.renderer.rules.code_inline = (tokens, i, _options, env: { reads: Action
     esc(source.id) +
     '" data-line="' +
     line +
+    '" data-end-line="' +
+    end +
     '">' +
     esc(label) +
     '</button>'

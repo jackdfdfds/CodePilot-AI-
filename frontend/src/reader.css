@@ -45,11 +45,6 @@
   color: var(--text);
   flex: none;
 }
-.source-heading > span {
-  overflow-wrap: anywhere;
-  flex: 1;
-  min-width: 0;
-}
 .source-heading .icon {
   height: 29px;
   width: 29px;
@@ -238,6 +233,7 @@
 .source-code {
   font: 13.5px/1.74 var(--mono);
   padding-block: 15px;
+  overflow-anchor: none;
 }
 .source-code > div {
   min-width: 100%;
@@ -286,9 +282,6 @@
   min-width: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.snapshot .source-code {
-  font-size: 13px;
 }
 .source-code .hljs-section {
   color: var(--accent-ink);
