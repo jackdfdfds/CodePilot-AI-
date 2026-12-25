@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { RotateCcw } from '@lucide/vue'
-import type { Setup, Policy, Strategy } from './types'
+import type { Setup, Policy, Provider, Strategy } from './types'
 import { defaultPolicy, strategies, fmt } from './present'
 
-const props = defineProps<{ setup: Setup; policy: Policy; limit: number }>()
+const props = defineProps<{ setup: Setup; provider?: Provider; policy: Policy; limit: number }>()
 const emit = defineEmits<{ close: []; save: [policy: Policy, limit: number] }>()
 const policy = ref({ ...props.policy })
 const limit = ref(props.limit)
@@ -19,6 +19,11 @@ function reset() {
 </script>
 <template>
   <div class="advanced-preferences">
+    <p v-if="provider" class="budget-note">
+      {{ provider.name }} 按量计费，单次输出上限 {{ fmt(provider.output_limit) }} Token{{
+        provider.id === 'kimi' ? '（含推理）' : ''
+      }}。
+    </p>
     <div class="setting-fields">
       <label
         >每次提问的请求上限<select v-model.number="limit" aria-label="请求上限">

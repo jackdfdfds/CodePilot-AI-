@@ -40,11 +40,13 @@ async function attach(page: Page, path: string) {
 }
 async function send(page: Page, question: string, automatic = false) {
   await ask(page).fill(question)
+  if (automatic) await page.getByRole('checkbox', { name: /本次直接读取所选/ }).check()
+  const sent = page.waitForResponse('**/api/runs')
   await button(page, '发送问题').click()
-  await expect(page.locator('.send-question')).toHaveText(question)
-  if (automatic) await page.locator('.permission input').check()
-  await button(page, '确认发送').click()
-  await expect(page.locator('.send-question')).toHaveCount(0)
+  const response = await sent
+  expect(response.ok()).toBeTruthy()
+  await expect(page).toHaveURL(new RegExp('run=' + (await response.json()).id))
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 }
 async function allow(page: Page, expected: string) {
   await expect(page.locator('.permission-card h3')).toContainText(expected)
@@ -53,7 +55,7 @@ async function allow(page: Page, expected: string) {
 async function noOverflow(page: Page) {
   const overflow = await page
     .locator(
-      'body,main,.desk,.topbar,.el-dialog,.el-dialog__body,.el-dialog__footer,.ask-tools,.files-pane,.reply,.answer,.prefs-content,.service-list,.model-menu,.service-detail',
+      'body,main,.desk,.topbar,.el-dialog,.el-dialog__body,.el-dialog__footer,.ask-tools,.files-pane,.reply,.answer,.prefs-content,.service-list,.model-menu,.service-detail,.decision,.grant-scope,.share-history,.ask-note',
     )
     .evaluateAll((items) =>
       items
@@ -136,7 +138,7 @@ test('查找文件、定位行、翻页和选择范围，刷新后仍绑定当�
   await expect(button(page, '发送问题')).toBeEnabled()
 })
 
-test('发送前确认范围，重复点击不会放行下一项，拒绝后可以继续', async ({ page }) => {
+test('按回车直接发送，重复点击不会放行下一项，可在拒绝前填写反馈', async ({ page }) => {
   await openProject(page)
   await attach(page, 'README.md')
   await attach(page, 'run.py')
@@ -144,17 +146,17 @@ test('发送前确认范围，重复点击不会放行下一项，拒绝后可�
   await ask(page).press('Shift+Enter')
   await ask(page).pressSequentially('run')
   await expect(ask(page)).toHaveValue('入口脚本作用\nrun')
-  await ask(page).press('Enter')
-  await expect(page.locator('.scope-list')).toContainText('README.md')
+  await expect(button(page, '移除 README.md')).toBeVisible()
   await expect(page.locator('.permission input')).not.toBeChecked()
-  await expect(page.getByRole('dialog')).toContainText('按量计费')
-  await button(page, '确认发送').click()
+  await expect(page.locator('.budget-link')).toContainText('按量计费')
+  await ask(page).press('Enter')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('.permission-card')).toContainText('查看项目目录')
   await button(page, '允许一次').dblclick()
   await expect(page.locator('.permission-card h3')).toContainText('README.md')
+  await button(page, '填写拒绝原因').click()
+  await page.getByRole('textbox', { name: '拒绝原因', exact: true }).fill('只检查启动脚本')
   await button(page, '拒绝').click()
-  await page.getByLabel('拒绝原因').fill('只检查启动脚本')
-  await button(page, '确认拒绝').click()
   await allow(page, 'run.py')
   await expect(page.locator('.answer')).toContainText('run.py:1')
   await page.locator('.details-toggle').click()
@@ -194,10 +196,9 @@ test('一次授权所选文件，回答可引用本次代码，追问默认不�
   await expect(page.locator('.files-pane .hit')).toContainText('def replacement')
   await button(page, '关闭项目文件').click()
   await ask(page).fill('如何调整？')
-  await button(page, '发送问题').click()
   await expect(page.locator('.permission input')).not.toBeChecked()
-  await expect(page.getByRole('dialog')).toContainText('上一轮问题')
-  await button(page, '确认发送').click()
+  await expect(page.locator('.budget-link')).toHaveAttribute('title', /上一轮问答/)
+  await button(page, '发送问题').click()
   await expect(answer.last()).toContainText('收到上一个回答')
   await expect(page.locator('.chat-list button')).toHaveCount(1)
   await page.reload()
@@ -244,7 +245,7 @@ test('断线期间的批准只执行一次，重连和刷新能继续，停止�
   await connected(page)
   await expect(page.locator('.permission-card')).toContainText('README.md')
   await button(page, '停止').click()
-  await button(page, '确认停止').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('.inline-status')).toContainText('已停止')
   await button(page, '重新提问').click()
   await expect(ask(page)).toHaveValue('检查文件')
@@ -252,7 +253,7 @@ test('断线期间的批准只执行一次，重连和刷新能继续，停止�
   expect(events.filter((e: { kind: string }) => e.kind === 'action.executed')).toHaveLength(1)
   expect(events.at(-1).kind).toBe('run.cancelled')
 })
-test('长回复保留文字并需用户确认后继续', async ({ page }) => {
+test('长回复保留文字，继续回答可先编辑再直接发送', async ({ page }) => {
   await openProject(page)
   await attach(page, 'run.py')
   await send(page, '停止输出', true)
@@ -261,9 +262,8 @@ test('长回复保留文字并需用户确认后继续', async ({ page }) => {
   await button(page, '继续回答').click()
   await expect(ask(page)).toHaveValue(/继续回答/)
   await expect(page.locator('.exchange')).toHaveCount(1)
-  await button(page, '发送问题').click()
   await expect(page.locator('.permission input')).not.toBeChecked()
-  await button(page, '确认发送').click()
+  await button(page, '发送问题').click()
   await expect(page.locator('.answer').last()).toContainText('收到上一个回答')
 })
 test('设置保存后触发压缩，显示真实的请求记录、用量和原始结果', async ({ page }) => {
@@ -293,7 +293,7 @@ test('设置保存后触发压缩，显示真实的请求记录、用量和原�
   await page.locator('.op-target').last().click()
   await expect(page.locator('.snapshot')).toContainText('def run')
 })
-test('修改预算要求重新确认所选范围，避免误发，保留草稿', async ({ page }) => {
+test('修改预算撤掉临时读取授权，请求失败时草稿和选择保留，重试不产生新编号', async ({ page }) => {
   await openProject(page)
   await attach(page, 'run.py')
   const outgoing: Record<string, unknown>[] = []
@@ -302,19 +302,18 @@ test('修改预算要求重新确认所选范围，避免误发，保留草稿',
     await route.fulfill({ status: 409, json: { detail: '测试请求暂不可用' } })
   })
   await ask(page).fill('分析入口')
-  await button(page, '发送问题').click()
   await page.locator('.permission input').check()
   await page.locator('.budget-link').click()
-  await page.getByLabel('请求上限').selectOption('6')
+  await page.getByLabel('请求上限', { exact: true }).selectOption('6')
   await page.getByLabel('上下文策略').selectOption('truncate')
   await button(page, '保存设置').click()
   await expect(ask(page)).toHaveValue('分析入口')
-  await button(page, '发送问题').click()
   await expect(page.locator('.permission input')).not.toBeChecked()
   await expect(page.locator('.budget-link')).toContainText('6 次')
   expect(outgoing).toHaveLength(0)
-  await button(page, '确认发送').click()
-  await expect(page.locator('.el-dialog [role=alert]')).toContainText('暂不可用')
+  await button(page, '发送问题').click()
+  await expect(page.locator('.alert.global')).toContainText('暂不可用')
+  await expect(page.locator('.alert.global')).toBeInViewport()
   expect(outgoing).toHaveLength(1)
   expect(outgoing[0]).toMatchObject({
     consent: true,
@@ -324,8 +323,12 @@ test('修改预算要求重新确认所选范围，避免误发，保留草稿',
     selected_files: ['run.py'],
     context: { strategy: 'truncate' },
   })
-  await button(page, '取消').click()
   await expect(ask(page)).toHaveValue('分析入口')
+  await expect(button(page, '移除 run.py')).toBeVisible()
+  await ask(page).press('Enter')
+  await expect(page.locator('.alert.global')).toContainText('暂不可用')
+  expect(outgoing).toHaveLength(2)
+  expect(outgoing[1]).toEqual(outgoing[0])
 })
 test('未配置模型仍能搜索和预览本地项目，无付费请求入口', async ({ page }) => {
   await page.route('**/api/bootstrap', async (route) => {
@@ -388,7 +391,7 @@ test('项目间切换保留各自的草稿和选择，快捷键搜索对话并�
   await button(page, '切换深色').click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 })
-test('笔记本和平板手机均能使用文件面板、确认发送、阅读和引用', async ({ page }) => {
+test('笔记本和平板手机均能使用文件面板、直接发送、阅读和引用', async ({ page }) => {
   await openProject(page, 'a-very-long-repository-name-that-needs-to-fit')
   for (const width of [1280, 1024, 941, 820, 390, 320]) {
     await page.setViewportSize({ width, height: 720 })
@@ -404,10 +407,9 @@ test('笔记本和平板手机均能使用文件面板、确认发送、阅读�
   await button(page, '关闭设置').click()
   await attach(page, 'run.py')
   await ask(page).fill('检查格式' + 'a'.repeat(150))
-  await button(page, '发送问题').click()
   await noOverflow(page)
   await page.locator('.permission input').check()
-  await button(page, '确认发送').click()
+  await button(page, '发送问题').click()
   await expect(page.locator('.answer .citation')).toBeVisible()
   await noOverflow(page)
   await page.locator('.answer .citation').click()
@@ -482,7 +484,7 @@ test('未关联项目的旧问答只出现在归档，对新项目和发送范�
   await expect(ask(page)).toHaveValue('')
 })
 
-test('快捷提问只生成草稿，不跳过用户确认和授权', async ({ page }) => {
+test('快捷提问只生成草稿，回车发起一次任务，读取仍需授权', async ({ page }) => {
   await openProject(page)
   const submissions: string[] = []
   page.on('request', (req) => {
@@ -502,11 +504,12 @@ test('快捷提问只生成草稿，不跳过用户确认和授权', async ({ pa
   }
   await button(page, '排查报错').click()
   await ask(page).pressSequentially('TypeError')
-  await ask(page).press('Enter')
-  await expect(page.locator('.send-question')).toContainText('TypeError')
-  await button(page, '取消').click()
   await expect(ask(page)).toHaveValue(/报错.*\n\nTypeError$/)
   expect(submissions).toEqual([])
+  await ask(page).press('Enter')
+  await expect(page.locator('.question')).toContainText('TypeError')
+  await expect(page.locator('.permission-card')).toBeVisible()
+  expect(submissions).toHaveLength(1)
 })
 test('输入 @ 筛选路径并用键盘引用，文件去重且不误触发送', async ({ page }) => {
   await openProject(page)
@@ -541,13 +544,13 @@ test('输入 @ 筛选路径并用键盘引用，文件去重且不误触发送',
   await expect(list).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await input.fill('请分析')
-  await input.press('Enter')
-  await expect(page.locator('.scope-list')).toContainText('src/Other.java')
-  await expect(page.locator('.scope-list')).toContainText('run.py')
   await expect(page.locator('.permission input')).not.toBeChecked()
-  await button(page, '取消').click()
-  await button(page, '清空选择').click()
-  await expect(page.locator('.attachments')).toHaveCount(0)
+  await expect(page.locator('.exchange')).toHaveCount(0)
+  await input.press('Enter')
+  await expect(page.locator('.permission-card')).toContainText('所选 2 个文件')
+  await page.locator('.permission-card summary').click()
+  await expect(page.locator('.permission-card details')).toContainText('src/Other.java')
+  await expect(page.locator('.permission-card details')).toContainText('run.py')
 })
 test('手机点选文件与追问，打开项目搜索后不残留 @，Esc 逐层关闭', async ({ page }) => {
   await openProject(page)
@@ -768,20 +771,21 @@ test('新增与移除 OpenAI 密钥，跨厂商问答必须单独同意并保留
   await expect(button(page, '移除 run.py')).toBeVisible()
   expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(fake)
   expect(await page.content()).not.toContain(fake)
-  await button(page, '发送问题').click()
-  await expect(page.locator('.send-to')).toContainText('OpenAI')
+  await expect(page.locator('.share-history')).toContainText('OpenAI')
   await expect(page.locator('.share-history')).toContainText('DeepSeek')
-  await expect(button(page, '确认发送')).toBeDisabled()
+  await expect(button(page, '发送问题')).toHaveCount(0)
   await page.locator('.permission input').check()
-  await expect(button(page, '确认发送')).toBeDisabled()
-  await page.locator('.share-history input').check()
-  await button(page, '取消').click()
-  await button(page, '发送问题').click()
-  await expect(page.locator('.share-history input')).not.toBeChecked()
-  await expect(page.locator('.permission input')).not.toBeChecked()
+  await ask(page).press('Enter')
+  await expect(button(page, '仅发新问题')).toBeFocused()
   expect(submitted).toHaveLength(0)
-  await page.locator('.share-history input').check()
-  await button(page, '确认发送').click()
+  await button(page, '选择模型').click()
+  await page.getByRole('menuitemradio', { name: 'DeepSeek Flash', exact: true }).click()
+  await expect(page.locator('.share-history')).toHaveCount(0)
+  await expect(page.locator('.permission input')).not.toBeChecked()
+  await button(page, '选择模型').click()
+  await page.getByRole('menuitemradio', { name: 'GPT-5.4', exact: true }).click()
+  expect(submitted).toHaveLength(0)
+  await button(page, '附上并发送').click()
   await expect(page.locator('.answer').last()).toContainText('收到上一个回答')
   expect(submitted).toHaveLength(1)
   expect(submitted[0]).toMatchObject({
@@ -839,7 +843,8 @@ test('不同尺寸下管理服务商、确认输出上限和多模型菜单', as
   await button(page, '保存并使用模型').click()
   await expect(page.locator('.model')).toContainText('Kimi K3')
   await ask(page).fill('检查项目')
-  await button(page, '发送问题').click()
+  await expect(page.locator('.budget-link')).toHaveAttribute('title', /16,000 Token/)
+  await page.locator('.budget-link').click()
   await expect(page.getByRole('dialog')).toContainText('16,000 Token')
   await noOverflow(page)
   await button(page, '取消').click()
@@ -850,7 +855,7 @@ test('不同尺寸下管理服务商、确认输出上限和多模型菜单', as
   await send(page, '检查项目')
   await expect(page.locator('.permission-card')).toContainText('发送到 Kimi')
   await button(page, '停止').click()
-  await button(page, '确认停止').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('.inline-status')).toContainText('已停止')
 })
 
@@ -953,7 +958,6 @@ test('认证失败可直接替换工作台密钥，不自动重试，移除替�
   await button(page, '重新提问').click()
   await expect(ask(page)).toHaveValue('直接回答凭证检查')
   await button(page, '发送问题').click()
-  await button(page, '确认发送').click()
   await expect(page.locator('.answer')).toHaveText('已收到问题。')
   expect(requests).toBe(2)
   await button(page, '设置').click()
@@ -966,4 +970,175 @@ test('认证失败可直接替换工作台密钥，不自动重试，移除替�
   await expect(page.locator('.credential-source')).toContainText('环境变量')
   await expect(button(page, '恢复环境变量')).toHaveCount(0)
   expect(requests).toBe(2)
+})
+
+test('普通提问和追问各提交一次，中文组词和长按回车不会发送', async ({ page }) => {
+  await openProject(page)
+  const outgoing: Record<string, unknown>[] = []
+  await page.route('**/api/runs', async (route) => {
+    outgoing.push(route.request().postDataJSON())
+    await route.continue()
+  })
+  const input = ask(page)
+  await input.fill('直接回答 第一个问题')
+  await input.dispatchEvent('keydown', { key: 'Enter', isComposing: true })
+  await input.dispatchEvent('keydown', { key: 'Enter', keyCode: 229 })
+  await input.dispatchEvent('keydown', { key: 'Enter', repeat: true })
+  await expect(input).toHaveValue('直接回答 第一个问题')
+  expect(outgoing).toHaveLength(0)
+  await input.press('Enter')
+  await expect(page.locator('.answer')).toHaveText('已收到问题。')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(outgoing).toHaveLength(1)
+  expect(outgoing[0]).toMatchObject({
+    consent: true,
+    share_history: false,
+    parent_id: null,
+    allow_selected: false,
+  })
+  const id = new URL(page.url()).searchParams.get('run')
+  await input.fill('再问一次')
+  await button(page, '发送问题').dblclick()
+  await expect(page.locator('.answer').last()).toHaveText('收到上一个回答。')
+  await expect(page.locator('.exchange')).toHaveCount(2)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(outgoing).toHaveLength(2)
+  expect(outgoing[1]).toMatchObject({ parent_id: id, share_history: false, allow_selected: false })
+  expect(outgoing[1].request_id).not.toEqual(outgoing[0].request_id)
+})
+
+test('选择本次都允许后自动完成目录和两个文件，授权不影响下一次提问', async ({ page }) => {
+  await openProject(page)
+  const decisions: Record<string, unknown>[] = []
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && req.url().includes('/actions/')) decisions.push(req.postDataJSON())
+  })
+  await send(page, '检查项目中的文件')
+  await expect(page.locator('.grant-scope')).toContainText('整个项目')
+  await expect(page.locator('.permission-card')).toContainText('DeepSeek')
+  for (const width of [1280, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 670 })
+    await expect(button(page, '本次都允许')).toBeInViewport({ ratio: 1 })
+    await noOverflow(page)
+  }
+  await button(page, '本次都允许').click()
+  await expect(page.locator('.answer')).toContainText('run.py:1')
+  expect(decisions).toEqual([{ allow: true, allow_for_run: true }])
+  const run: Run = await (await page.request.get(currentAPI(page))).json()
+  const actions = run.rounds.flatMap((step) => step.actions)
+  expect(run.read_grant_id).toBe(actions[0].id)
+  expect(actions.map((op) => [op.status, op.scoped])).toEqual([
+    ['done', true],
+    ['done', true],
+    ['done', true],
+  ])
+  await page.reload()
+  await connected(page)
+  await page.locator('.details-toggle').click()
+  await expect(page.locator('.trace')).toContainText('本次都允许')
+  await page.keyboard.press('Control+k')
+  await send(page, '检查另一个文件')
+  await expect(button(page, '允许一次')).toBeEnabled()
+  await button(page, '拒绝').click()
+  await expect(page.locator('.answer')).toContainText('没有更多可读取的文件')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(decisions).toEqual([
+    { allow: true, allow_for_run: true },
+    { allow: false, feedback: '' },
+  ])
+})
+
+test('改变文件选择会清除预授权，运行中授权仅限当前选中的文件', async ({ page }) => {
+  await openProject(page)
+  await attach(page, 'README.md')
+  const permission = page.locator('.permission input')
+  await permission.check()
+  await attach(page, 'run.py')
+  await expect(permission).not.toBeChecked()
+  await permission.check()
+  await button(page, '移除 README.md').click()
+  await expect(permission).not.toBeChecked()
+  await send(page, '分析这个文件')
+  await expect(page.locator('.grant-scope')).toContainText('所选 1 个文件')
+  await button(page, '本次都允许').click()
+  await expect(page.locator('.answer')).toContainText('run.py:1')
+  const run: Run = await (await page.request.get(currentAPI(page))).json()
+  expect(JSON.stringify(run)).not.toContain('README.md')
+  expect(run.selected_files).toEqual(['run.py'])
+  await expect(permission).not.toBeChecked()
+})
+
+test('跨厂商可以只发新问题，回车不外发历史，切换后不保留临时授权', async ({ page }) => {
+  const response = await page.request.post('/api/providers/openai/credential', {
+    data: { key: 'qa-new-provider-no-history' },
+  })
+  expect(response.ok()).toBeTruthy()
+  await openProject(page)
+  await send(page, '直接回答 仅供上轮使用')
+  await expect(page.locator('.answer')).toBeVisible()
+  await attach(page, 'run.py')
+  await page.locator('.permission input').check()
+  await ask(page).fill('直接回答 新问题')
+  await button(page, '选择模型').click()
+  await page.getByRole('menuitemradio', { name: 'GPT-5.4 mini', exact: true }).click()
+  await expect(page.locator('.permission input')).not.toBeChecked()
+  await expect(page.locator('.share-history')).toContainText('OpenAI')
+  for (const width of [1024, 390, 320]) {
+    await page.setViewportSize({ width, height: 660 })
+    await noOverflow(page)
+  }
+  await ask(page).press('Enter')
+  await expect(button(page, '仅发新问题')).toBeFocused()
+  await expect(page.locator('.exchange')).toHaveCount(1)
+  await button(page, '仅发新问题').click()
+  await expect(page.locator('.turn-model')).toHaveText('GPT-5.4 mini')
+  await expect(page.locator('.answer')).toHaveText('已收到问题。')
+  await expect(page.locator('.exchange')).toHaveCount(1)
+  const run: Run = await (await page.request.get(currentAPI(page))).json()
+  expect(run).toMatchObject({
+    provider: 'openai',
+    parent_id: null,
+    share_history: false,
+    allow_selected: false,
+    selected_files: ['run.py'],
+  })
+  expect(JSON.stringify(run)).not.toContain('仅供上轮使用')
+})
+
+test('发送尚未返回时切换项目，旧请求完成不会带走新项目的草稿和文件', async ({ page }) => {
+  const root = await openProject(page, 'keep-draft')
+  await ask(page).fill('留在本项目的草稿')
+  await attach(page, 'README.md')
+  await button(page, '添加项目').click()
+  await page.getByLabel('本地项目路径').fill(makeSource('slow-project'))
+  await button(page, '打开项目').click()
+  await expect(page.locator('.project-row .project-name')).toHaveText('slow-project')
+  await attach(page, 'run.py')
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/runs', async (route) => {
+    await gate
+    await route.continue()
+  })
+  const result = page.waitForResponse('**/api/runs')
+  try {
+    await ask(page).fill('直接回答 慢请求')
+    await ask(page).press('Enter')
+    await expect(ask(page)).toHaveAttribute('readonly', '')
+    await expect(button(page, '移除 run.py')).toBeDisabled()
+    await button(page, '切换项目').click()
+    await page.locator('.space-list button').filter({ hasText: root }).click()
+    await expect(ask(page)).toHaveValue('留在本项目的草稿')
+  } finally {
+    release()
+  }
+  expect((await result).ok()).toBeTruthy()
+  await expect(ask(page)).toBeEditable()
+  await expect(page.locator('.project-row .project-name')).toHaveText('keep-draft')
+  await expect(ask(page)).toHaveValue('留在本项目的草稿')
+  await expect(button(page, '移除 README.md')).toBeVisible()
+  await expect(button(page, '移除 run.py')).toHaveCount(0)
+  expect(new URL(page.url()).searchParams.has('run')).toBeFalsy()
 })

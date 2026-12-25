@@ -207,12 +207,21 @@
   font-size: 13px;
   color: var(--sub);
 }
+.grant-scope {
+  padding: 9px 12px;
+  background: var(--tint);
+  border-radius: 8px;
+  line-height: 1.7;
+  font-size: 12.5px;
+  color: var(--sub);
+}
 .permission-card details {
   margin-top: 9px;
   font-size: 12px;
 }
 .permission-card details code {
   display: block;
+  overflow-wrap: anywhere;
 }
 .permission-card textarea {
   min-height: 63px;
@@ -228,9 +237,27 @@
 }
 .decision {
   justify-content: flex-end;
-  margin-top: 18px;
+  flex-wrap: wrap;
+  margin-top: 16px;
 }
-.decision button {
+.deny-tools {
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.decision .deny {
+  min-height: 35px;
+  padding-inline: 4px;
+}
+.deny:hover:not(:disabled) {
+  color: var(--red);
+}
+.feedback-trigger[aria-expanded='true'] {
+  background: var(--tint);
+  color: var(--accent-ink);
+}
+.decision button:not(.text-btn, .icon) {
   min-height: 35px;
   padding: 7px 13px;
 }
@@ -509,6 +536,18 @@
   .permission-card {
     padding: 14px;
   }
+  .decision,
+  .deny-tools {
+    gap: 6px;
+  }
+  .decision button:not(.text-btn, .icon) {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+  .decision .primary svg,
+  .decision .deny svg {
+    display: none;
+  }
   .assistant {
     margin-top: 21px;
   }
@@ -521,6 +560,18 @@
   .answer h1,
   .answer h2 {
     font-size: 16px;
+  }
+}
+@container (max-width:355px) {
+  .decision {
+    gap: 5px;
+  }
+  .decision button:not(.text-btn, .icon) {
+    padding-inline: 7px;
+    font-size: 12.5px;
+  }
+  .deny-tools {
+    gap: 0;
   }
 }
 .to-latest {

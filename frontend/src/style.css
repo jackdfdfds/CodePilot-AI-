@@ -282,6 +282,12 @@ input[type='range'] {
   width: min(810px, 92%);
   margin: 14px auto;
 }
+.alert.global {
+  position: sticky;
+  top: 8px;
+  z-index: 2;
+  box-shadow: var(--soft-shadow);
+}
 .return-running {
   justify-content: flex-start;
 }

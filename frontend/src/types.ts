@@ -101,6 +101,7 @@ export interface RunHead extends ModelChoice {
   revision: number
 }
 export interface Run extends RunHead {
+  read_grant_id: string | null
   allow_selected: boolean
   context: Policy | null
   selected_files: string[]
@@ -121,6 +122,12 @@ export interface Setup extends ModelCatalog {
   runs: RunHead[]
   cursor: number
 }
+export interface Decision {
+  allow: boolean
+  allow_for_run?: boolean
+  feedback?: string
+}
+export type HistoryChoice = 'same-provider' | 'share' | 'new'
 export interface NewTask extends ModelChoice {
   share_history: boolean
   workspace_id: string

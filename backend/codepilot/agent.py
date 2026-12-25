@@ -22,7 +22,7 @@ class ReviewEnvironment:
         self.store = store
         self.task = task
         self.project = project
-        self.allow_selected = allow_selected
+        self.automatic = allow_selected
         self.denials: list[str] = []
         self.blocked: set[tuple] = set()
 
@@ -35,18 +35,20 @@ class ReviewEnvironment:
                 op.status = "rejected"
                 op.feedback = "此前已拒绝，后端已拦截重复请求。"
             return {"output": tool_result(op)}
-        event = "action.approved_from_scope" if self.allow_selected else "action.waiting"
+        event = "action.approved_from_scope" if self.automatic else "action.waiting"
         with self.store.update(self.task, event, action_id) as task:
             op = next(a for a in task.rounds[-1].actions if a.id == action_id)
-            if self.allow_selected:
-                if not task.selected_files or set(task.selected_files) != set(self.project.files):
+            if self.automatic:
+                if task.selected_files and set(task.selected_files) != self.project.files.keys():
                     raise TaskFailure("授权范围发生变化，已停止读取。")
+                if not task.read_grant_id and not (task.allow_selected and task.selected_files):
+                    raise TaskFailure("没有本次提问的读取授权，已停止读取。")
                 op.status = "approved"
                 op.scoped = True
             else:
                 op.status = "waiting"
                 task.status = "waiting"
-        if not self.allow_selected:
+        if not self.automatic:
             self.store.wait_for_decision(self.task)
         with self.store.changed:
             task = self.store.get(self.task)
@@ -59,6 +61,8 @@ class ReviewEnvironment:
                 return {"output": tool_result(op)}
             if task.status != "running" or op.status != "approved":
                 raise Stopped
+            if task.read_grant_id == action_id:
+                self.automatic = True
         # Do not block cancellation or SQLite readers during a local search.
         result = self.project.observe(op)
         warning = op.warning

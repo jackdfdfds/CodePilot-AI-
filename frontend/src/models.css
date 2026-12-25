@@ -237,8 +237,6 @@
 .pref-actions,
 .setting-fields label,
 .setting-fields span,
-.send-to,
-.share-history,
 .usage-model {
   display: flex;
   align-items: center;
@@ -580,38 +578,13 @@
   font-weight: 430;
   margin-left: 1px;
 }
-.send-to {
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.send-to small {
-  font-size: 12px;
-  font-weight: 450;
-  color: var(--muted);
-  letter-spacing: normal;
-}
-.share-history {
-  cursor: pointer;
-  margin-top: 14px;
-  gap: 9px;
-  align-items: flex-start;
+.budget-note {
+  padding: 10px 12px;
   font-size: 13px;
-  color: var(--amber);
-  background: var(--warn-bg);
-  border-radius: 9px;
-  padding: 11px;
-}
-.share-history input {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  margin-top: 3px;
-}
-.share-history small {
-  display: block;
+  line-height: 1.65;
+  background: var(--tint);
   color: var(--sub);
-  margin-top: 2px;
-  line-height: 1.6;
+  border-radius: 9px;
 }
 .usage-model {
   gap: 9px;

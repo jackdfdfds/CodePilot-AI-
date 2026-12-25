@@ -29,11 +29,10 @@ import {
 import { useWorkbench, request } from './useWorkbench'
 import { useModels } from './useModels'
 import { actionName, date, defaultPolicy, fmt, isActive, missingText, statusText } from './present'
-import type { Action, Catalog, ModelChoice, NewTask, Policy, Run, Workspace } from './types'
+import type { Action, Catalog, HistoryChoice, ModelChoice, NewTask, Policy, Run, Workspace } from './types'
 import ProjectView from './ProjectView.vue'
 import FileDivider from './FileDivider.vue'
 import WorkspaceDialog from './WorkspaceDialog.vue'
-import TaskDialog from './TaskDialog.vue'
 import TraceView from './TraceView.vue'
 import ContextDialog from './ContextDialog.vue'
 import OpenProject from './OpenProject.vue'
@@ -66,7 +65,7 @@ const {
   cancel,
   openId,
 } = useWorkbench()
-const dialog = ref<'' | 'settings' | 'context' | 'projects' | 'send' | 'search' | 'cancel' | 'source'>('')
+const dialog = ref<'' | 'settings' | 'context' | 'projects' | 'search' | 'source'>('')
 const search = ref('')
 const archive = ref(false)
 const searchInput = ref<HTMLInputElement>()
@@ -121,7 +120,6 @@ const catalog = shallowRef<Catalog>()
 const catalogError = ref('')
 const reading = ref(false)
 let catalogId = 0
-const sending = shallowRef<NewTask>()
 const drafts = reactive<Record<string, string>>({})
 const draftKey = computed(() => openId.value || workspace.value?.id || '')
 const { choice, service, defaultModel, providers, pickModel, setDefault, applyCatalog, clearChoice } =
@@ -192,7 +190,9 @@ const boxProps = computed(() => ({
   busy: busy.value,
   canSend: canSend.value,
   missing: scopeMissing.value,
-  follow: !!parent.value,
+  previousProvider: parent.value?.provider,
+  limit: limit.value,
+  policy: policy.value,
 }))
 const pickerPaths = computed(() => {
   const files = catalog.value?.files || []
@@ -338,44 +338,49 @@ function saveSettings(next: Policy, max: number) {
 }
 let fingerprint = ''
 let requestKey = ''
-function prepare() {
-  if (!workspace.value || !canSend.value || !text.value.trim() || !online.value || busy.value) return
+async function submit(allowSelected: boolean, history: HistoryChoice) {
   const selected = choice.value
+  const w = workspace.value
+  const draft = text.value
+  if (
+    !w ||
+    !canSend.value ||
+    !draft.trim() ||
+    !online.value ||
+    busy.value ||
+    scopeMissing.value.length ||
+    setup.value?.offline
+  )
+    return
   if (!service.value?.configured || !selected) return settings()
-  const data = {
+  // A regular Enter never opts a previous exchange into a different service.
+  const cross = !!parent.value && parent.value.provider !== selected.provider
+  if (cross && history === 'same-provider') return
+  if (!cross && history !== 'same-provider') return
+  const data: NewTask = {
     provider: selected.provider,
     model: selected.model,
-    share_history: false,
-    workspace_id: workspace.value.id,
-    goal: text.value.trim(),
+    share_history: history === 'share',
+    workspace_id: w.id,
+    goal: draft.trim(),
     selected_files: [...selectedFiles.value],
     max_calls: limit.value,
     context: { ...policy.value },
-    parent_id: parent.value?.id || null,
-    allow_selected: false,
-    consent: false,
+    parent_id: history === 'new' ? null : parent.value?.id || null,
+    allow_selected: allowSelected && !!selectedFiles.value.length,
+    consent: true,
     request_id: '',
   }
-  sending.value = data
-  error.value = ''
-  show('send')
-}
-async function submit(data: NewTask) {
-  if (!canSend.value || busy.value) return
   const details = JSON.stringify(data)
   if (fingerprint !== details || !requestKey) requestKey = crypto.randomUUID()
   fingerprint = details
   const key = draftKey.value
   if (await create({ ...data, request_id: requestKey })) {
     requestKey = ''
-    drafts[key] = ''
+    if (drafts[key] === draft) drafts[key] = ''
     clearChoice(key)
-    close()
-    if (small.value) closeFiles()
+    if (small.value && w.id === workspace.value?.id) closeFiles()
   }
-}
-async function stop() {
-  if (current.value && (await cancel(current.value.id))) close()
 }
 function key(e: KeyboardEvent) {
   if (dialog.value || e.isComposing || e.keyCode === 229) return
@@ -576,7 +581,7 @@ onUnmounted(() => {
                   v-bind="boxProps"
                   @scope="selectFiles"
                   @files="files"
-                  @send="prepare"
+                  @send="submit"
                   @pick="useModel"
                   @settings="settings($event)"
                 />
@@ -623,8 +628,15 @@ onUnmounted(() => {
           <div class="reply-frame">
             <div v-if="running" class="running-strip">
               <span class="state-dot" :class="{ amber: current.status === 'waiting' }" />{{
-                statusText[current.status]
-              }}<button class="secondary" :disabled="busy || !online" @click="show('cancel')">
+                current.status === 'running' && (current.read_grant_id || current.allow_selected)
+                  ? '分析中 · 已允许本次读取'
+                  : statusText[current.status]
+              }}<button
+                class="secondary"
+                :disabled="busy || !online"
+                title="立即停止，保留已完成的操作。已发出的请求可能仍会计费。"
+                @click="cancel(current.id)"
+              >
                 <Square />停止
               </button>
             </div>
@@ -641,7 +653,7 @@ onUnmounted(() => {
               v-bind="boxProps"
               @scope="selectFiles"
               @files="files"
-              @send="prepare"
+              @send="submit"
               @pick="useModel"
               @settings="settings($event)"
             />
@@ -658,6 +670,7 @@ onUnmounted(() => {
           :error="catalogError"
           :expanded="expanded"
           :target="target"
+          :inert="busy"
           @choose="selectFiles"
           @close="closeFiles"
           @expand="expanded = !expanded"
@@ -698,19 +711,6 @@ onUnmounted(() => {
     @close="close"
     @settings="settings('advanced')"
   />
-  <TaskDialog
-    v-if="dialog === 'send' && sending && workspace && setup"
-    :space="workspace"
-    :task="sending"
-    :busy="busy"
-    :online="online && !active"
-    :providers="providers"
-    :previous-provider="parent?.provider"
-    :error="error"
-    @close="close"
-    @submit="submit"
-    @settings="settings('advanced')"
-  />
   <ElDialog
     v-if="dialog === 'search'"
     :model-value="true"
@@ -746,21 +746,6 @@ onUnmounted(() => {
       </button>
       <div class="empty" v-if="!results.length">暂无匹配的对话</div>
     </div>
-  </ElDialog>
-  <ElDialog
-    v-if="dialog === 'cancel'"
-    :model-value="true"
-    title="停止当前分析？"
-    align-center
-    width="410px"
-    @close="close"
-  >
-    <p>会保留已完成的操作。已经发送的模型请求可能仍会计费。</p>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <template #footer
-      ><button class="secondary" @click="close">返回</button
-      ><button class="danger" :disabled="busy" @click="stop">确认停止</button></template
-    >
   </ElDialog>
   <ElDialog
     v-if="dialog === 'source' && snapshot"

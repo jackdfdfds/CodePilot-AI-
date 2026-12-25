@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, onBeforeUnmount } from 'vue'
 import {
   Check,
   Copy,
@@ -29,7 +29,7 @@ import {
   statusText,
   usage,
 } from './present'
-import type { Run, Action, Provider } from './types'
+import type { Run, Action, Decision, Provider } from './types'
 import ActionPanel from './ActionPanel.vue'
 import FileIcon from './FileIcon.vue'
 import { renderAnswer } from './markdown'
@@ -42,7 +42,7 @@ const props = defineProps<{
   editable: boolean
 }>()
 const emit = defineEmits<{
-  decide: [id: string, action: string, allow: boolean, feedback: string]
+  decide: [id: string, action: string, decision: Decision]
   context: [run: Run]
   source: [op: Action, line: number]
   edit: [value: string]
@@ -56,6 +56,16 @@ const progress = computed(
   () => ops.value.filter((o) => o.status === 'done' || o.status === 'rejected').length,
 )
 const waiting = computed(() => ops.value.find((a) => a.status === 'waiting'))
+// Guard only the transition between actions, never delay the first decision.
+const deciding = ref(false)
+let unlock: number | undefined
+function decide(action: string, decision: Decision) {
+  if (deciding.value || props.busy || waiting.value?.id !== action) return
+  deciding.value = true
+  unlock = window.setTimeout(() => (deciding.value = false), 350)
+  emit('decide', props.task.id, action, decision)
+}
+onBeforeUnmount(() => window.clearTimeout(unlock))
 const reads = computed(() =>
   ops.value.filter((a) => a.tool === 'read_file' && a.status === 'done' && !!a.result),
 )
@@ -141,7 +151,9 @@ async function handleClick(e: MouseEvent) {
         <div v-if="task.rounds.length" class="summary-line">
           <button class="details-toggle" :aria-expanded="open" @click="open = !open">
             <ChevronRight :class="{ rotate: open }" />{{ task.rounds.length }} 次请求
-            <template v-if="ops.length"> · {{ progress }} 项操作</template>
+            <template v-if="ops.length">
+              · {{ active ? progress + '/' + ops.length : progress }} 项操作</template
+            >
           </button>
           <button class="usage-link" title="上下文与用量" @click="emit('context', task)">
             <Gauge />{{ usage(task).label }} Token
@@ -178,7 +190,10 @@ async function handleClick(e: MouseEvent) {
                 >{{ actionName(op) }} <small>{{ readingRange(op) }}</small></span
               ><ArrowUpRight v-if="op.status === 'done'" />
             </button>
-            <small>{{ op.scoped ? '已授权 · ' : '' }}{{ status[op.status] }}</small>
+            <small
+              >{{ op.id === task.read_grant_id ? '本次都允许 · ' : op.scoped ? '已授权 · ' : ''
+              }}{{ status[op.status] }}</small
+            >
             <p v-if="op.feedback">反馈 · {{ op.feedback }}</p>
             <p v-if="op.warning">{{ op.warning }}</p>
           </div>
@@ -190,8 +205,8 @@ async function handleClick(e: MouseEvent) {
         :run="task"
         :provider="providerLabel(task.provider, providers)"
         :op="waiting"
-        :busy="busy"
-        @decide="(allow, feedback) => emit('decide', task.id, waiting!.id, allow, feedback)"
+        :busy="busy || deciding"
+        @decide="decide"
       />
       <div v-else-if="active" class="response-loading"><LoaderCircle class="spin" />{{ loadingLabel }}</div>
       <div v-if="task.answer" class="answer" v-html="html" @click="handleClick"></div>

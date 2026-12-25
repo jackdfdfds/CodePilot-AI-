@@ -110,6 +110,7 @@ function removed(updated: ModelCatalog) {
         <div class="prefs-content" ref="pane">
           <AgentPreferences
             v-if="page === 'advanced'"
+            :provider="setup.providers.find((p) => p.id === choice?.provider)"
             :policy="policy"
             :limit="limit"
             :setup="setup"

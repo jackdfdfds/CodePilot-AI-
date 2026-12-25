@@ -240,13 +240,17 @@ class Store:
             self._save(run, kind, action_id=action_id)
 
     def decide(self, run_id: str, action_id: str, decision: Decision) -> Run:
+        if decision.allow_for_run and not decision.allow:
+            raise ServiceError("拒绝操作时不能授予后续读取权限。", 422)
         with self.changed:
             run = self.get(run_id)
             op = next((a for step in run.rounds for a in step.actions if a.id == action_id), None)
             if op is None:
                 raise ServiceError("该动作不属于本任务。", 404)
             if op.status != "waiting" or run.status != "waiting":
-                if decision.allow and op.status in {"approved", "done", "failed"}:
+                # A delayed retry must never turn an earlier one-off approval into a grant.
+                same_approval = action_id == run.read_grant_id if decision.allow_for_run else not op.scoped
+                if decision.allow and same_approval and op.status in {"approved", "done", "failed"}:
                     return run
                 if (
                     not decision.allow
@@ -258,7 +262,12 @@ class Store:
             run.status = "running"
             op.status = "approved" if decision.allow else "rejected"
             op.feedback = None if decision.allow else decision.feedback.strip()
-            self._save(run, "action." + op.status, action_id)
+            if decision.allow_for_run:
+                run.read_grant_id = action_id
+                op.scoped = True
+                self._save(run, "action.granted_for_run", action_id)
+            else:
+                self._save(run, "action." + op.status, action_id)
             return run
 
     def wait_for_decision(self, run_id: str) -> None:

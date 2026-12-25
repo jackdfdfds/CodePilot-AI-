@@ -103,6 +103,9 @@ class Run(RunHead):
     goal: str
     project: str = ""
     allow_selected: bool = False
+    # The waiting action where the user granted access for the rest of this question.
+    # Keep allow_selected immutable so creation retries retain their original meaning.
+    read_grant_id: str | None = None
     share_history: bool = False
     rounds: list[Round] = Field(default_factory=list)
     answer: str | None = None
@@ -145,6 +148,7 @@ class Credential(Data):
 
 class Decision(Data):
     allow: bool
+    allow_for_run: bool = False
     feedback: str = Field(default="", max_length=300)
 
 

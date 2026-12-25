@@ -69,11 +69,7 @@
 .source-tabs,
 .add-path,
 .path-control,
-.fine-print,
-.send-project,
-.permission,
-.budget-link,
-.scope-list > div {
+.fine-print {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -219,64 +215,6 @@
 .search-list .status-waiting {
   color: var(--amber);
 }
-.send-project {
-  font-weight: 550;
-  font-size: 14px;
-}
-.send-project span {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--sub);
-  font-weight: 400;
-  white-space: nowrap;
-}
-.send-question,
-.scope-list {
-  margin-top: 13px;
-  overflow: auto;
-  font-size: 13.5px;
-}
-.send-question {
-  white-space: pre-wrap;
-  background: var(--tint);
-  color: var(--text);
-  padding: 13px 15px;
-  max-height: 145px;
-  border-radius: 10px;
-}
-.scope-list {
-  font: 12px/1.75 var(--mono);
-  max-height: 135px;
-}
-.scope-list > div {
-  padding: 4px 0;
-}
-.permission {
-  padding: 12px 0 3px;
-  gap: 9px;
-  align-items: flex-start;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.permission input {
-  width: 16px;
-  height: 16px;
-  margin-top: 4px;
-  flex: none;
-}
-.permission small {
-  display: block;
-  font-size: 12px;
-  color: var(--sub);
-  font-weight: 400;
-}
-.budget-link {
-  margin-top: 17px;
-  font-size: 13px;
-  color: var(--accent-ink);
-  text-align: left;
-}
 @media (max-width: 550px) {
   .el-overlay-dialog {
     padding: 10px;
@@ -308,9 +246,6 @@
   .add-path {
     flex-direction: column;
     margin-top: 14px;
-  }
-  .send-project {
-    flex-wrap: wrap;
   }
   .path-control input {
     font-size: 13px;

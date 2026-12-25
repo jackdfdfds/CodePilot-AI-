@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
-import type { NewTask, Run, RunHead, Setup, Workspace } from './types'
+import type { Decision, NewTask, Run, RunHead, Setup, Workspace } from './types'
 import { isActive, missingText } from './present'
 
 export async function request<T>(path: string, body?: unknown, method = 'POST'): Promise<T> {
@@ -198,13 +198,14 @@ export function useWorkbench() {
     if (busy.value) return false
     busy.value = true
     error.value = ''
+    const origin = ticket
+    const previousSelection = creating && !openId.value ? selectionKey() : ''
     try {
       const run = await request<Run>(path, body)
-      if (creating) {
-        // A socket notification can beat the POST response. Keep the latest snapshot.
-        const previousSelection = openId.value ? '' : selectionKey()
-        await choose(run.id, run)
+      // A late POST must not navigate away from a project the user just opened.
+      if (creating && origin === ticket) {
         if (previousSelection) sessionStorage.removeItem(previousSelection)
+        await choose(run.id, run)
       } else accept(run)
       return true
     } catch (e) {
@@ -244,8 +245,8 @@ export function useWorkbench() {
     browse,
     choose,
     create: (data: NewTask) => send('runs', data, true),
-    decide: (id: string, action: string, allow: boolean, feedback: string) =>
-      send('runs/' + id + '/actions/' + action, { allow, feedback }),
+    decide: (id: string, action: string, decision: Decision) =>
+      send('runs/' + id + '/actions/' + action, decision),
     cancel: (id: string) => send('runs/' + id + '/cancel', {}),
   }
 }

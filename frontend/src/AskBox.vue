@@ -14,10 +14,10 @@ import {
   Check,
   FileSearch,
 } from '@lucide/vue'
-import { shortName, selectionLabel } from './present'
+import { shortName, selectionLabel, providerLabel, fmt, strategies } from './present'
 import FileIcon from './FileIcon.vue'
 import ModelPicker from './ModelPicker.vue'
-import type { ModelChoice, Provider } from './types'
+import type { HistoryChoice, ModelChoice, Policy, Provider } from './types'
 
 const props = defineProps<{
   modelValue: string
@@ -27,7 +27,9 @@ const props = defineProps<{
   configured: boolean
   busy: boolean
   missing: string[]
-  follow: boolean
+  previousProvider?: string
+  limit: number
+  policy: Policy
   providers: Provider[]
   choice?: ModelChoice
   offline: boolean
@@ -37,11 +39,50 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
   scope: [files: string[]]
   files: []
-  send: []
+  send: [allowSelected: boolean, history: HistoryChoice]
   settings: [page: 'models' | 'advanced']
   pick: [choice: ModelChoice]
 }>()
 const editor = ref<HTMLTextAreaElement>()
+const newQuestion = ref<HTMLButtonElement>()
+const allowSelected = ref(false)
+const service = computed(() => props.providers.find((p) => p.id === props.choice?.provider))
+const cross = computed(
+  () => props.configured && !!props.previousProvider && props.previousProvider !== props.choice?.provider,
+)
+const budget = computed(() => {
+  if (!service.value) return ''
+  const p = service.value
+  const follow = props.previousProvider && !cross.value ? '、上一轮问答' : ''
+  return (
+    p.name +
+    ' 按量计费，发送问题' +
+    follow +
+    '、工具说明、获准的结果和拒绝反馈。' +
+    strategies[props.policy.strategy] +
+    '，最多 ' +
+    props.limit +
+    ' 次请求（含摘要），单次输出上限 ' +
+    fmt(p.output_limit) +
+    ' Token' +
+    (p.id === 'kimi' ? '（含推理）' : '') +
+    '。点击调整'
+  )
+})
+// A grant belongs to the reviewed selection and model, never to a later draft.
+watch(
+  [
+    () => props.selected,
+    () => props.choice?.provider,
+    () => props.choice?.model,
+    () => props.configured,
+    () => props.limit,
+    () => props.policy,
+  ],
+  () => {
+    allowSelected.value = false
+  },
+)
 const host = ref<HTMLElement>()
 const popup = ref<HTMLElement>()
 const mention = ref<{ start: number; end: number; query: string }>()
@@ -155,14 +196,22 @@ function resize() {
   el.style.height = Math.min(el.scrollHeight, 200) + 'px'
   place()
 }
-function submit() {
+function submit(history: HistoryChoice = 'same-provider') {
   if (!ready.value) return
   close()
-  if (props.configured) emit('send')
-  else emit('settings', 'models')
+  if (!props.configured) return emit('settings', 'models')
+  if (cross.value && history === 'same-provider') {
+    newQuestion.value?.focus()
+    return
+  }
+  emit('send', allowSelected.value, history)
 }
 function key(e: KeyboardEvent) {
   if (e.isComposing || e.keyCode === 229) return
+  if (e.key === 'Enter' && e.repeat && !e.shiftKey) {
+    e.preventDefault()
+    return
+  }
   if (mention.value) {
     if (e.key === 'Escape') {
       e.stopPropagation()
@@ -249,6 +298,7 @@ defineExpose({ focus })
           :key="path"
           :class="{ missing: missing.includes(path) }"
           :title="path"
+          :disabled="busy"
           :aria-label="'移除 ' + path"
           @click="
             emit(
@@ -265,7 +315,8 @@ defineExpose({ focus })
         ref="editor"
         :value="modelValue"
         rows="1"
-        :placeholder="follow ? '继续提问，输入 @ 引用文件…' : '提问或粘贴报错，输入 @ 引用文件…'"
+        :readonly="busy"
+        :placeholder="previousProvider ? '继续提问，输入 @ 引用文件…' : '提问或粘贴报错，输入 @ 引用文件…'"
         maxlength="4000"
         aria-label="输入问题"
         aria-autocomplete="list"
@@ -282,7 +333,13 @@ defineExpose({ focus })
         @keyup.end="close"
       ></textarea>
       <div class="ask-tools">
-        <button class="tool attach-file" aria-label="选择文件" title="选择项目文件" @click="files()">
+        <button
+          class="tool attach-file"
+          :disabled="busy"
+          aria-label="选择文件"
+          title="选择项目文件"
+          @click="files()"
+        >
           <Paperclip /><span v-if="selected.length">{{ selected.length }}</span>
         </button>
         <span class="tool-separator" />
@@ -296,18 +353,46 @@ defineExpose({ focus })
         />
         <span class="grow" />
         <span class="counter" v-if="modelValue.length >= 3500">{{ modelValue.length }} / 4000</span>
-        <span class="read-only" v-else title="仅可搜索和读取文件，每次发送前需要确认"
-          ><LockKeyhole />只读</span
-        >
+        <span class="read-only" v-else title="仅能查看目录、搜索和读取文件"><LockKeyhole />只读</span>
         <button
+          v-if="configured && !offline"
+          class="budget-link"
+          :title="budget"
+          :aria-label="'调整请求上限，最多 ' + limit + ' 次，按量计费'"
+          :disabled="busy"
+          @click="emit('settings', 'advanced')"
+        >
+          <span>按量计费 · </span>最多 {{ limit }} 次<span>请求</span>
+        </button>
+        <button
+          v-if="!cross"
           class="send"
           aria-label="发送问题"
           :title="offline ? '离线模式' : configured ? '发送问题 · Enter' : '查看模型设置'"
           :disabled="!ready"
-          @click="submit"
+          @click="submit()"
         >
           <LoaderCircle v-if="busy" class="spin" /><ArrowUp v-else />
         </button>
+      </div>
+      <div v-if="cross && previousProvider && service" class="share-history">
+        <span title="上一轮的原问题和回答末尾最多 8,000 字，可能包含源码。"
+          >要把 {{ providerLabel(previousProvider, providers) }} 的上一轮问答发给
+          {{ service.name }} 吗？</span
+        >
+        <div>
+          <button
+            ref="newQuestion"
+            class="secondary"
+            :disabled="!ready"
+            title="新建对话，不附带历史"
+            @keydown.enter="$event.repeat && $event.preventDefault()"
+            @click="submit('new')"
+          >
+            仅发新问题
+          </button>
+          <button class="primary" :disabled="!ready" @click="submit('share')">附上并发送</button>
+        </div>
       </div>
     </div>
     <div class="ask-note danger-note" v-if="missing.length">
@@ -319,10 +404,14 @@ defineExpose({ focus })
       }}<button class="text-btn" @click="emit('settings', 'models')"><Settings2 />管理模型</button>
     </div>
     <div class="ask-note" v-else-if="selected.length">
-      仅查询已选的 {{ selected.length }} 个文件<span class="grow" /><button
-        class="text-btn"
-        @click="emit('scope', [])"
+      <label
+        class="permission"
+        :title="'仅本次提问，允许向 ' + service?.name + ' 发送所选文件名、搜索结果和读取的代码片段。'"
       >
+        <input type="checkbox" v-model="allowSelected" :disabled="busy" />
+        本次直接读取所选 {{ selected.length }} 个文件
+      </label>
+      <span class="grow" /><button class="text-btn" :disabled="busy" @click="emit('scope', [])">
         清空选择
       </button>
     </div>
