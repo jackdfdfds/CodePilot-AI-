@@ -355,9 +355,11 @@ function keepReference(button?: HTMLElement) {
   const { top, bottom } = button.getBoundingClientRect()
   const bounds = main.getBoundingClientRect()
   if (bottom < bounds.top || top > bounds.bottom) return
-  if (stickToEnd && button.closest('.references')) return
+  // Reflow can fire a scroll event before ResizeObserver sees the new width.
+  const followEnd = stickToEnd && !!button.closest('.references')
   return () => {
     if (!main.contains(button)) return
+    if (followEnd) return latest()
     main.scrollTop += button.getBoundingClientRect().top - top
     trackPosition()
   }
