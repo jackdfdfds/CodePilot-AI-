@@ -67,9 +67,8 @@
   flex-wrap: wrap;
   gap: 7px;
 }
-.assistant > header h2 {
-  font: 630 15px var(--font);
-  letter-spacing: -0.03em;
+.assistant .pilot-brand {
+  font-size: 25px;
 }
 .quiet {
   color: var(--sub);

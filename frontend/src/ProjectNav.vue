@@ -24,6 +24,7 @@ import {
 import { date, isActive, statusText } from './present'
 import type { RunHead, Workspace } from './types'
 import GitMark from './GitMark.vue'
+import CodePilotBrand from './CodePilotBrand.vue'
 const props = defineProps<{
   spaces: Workspace[]
   workspace?: Workspace
@@ -69,13 +70,8 @@ async function copyPath() {
 <template>
   <aside class="sidebar" aria-label="导航栏">
     <div class="brand">
-      <img src="/pilot.svg?v=2" alt="" width="29" height="29" /><strong>CodePilot</strong>
-      <span class="grow" /><button
-        class="icon"
-        aria-label="收起侧栏"
-        title="收起侧栏 · Ctrl B"
-        @click="emit('close')"
-      >
+      <CodePilotBrand />
+      <button class="icon" aria-label="收起侧栏" title="收起侧栏 · Ctrl B" @click="emit('close')">
         <PanelLeft />
       </button>
     </div>

@@ -31,6 +31,7 @@ import {
 } from './present'
 import type { Run, Action, Decision, Provider, FileTarget } from './types'
 import ActionPanel from './ActionPanel.vue'
+import CodePilotBrand from './CodePilotBrand.vue'
 import FileIcon from './FileIcon.vue'
 import { createAnswerRenderer } from './markdown'
 
@@ -176,8 +177,7 @@ async function handleClick(e: MouseEvent) {
     </div>
     <div class="assistant">
       <header>
-        <img width="25" height="25" src="/pilot.svg?v=2" alt="" />
-        <h2>CodePilot</h2>
+        <h2><CodePilotBrand /></h2>
         <span class="turn-model" :title="providerLabel(task.provider, providers) + ' · ' + task.model">{{
           modelLabel(task, providers)
         }}</span>

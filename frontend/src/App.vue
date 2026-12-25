@@ -50,6 +50,7 @@ import OpenProject from './OpenProject.vue'
 import SettingsDialog from './SettingsDialog.vue'
 import AskBox from './AskBox.vue'
 import ProjectNav from './ProjectNav.vue'
+import CodePilotBrand from './CodePilotBrand.vue'
 import SignalArt from './SignalArt.vue'
 
 const {
@@ -583,11 +584,7 @@ onUnmounted(() => {
     </ProjectNav>
     <div class="desk" :inert="small && drawer">
       <header class="topbar">
-        <template v-if="landing">
-          <div class="brand">
-            <img src="/pilot.svg?v=2" alt="" width="29" height="29" /><strong>CodePilot</strong>
-          </div>
-        </template>
+        <CodePilotBrand v-if="landing" />
         <template v-else>
           <template v-if="!navShown || small">
             <button class="icon" aria-label="展开侧栏" title="展开侧栏 · Ctrl B" @click="toggleSide">

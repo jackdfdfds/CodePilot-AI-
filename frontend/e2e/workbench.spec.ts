@@ -55,7 +55,7 @@ async function allow(page: Page, expected: string) {
 async function noOverflow(page: Page) {
   const overflow = await page
     .locator(
-      'body,main,.desk,.topbar,.el-dialog,.el-dialog__body,.el-dialog__footer,.ask-tools,.files-pane,.reply,.answer,.references,.prefs-content,.service-list,.model-menu,.service-detail,.decision,.grant-scope,.share-history,.ask-note,.access-menu,.doc-scroll,.project-doc,.reader-tools,.reader-popup,.pager,.reading-file,.source-code.wrapped,.undo-host,.undo-notice',
+      'body,main,.desk,.topbar,.brand,.pilot-brand,.el-dialog,.el-dialog__body,.el-dialog__footer,.ask-tools,.files-pane,.reply,.answer,.references,.prefs-content,.service-list,.model-menu,.service-detail,.decision,.grant-scope,.share-history,.ask-note,.access-menu,.doc-scroll,.project-doc,.reader-tools,.reader-popup,.pager,.reading-file,.source-code.wrapped,.undo-host,.undo-notice',
     )
     .evaluateAll((items) =>
       items
@@ -85,6 +85,11 @@ test('首次打开直接选项目，兼容旧书签，不显示回放或练习',
   await page.goto('/?run=sample-repair')
   await connected(page)
   await expect(page.locator('.welcome h1')).toHaveText('打开一个项目')
+  const icon = await page.locator('link[rel="icon"]').evaluate((link: HTMLLinkElement) => link.href)
+  const mark = page.locator('.topbar .pilot-brand img')
+  await expect(mark).toHaveJSProperty('src', icon)
+  await mark.evaluate((image: HTMLImageElement) => image.decode())
+  await expect(page.locator('.topbar .pilot-wordmark')).toBeVisible()
   await expect(page.locator('body')).not.toContainText(/回放|buggy_app|审批练习|策略对比/)
   await button(page, 'GitHub 仓库').click()
   await page.getByLabel('GitHub 仓库地址').fill('https://invalid.example/a/b')
@@ -94,6 +99,8 @@ test('首次打开直接选项目，兼容旧书签，不显示回放或练习',
   await page.getByLabel('本地项目路径').fill(makeSource('order-api'))
   await page.locator('.welcome form .primary').click()
   await expect(page.locator('.project-row .project-name')).toHaveText('order-api')
+  await expect(page.locator('.sidebar .pilot-brand img')).toHaveJSProperty('src', icon)
+  await expect(page.locator('.sidebar .pilot-wordmark')).toBeVisible()
   await expect(page.locator('.project-kind')).toContainText('4 个文件')
   await expect(ask(page)).toBeVisible()
   await expect(page.locator('.chat-list .nav-btn')).toHaveCount(0)
@@ -422,6 +429,7 @@ test('笔记本和平板手机均能使用文件面板、直接发送、阅读�
   await page.locator('.permission input').check()
   await button(page, '发送问题').click()
   await expect(page.locator('.answer .citation')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'CodePilot', exact: true })).toBeVisible()
   await noOverflow(page)
   await page.locator('.answer .citation').click()
   await expect(page.locator('.files-pane .hit')).toContainText('def run')
