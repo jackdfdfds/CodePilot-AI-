@@ -51,6 +51,11 @@ class ObservedContext:
     def __call__(self, agent) -> list[dict]:
         env = agent.env
         start = getattr(self.selector, "start", N_PRESERVED_MESSAGES)
+
+        # Count retained Kimi continuations too, without serializing them to the trace.
+        def recount(turns: list[dict]) -> int:
+            return estimate([agent.model.wire_message(m) for m in turns])
+
         visible = agent.messages[:N_PRESERVED_MESSAGES] + agent.messages[start:]
         tools = estimate_tokens({"tools": agent.model.project.specs})
         # Some responses don't report usage. Feed the upstream
@@ -59,11 +64,11 @@ class ObservedContext:
             for i in range(len(visible) - 1, 1, -1):
                 if is_assistant_message(visible[i]):
                     visible[i].setdefault("extra", {})["response"] = {
-                        "usage": {"total_tokens": estimate(visible[: i + 1]) + tools}
+                        "usage": {"total_tokens": recount(visible[: i + 1]) + tools}
                     }
                     break
         previous = estimate_context_tokens(visible)
-        before = previous if previous is not None else estimate(visible) + tools
+        before = previous if previous is not None else recount(visible) + tools
         stats = ContextStats(before=before, after=before)
         limit = self.policy.window * self.policy.threshold / 100
         triggered = previous is not None and before >= limit
@@ -109,7 +114,7 @@ class ObservedContext:
                 stats.effect = "truncate"
                 if not removed:
                     stats.detail += "移除了上次的摘要，保留最新工具结果。"
-            stats.after = estimate(selected) + tools
+            stats.after = recount(selected) + tools
         elif triggered and self.policy.strategy != "full":
             stats.effect = "skipped"
             stats.detail += "保留最近的完整工具调用和结果，没有可移除的旧轮次。"

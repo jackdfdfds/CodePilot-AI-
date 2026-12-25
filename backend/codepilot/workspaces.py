@@ -6,7 +6,7 @@ import stat
 from collections.abc import Iterator
 from pathlib import Path
 
-from .providers import sensitive
+from .catalog import Secrets, sensitive
 from .schema import Action, ServiceError
 from .tools import TaskFailure
 
@@ -167,7 +167,7 @@ def sources(root: Path) -> Iterator[tuple[str, os.stat_result]]:
 class LocalProject:
     specs = WORKSPACE_TOOLS
 
-    def __init__(self, root: Path, name: str, key: str, *, selected: list[str] | None = None):
+    def __init__(self, root: Path, name: str, key: Secrets, *, selected: list[str] | None = None):
         self.root = check_root(str(root))
         self.name = name
         self._key = key

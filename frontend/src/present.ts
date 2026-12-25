@@ -1,4 +1,4 @@
-import type { Run, RunHead, Status, Strategy, Policy, Action } from './types'
+import type { Run, RunHead, Status, Strategy, Policy, Action, ModelChoice, Provider } from './types'
 
 export const strategies: Record<Strategy, string> = {
   compact: '智能压缩',
@@ -70,3 +70,9 @@ export function missingText(e: unknown) {
       ? e.message
       : '操作失败，请重试。'
 }
+export function modelLabel(choice: ModelChoice, providers: Provider[]) {
+  const provider = providers.find((p) => p.id === choice.provider)
+  return provider?.models.find((m) => m.id === choice.model)?.name ?? choice.model
+}
+export const providerLabel = (id: string, providers: Provider[]) =>
+  providers.find((p) => p.id === id)?.name ?? id

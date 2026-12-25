@@ -53,7 +53,7 @@ async function allow(page: Page, expected: string) {
 async function noOverflow(page: Page) {
   const overflow = await page
     .locator(
-      'body,main,.desk,.topbar,.el-dialog,.el-dialog__body,.el-dialog__footer,.ask-tools,.files-pane,.reply,.answer',
+      'body,main,.desk,.topbar,.el-dialog,.el-dialog__body,.el-dialog__footer,.ask-tools,.files-pane,.reply,.answer,.prefs-content,.service-list,.model-menu,.service-detail',
     )
     .evaluateAll((items) =>
       items
@@ -67,6 +67,11 @@ test.afterEach(async ({ request }) => {
   for (const run of setup.runs) {
     if (['running', 'waiting'].includes(run.status))
       await request.post('/api/runs/' + run.id + '/cancel', { data: {} })
+  }
+  for (const p of setup.providers) {
+    if (p.source === 'session' || p.source === 'windows') {
+      await request.delete('/api/providers/' + p.id + '/credential')
+    }
   }
 })
 
@@ -263,12 +268,13 @@ test('长回复保留文字并需用户确认后继续', async ({ page }) => {
 })
 test('设置保存后触发压缩，显示真实的请求记录、用量和原始结果', async ({ page }) => {
   await openProject(page)
-  await button(page, '模型与上下文设置').click()
-  await button(page, '历史截断').click()
+  await button(page, '选择模型').click()
+  await page.getByRole('menuitem', { name: '高级设置' }).click()
+  await page.getByLabel('上下文策略').selectOption('truncate')
   await page.getByLabel('保留比例').press('End')
   await expect(button(page, '保存设置')).toBeDisabled()
   await page.getByLabel('保留比例').press('Home')
-  await button(page, '智能压缩').click()
+  await page.getByLabel('上下文策略').selectOption('compact')
   await page.getByLabel('目标窗口').selectOption('1024')
   await button(page, '保存设置').click()
   await page.reload()
@@ -300,7 +306,7 @@ test('修改预算要求重新确认所选范围，避免误发，保留草稿',
   await page.locator('.permission input').check()
   await page.locator('.budget-link').click()
   await page.getByLabel('请求上限').selectOption('6')
-  await button(page, '历史截断').click()
+  await page.getByLabel('上下文策略').selectOption('truncate')
   await button(page, '保存设置').click()
   await expect(ask(page)).toHaveValue('分析入口')
   await button(page, '发送问题').click()
@@ -324,15 +330,24 @@ test('修改预算要求重新确认所选范围，避免误发，保留草稿',
 test('未配置模型仍能搜索和预览本地项目，无付费请求入口', async ({ page }) => {
   await page.route('**/api/bootstrap', async (route) => {
     const response = await route.fetch()
-    await route.fulfill({ response, json: { ...(await response.json()), deepseek_enabled: false } })
+    const data: Setup = await response.json()
+    await route.fulfill({
+      response,
+      json: {
+        ...data,
+        deepseek_enabled: false,
+        providers: data.providers.map((p) => ({ ...p, configured: false, source: 'none' })),
+      },
+    })
   })
   await openProject(page)
   await expect(page.locator('.ask-note')).toContainText('尚未配置')
   await ask(page).fill('入口脚本')
   await button(page, '发送问题').click()
-  await expect(page.getByRole('dialog')).toContainText('DEEPSEEK_API_KEY')
+  await expect(page.getByRole('dialog')).toContainText('添加 API Key')
+  await expect(button(page, '添加 DeepSeek')).toBeVisible()
   await expect(button(page, '确认发送')).toHaveCount(0)
-  await button(page, '取消').click()
+  await button(page, '关闭设置').click()
   await button(page, '项目文件').click()
   await page.locator('.tree-file[title="run.py"]').click()
   await expect(page.locator('.source-code')).toContainText('return 42')
@@ -383,9 +398,10 @@ test('笔记本和平板手机均能使用文件面板、确认发送、阅读�
     await noOverflow(page)
     await button(page, '关闭项目文件').click()
   }
-  await button(page, '模型与上下文设置').click()
+  await button(page, '选择模型').click()
+  await page.getByRole('menuitem', { name: '管理模型' }).click()
   await noOverflow(page)
-  await button(page, '取消').click()
+  await button(page, '关闭设置').click()
   await attach(page, 'run.py')
   await ask(page).fill('检查格式' + 'a'.repeat(150))
   await button(page, '发送问题').click()
@@ -674,9 +690,242 @@ test('波形连续起伏，暂停与恢复不影响输入，尊重系统减少�
   await button(page, '设置').click()
   await expect(page.getByRole('dialog')).toBeVisible()
   expect(await changed()).toBe(0)
-  await button(page, '取消').click()
+  await button(page, '关闭设置').click()
   await expect.poll(changed).toBe(17)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(button(page, '播放波形动画')).toBeVisible()
   expect(await changed()).toBe(0)
+})
+
+test('输入框切换模型支持键盘、关闭与草稿隔离，默认值跨刷新生效', async ({ page }) => {
+  await openProject(page)
+  await attach(page, 'run.py')
+  await ask(page).fill('保留我的问题')
+  const picker = button(page, '选择模型')
+  await expect(picker).toContainText('DeepSeek Flash')
+  await picker.press('ArrowDown')
+  const checked = page.getByRole('menuitemradio', { checked: true })
+  await expect(checked).toHaveText('DeepSeek Flash')
+  await expect(checked).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(picker).toBeFocused()
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await picker.click()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(picker).toContainText('DeepSeek V4 Pro')
+  await expect(ask(page)).toHaveValue('保留我的问题')
+  await expect(button(page, '移除 run.py')).toBeVisible()
+  await picker.click()
+  await page.getByRole('menuitem', { name: '管理模型' }).click()
+  await expect(page.getByLabel('新对话默认模型')).toHaveValue('deepseek-flash')
+  await expect(page.getByRole('dialog')).not.toContainText(/触发阈值|历史截断|全量保留/)
+  await expect(page.locator('.service-list button')).toHaveCount(6)
+  await page.getByLabel('新对话默认模型').selectOption('deepseek-v4-pro')
+  await button(page, '管理 DeepSeek').click()
+  await expect(page.locator('.credential-source')).toContainText('DEEPSEEK_API_KEY')
+  await expect(page.locator('input[type="password"]')).toHaveCount(0)
+  await expect(button(page, '移除密钥')).toHaveCount(0)
+  await button(page, '关闭设置').click()
+  await page.reload()
+  await connected(page)
+  await expect(picker).toContainText('DeepSeek V4 Pro')
+  await send(page, '直接回答')
+  await expect(page.locator('.turn-model')).toHaveText('DeepSeek V4 Pro')
+  const run: Run = await (await page.request.get(currentAPI(page))).json()
+  expect(run.model).toBe('deepseek-v4-pro')
+  expect(run.provider).toBe('deepseek')
+})
+
+test('新增与移除 OpenAI 密钥，跨厂商问答必须单独同意并保留旧模型', async ({ page }) => {
+  await openProject(page)
+  await send(page, '直接回答')
+  await expect(page.locator('.answer')).toContainText('已收到问题')
+  const original: Run = await (await page.request.get(currentAPI(page))).json()
+  const submitted: Record<string, unknown>[] = []
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && req.url().endsWith('/api/runs')) submitted.push(req.postDataJSON())
+  })
+  await ask(page).fill('继续看')
+  await attach(page, 'run.py')
+  await button(page, '设置').click()
+  await button(page, '添加 OpenAI').click()
+  const input = page.getByLabel('API Key', { exact: true })
+  await expect(input).toHaveAttribute('type', 'password')
+  await expect(button(page, '保存并使用模型')).toBeDisabled()
+  await expect(page.locator('.provider-address a')).toHaveAttribute('rel', /noreferrer/)
+  await input.fill('few')
+  await button(page, '保存并使用模型').click()
+  await expect(page.locator('.service-detail [role=alert]')).toContainText('API Key')
+  const fake = 'qa-value-for-browser-tests'
+  await input.fill(fake)
+  await page.getByRole('radio', { name: 'GPT-5.4', exact: true }).check()
+  const response = page.waitForResponse('**/api/providers/openai/credential')
+  await button(page, '保存并使用模型').click()
+  expect(await (await response).text()).not.toContain(fake)
+  await expect(page.locator('.model')).toContainText('GPT-5.4')
+  await expect(ask(page)).toHaveValue('继续看')
+  await expect(button(page, '移除 run.py')).toBeVisible()
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(fake)
+  expect(await page.content()).not.toContain(fake)
+  await button(page, '发送问题').click()
+  await expect(page.locator('.send-to')).toContainText('OpenAI')
+  await expect(page.locator('.share-history')).toContainText('DeepSeek')
+  await expect(button(page, '确认发送')).toBeDisabled()
+  await page.locator('.permission input').check()
+  await expect(button(page, '确认发送')).toBeDisabled()
+  await page.locator('.share-history input').check()
+  await button(page, '取消').click()
+  await button(page, '发送问题').click()
+  await expect(page.locator('.share-history input')).not.toBeChecked()
+  await expect(page.locator('.permission input')).not.toBeChecked()
+  expect(submitted).toHaveLength(0)
+  await page.locator('.share-history input').check()
+  await button(page, '确认发送').click()
+  await expect(page.locator('.answer').last()).toContainText('收到上一个回答')
+  expect(submitted).toHaveLength(1)
+  expect(submitted[0]).toMatchObject({
+    provider: 'openai',
+    model: 'gpt-5.4',
+    share_history: true,
+    parent_id: original.id,
+    allow_selected: false,
+  })
+  expect(JSON.stringify(submitted)).not.toContain(fake)
+  await page.reload()
+  await connected(page)
+  await expect(page.locator('.turn-model')).toHaveText(['DeepSeek Flash', 'GPT-5.4'])
+  await expect(page.locator('.model')).toContainText('GPT-5.4')
+  await button(page, '上下文与用量').click()
+  await expect(page.locator('.usage-model')).toContainText('gpt-5.4')
+  await button(page, '完成').click()
+  await button(page, '设置').click()
+  await button(page, '管理 OpenAI').click()
+  await button(page, '更换密钥').click()
+  await expect(input).toHaveValue('')
+  await button(page, '取消').click()
+  await button(page, '移除密钥').click()
+  await button(page, '确认移除').click()
+  await expect(button(page, '添加 OpenAI')).toBeVisible()
+  await button(page, '关闭设置').click()
+  await expect(page.locator('.ask-note')).toContainText('尚未配置')
+  await expect(page.locator('.turn-model').last()).toHaveText('GPT-5.4')
+  await button(page, '选择模型').click()
+  await expect(page.getByRole('menuitemradio', { name: 'GPT-5.4', exact: true })).toHaveCount(0)
+})
+
+test('不同尺寸下管理服务商、确认输出上限和多模型菜单', async ({ page }) => {
+  await openProject(page)
+  for (const width of [1024, 680, 390, 320]) {
+    await page.setViewportSize({ width, height: width === 320 ? 520 : 740 })
+    await button(page, '选择模型').click()
+    await page.getByRole('menuitem', { name: '管理模型' }).click()
+    await noOverflow(page)
+    for (const name of ['Anthropic', '通义千问', '智谱 AI', 'Kimi']) {
+      await button(page, '添加 ' + name).click()
+      await expect(page.locator('.service-models label')).toHaveCount(2)
+      await noOverflow(page)
+      await button(page, '返回模型服务').click()
+    }
+    await button(page, '高级').click()
+    await page.getByLabel('上下文策略').selectOption('truncate')
+    await noOverflow(page)
+    await button(page, '关闭设置').click()
+  }
+  await button(page, '选择模型').click()
+  await page.getByRole('menuitem', { name: '管理模型' }).click()
+  await button(page, '添加 Kimi').click()
+  await page.getByLabel('API Key', { exact: true }).fill('offline-moonshot-for-ui')
+  await button(page, '保存并使用模型').click()
+  await expect(page.locator('.model')).toContainText('Kimi K3')
+  await ask(page).fill('检查项目')
+  await button(page, '发送问题').click()
+  await expect(page.getByRole('dialog')).toContainText('16,000 Token')
+  await noOverflow(page)
+  await button(page, '取消').click()
+  await button(page, '选择模型').click()
+  await expect(page.getByRole('menuitemradio')).toHaveCount(4)
+  await page.getByRole('menuitemradio', { name: 'Kimi K3.1 Pro' }).click()
+  await expect(page.locator('.model')).toContainText('Kimi K3.1 Pro')
+  await send(page, '检查项目')
+  await expect(page.locator('.permission-card')).toContainText('发送到 Kimi')
+  await button(page, '停止').click()
+  await button(page, '确认停止').click()
+  await expect(page.locator('.inline-status')).toContainText('已停止')
+})
+
+test('六家服务商同时配置时菜单整行显示，窄屏可用键盘选到最后一个型号', async ({ page }) => {
+  const existing: Setup = await (await page.request.get('/api/bootstrap')).json()
+  for (const provider of existing.providers.filter((p) => !p.configured)) {
+    const response = await page.request.post('/api/providers/' + provider.id + '/credential', {
+      data: { key: 'ui-test-menu-' + provider.id },
+    })
+    expect(response.ok()).toBeTruthy()
+  }
+  await openProject(page)
+  await ask(page).fill('草稿仍可编辑')
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+    [320, 560],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await button(page, '选择模型').click()
+    const list = page.locator('.model-options')
+    await expect(page.getByRole('menuitemradio')).toHaveCount(12)
+    await expect(page.getByRole('menuitem', { name: '管理模型' })).toBeInViewport({ ratio: 1 })
+    await expect
+      .poll(() =>
+        list.evaluate((el) => {
+          const btn = el.querySelector('button')!
+          return el.clientHeight % btn.offsetHeight
+        }),
+      )
+      .toBe(0)
+    await page.keyboard.press('End')
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowUp')
+    const last = page.getByRole('menuitemradio', { name: 'Kimi K3.1 Pro' })
+    await expect(last).toBeFocused()
+    await expect(last).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Enter')
+    await expect(button(page, '选择模型')).toHaveText('Kimi K3.1 Pro')
+    await expect(ask(page)).toHaveValue('草稿仍可编辑')
+  }
+})
+
+test('重复的服务商密钥会提示单独配置，旧型号只用于展示', async ({ page }) => {
+  const patch = async (data: Setup) => {
+    data.providers = data.providers.map((p) =>
+      p.id === 'qwen' ? { ...p, configured: false, source: 'conflict' } : p,
+    )
+    return data
+  }
+  await page.route(/\/api\/(bootstrap|providers)$/, async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: await patch(await response.json()) })
+  })
+  await openProject(page)
+  await button(page, '设置').click()
+  await expect(button(page, '添加 通义千问')).toContainText('密钥重复')
+  await button(page, '添加 通义千问').click()
+  await expect(page.locator('.credential-input')).toContainText('DASHSCOPE_API_KEY')
+  await expect(button(page, '保存并使用模型')).toBeDisabled()
+  await button(page, '关闭设置').click()
+  await button(page, '选择模型').click()
+  await expect(page.getByRole('menuitemradio', { name: /Qwen/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await send(page, '直接回答检查旧版')
+  await expect(page.locator('.answer')).toBeVisible()
+  const runPath = currentAPI(page)
+  await page.route('**' + runPath, async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), model: 'deepseek-chat' } })
+  })
+  await page.reload()
+  await connected(page)
+  await expect(page.locator('.turn-model')).toHaveText('deepseek-chat')
+  await expect(button(page, '选择模型')).toContainText('DeepSeek Flash')
+  await button(page, '选择模型').click()
+  await expect(page.getByRole('menuitemradio', { name: 'deepseek-chat' })).toHaveCount(0)
 })

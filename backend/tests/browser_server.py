@@ -9,10 +9,12 @@ import httpx
 import uvicorn
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-if __name__ == "__main__":
-    os.environ.pop("DEEPSEEK_API_KEY", None)
-
 from codepilot.app import create_app  # noqa: E402
+from codepilot.catalog import KEY_NAMES  # noqa: E402
+
+if __name__ == "__main__":
+    for name in KEY_NAMES:
+        os.environ.pop(name, None)
 
 
 def answer(request):
@@ -34,7 +36,7 @@ def answer(request):
             }
         )
 
-    if payload["max_tokens"] == 480:
+    if payload.get("max_tokens", payload.get("max_completion_tokens")) == 480:
         text = "已检查项目中获准读取的文件。"
     elif "长段落" in goal and "上一轮问答" not in goal:
         text = "## 回答起点\n\n" + "需要逐项核实结果。\n\n" * 55 + "回答末尾"

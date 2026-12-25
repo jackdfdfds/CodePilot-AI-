@@ -65,18 +65,13 @@
   justify-content: flex-end;
   gap: 9px;
 }
-.version {
-  margin-right: auto;
-  font-size: 11px;
-}
+
 .source-tabs,
 .add-path,
 .path-control,
 .fine-print,
 .send-project,
-.model-box,
 .permission,
-.model-glass,
 .budget-link,
 .scope-list > div {
   display: flex;
@@ -282,84 +277,6 @@
   color: var(--accent-ink);
   text-align: left;
 }
-.model-box {
-  background: var(--tint);
-  padding: 14px 16px;
-  margin: 0 0 22px;
-  border-radius: 11px;
-  font-size: 13px;
-  gap: 11px;
-}
-.model-glass {
-  width: 37px;
-  height: 37px;
-  justify-content: center;
-  border-radius: 9px;
-  background: var(--accent-tint);
-  color: var(--accent-ink);
-}
-.model-glass svg {
-  width: 21px;
-  height: 21px;
-}
-.model-box strong,
-.model-box small {
-  display: block;
-}
-.model-box strong {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink);
-}
-.segments {
-  margin-top: 11px;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 4px;
-  background: var(--hover);
-  border-radius: 10px;
-}
-.segments button {
-  flex: 1;
-  font-size: 13px;
-  min-height: 34px;
-  color: var(--sub);
-  border-radius: 7px;
-  gap: 4px;
-}
-.segments button[aria-pressed='true'] {
-  background: var(--paper);
-  box-shadow: 0 1px 3px #1a202b12;
-  color: var(--accent-ink);
-  font-weight: 570;
-}
-.segments svg {
-  width: 14px;
-  height: 14px;
-}
-.settings-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 18px;
-  margin: 22px 0;
-}
-.settings-grid label {
-  display: grid;
-  gap: 6px;
-  font-size: 13px;
-}
-.settings-grid select {
-  min-width: 0;
-  padding: 8px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--field);
-}
-.settings-grid input {
-  min-width: 0;
-  margin: 5px 0;
-}
 @media (max-width: 550px) {
   .el-overlay-dialog {
     padding: 10px;
@@ -391,27 +308,6 @@
   .add-path {
     flex-direction: column;
     margin-top: 14px;
-  }
-  .settings-grid {
-    grid-template-columns: 1fr;
-    gap: 9px;
-  }
-  .model-box {
-    padding: 10px;
-    font-size: 12px;
-    gap: 8px;
-  }
-  .model-glass {
-    display: none;
-  }
-  .segments button {
-    font-size: 12px;
-  }
-  .segments button svg {
-    display: none;
-  }
-  .version {
-    display: none;
   }
   .send-project {
     flex-wrap: wrap;

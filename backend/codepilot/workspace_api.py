@@ -10,8 +10,8 @@ import httpx
 from fastapi import APIRouter
 from pydantic import Field
 
+from .catalog import KEY_NAMES, sensitive
 from .github import import_snapshot
-from .providers import sensitive
 from .schema import Data, OpenWorkspace, ServiceError, Workspace
 from .tools import TaskFailure
 from .workspaces import LocalProject, check_root
@@ -42,7 +42,7 @@ def pick_directory() -> str:
     try:
         selection = subprocess.run(
             [sys.executable, "-I", "-X", "utf8", "-c", PICKER],
-            env={k: v for k, v in os.environ.items() if k.upper() != "DEEPSEEK_API_KEY"},
+            env={k: v for k, v in os.environ.items() if k.upper() not in KEY_NAMES},
             capture_output=True,
             encoding="utf-8",
             timeout=120,
@@ -54,7 +54,7 @@ def pick_directory() -> str:
         raise ServiceError("本机文件夹选择器无法打开，请直接粘贴项目的绝对路径。", 422) from exc
 
 
-def workspace_routes(app, secret: str, database: Path, source_transport: httpx.BaseTransport | None):
+def workspace_routes(app, database: Path, source_transport: httpx.BaseTransport | None):
     router = APIRouter(prefix="/api/workspaces")
     picker_lock = threading.Lock()
     import_lock = threading.Lock()
@@ -74,27 +74,29 @@ def workspace_routes(app, secret: str, database: Path, source_transport: httpx.B
 
     @router.post("")
     def register(data: OpenWorkspace) -> Workspace:
-        if sensitive(data.path, secret):
+        if sensitive(data.path, app.state.catalog.secrets):
             raise ServiceError("请勿提交包含凭证的路径。", 422)
         root = check_root(data.path)
-        LocalProject(root, root.name, secret)
+        LocalProject(root, root.name, app.state.catalog.secrets)
         return app.state.store.register(root)
 
     @router.post("/github")
     def github(data: OpenWorkspace) -> Workspace:
-        if sensitive(data.path, secret):
+        if sensitive(data.path, app.state.catalog.secrets):
             raise ServiceError("请勿提交包含凭证的地址。", 422)
         if not import_lock.acquire(blocking=False):
             raise ServiceError("请等待当前导入完成。")
         try:
-            root, source = import_snapshot(data.path, database.parent / "imports", secret, source_transport)
+            root, source = import_snapshot(
+                data.path, database.parent / "imports", app.state.catalog.secrets, source_transport
+            )
             return app.state.store.register(root, source=source)
         finally:
             import_lock.release()
 
     def project(workspace_id: str) -> LocalProject:
         workspace, root = app.state.store.workspace(workspace_id)
-        return LocalProject(root, workspace.name, secret)
+        return LocalProject(root, workspace.name, app.state.catalog.secrets)
 
     @router.get("/{workspace_id}/files")
     def catalog(workspace_id: str):
@@ -102,7 +104,7 @@ def workspace_routes(app, secret: str, database: Path, source_transport: httpx.B
 
     @router.post("/{workspace_id}/search")
     def search(workspace_id: str, data: Query):
-        if len(data.query.strip()) < 2 or sensitive(data.query, secret):
+        if len(data.query.strip()) < 2 or sensitive(data.query, app.state.catalog.secrets):
             raise ServiceError("请输入至少两个字符的搜索词，请勿填写凭证。", 422)
         return project(workspace_id).find(data.query.strip())
 

@@ -2,12 +2,12 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import type { NewTask, Run, RunHead, Setup, Workspace } from './types'
 import { isActive, missingText } from './present'
 
-export async function request<T>(path: string, body?: unknown): Promise<T> {
+export async function request<T>(path: string, body?: unknown, method = 'POST'): Promise<T> {
   const response = await fetch('/api/' + path, {
     cache: 'no-store',
     ...(body === undefined
       ? {}
-      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+      : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   })
   if (!response.ok) {
     const data = await response.json().catch(() => ({}))
@@ -90,8 +90,8 @@ export function useWorkbench() {
   function accept(run: Run) {
     const i = heads.value.findIndex((h) => h.id === run.id)
     if (i >= 0 && heads.value[i].revision > run.revision) return
-    const { id, title, workspace_id, parent_id, status, created_at, revision } = run
-    const head = { id, title, workspace_id, parent_id, status, created_at, revision }
+    const { id, title, workspace_id, parent_id, status, created_at, revision, provider, model } = run
+    const head = { id, title, workspace_id, parent_id, status, created_at, revision, provider, model }
     heads.value = i < 0 ? [head, ...heads.value] : heads.value.map((h) => (h.id === id ? head : h))
     if (id === openId.value) current.value = run
   }

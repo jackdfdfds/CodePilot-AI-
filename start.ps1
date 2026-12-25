@@ -6,7 +6,16 @@ param(
 
 $ErrorActionPreference = "Stop"
 $PreviousEncoding = $env:PYTHONUTF8
-$ModelKey = $env:DEEPSEEK_API_KEY
+$ModelKeys = @{}
+foreach ($Name in @('DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'DASHSCOPE_API_KEY', 'ZHIPUAI_API_KEY', 'MOONSHOT_API_KEY')) {
+    $ModelKeys[$Name] = [Environment]::GetEnvironmentVariable($Name, 'Process')
+}
+
+function Restore-CodePilotKeys {
+    foreach ($Name in $ModelKeys.Keys) {
+        [Environment]::SetEnvironmentVariable($Name, $ModelKeys[$Name], 'Process')
+    }
+}
 $env:PYTHONUTF8 = "1"
 $PythonExe = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
 
@@ -18,8 +27,10 @@ function Invoke-CodePilotStep {
 
 Push-Location -LiteralPath $PSScriptRoot
 try {
-    # Only the server needs the model key. Keep it out of dependency and build processes.
-    $env:DEEPSEEK_API_KEY = $null
+    # Only the server needs the model keys. Keep them out of dependency and build processes.
+    foreach ($Name in $ModelKeys.Keys) {
+        [Environment]::SetEnvironmentVariable($Name, $null, 'Process')
+    }
     $NewEnv = -not (Test-Path -LiteralPath $PythonExe)
     if ($NewEnv) {
         Invoke-CodePilotStep "python" @("-m", "venv", ".venv")
@@ -55,11 +66,11 @@ try {
     if ($Offline) {
         $ServerArgs += "--offline"
     } else {
-        $env:DEEPSEEK_API_KEY = $ModelKey
+        Restore-CodePilotKeys
     }
     Invoke-CodePilotStep $PythonExe $ServerArgs
 } finally {
-    $env:DEEPSEEK_API_KEY = $ModelKey
+    Restore-CodePilotKeys
     $env:PYTHONUTF8 = $PreviousEncoding
     Pop-Location
 }

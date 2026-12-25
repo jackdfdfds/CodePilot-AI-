@@ -7,14 +7,9 @@ from contextlib import suppress
 
 import httpx
 
+from .catalog import Catalog, Target, sensitive
 from .context import ObservedContext, selector_config
-from .providers import (
-    MODEL_NAME,
-    SYSTEM,
-    BaseModelAdapter,
-    DeepSeekModel,
-    sensitive,
-)
+from .providers import SYSTEM, BaseModelAdapter, ProviderModel
 from .schema import Action, ContextPolicy, CreateRequest, Run, ServiceError, Usage
 from .store import Stopped, Store, interrupt
 from .tools import TaskFailure, tool_result
@@ -124,15 +119,22 @@ class WorkbenchAgent(DefaultAgent):
 
 
 class Runner:
-    def __init__(self, store: Store, key: str, transport: httpx.BaseTransport | None = None):
+    def __init__(self, store: Store, catalog: Catalog, transport: httpx.BaseTransport | None = None):
         self.store = store
-        self.key = key
+        self.catalog = catalog
         self.transport = transport
 
     def start(self, req: CreateRequest) -> Run:
+        # Serialize selection and registration with credential changes, never with network requests.
+        with self.catalog.lock:
+            return self._start(req)
+
+    def _start(self, req: CreateRequest) -> Run:
         self.check_text(req.goal)
-        if not self.key:
-            raise ServiceError("请在后端设置 DEEPSEEK_API_KEY 并重启服务。", 409)
+        self.check_text(req.request_id)
+        if req.mode == "deepseek" and req.provider != "deepseek":
+            raise ServiceError("模型服务与任务类型不一致。", 422)
+        target = self.catalog.resolve(req.provider, req.model)
         if not req.consent:
             raise ServiceError("请先确认发送范围和模型费用。", 422)
         if req.allow_selected and not req.selected_files:
@@ -140,12 +142,12 @@ class Runner:
         if req.context.strategy == "truncate" and req.context.keep_ratio >= req.context.threshold:
             raise ServiceError("截断后的保留比例需要低于触发阈值。", 422)
         workspace, root = self.store.workspace(req.workspace_id)
-        project = LocalProject(root, workspace.name, self.key, selected=req.selected_files)
+        project = LocalProject(root, workspace.name, target.secrets, selected=req.selected_files)
         prompt = self.build_prompt(req)
-        run, created = self.store.create(req, MODEL_NAME, project.name)
+        run, created = self.store.create(req, target.model, project.name)
         if created:
             threading.Thread(
-                target=self._drive, args=(run, project, prompt), name=f"run-{run.id[:8]}", daemon=True
+                target=self._drive, args=(run, project, prompt, target), name=f"run-{run.id[:8]}", daemon=True
             ).start()
         return run
 
@@ -159,6 +161,10 @@ class Runner:
                 or not parent.answer
             ):
                 raise ServiceError("只能继续当前项目中已有回答的对话。", 422)
+            if parent.provider != req.provider and not req.share_history:
+                raise ServiceError("切换模型服务商后，请确认是否发送上一轮问答。", 422)
+            self.check_text(parent.goal)
+            self.check_text(parent.answer[-8000:])
             # Only the prior exchange is shared. Tool output and approvals never roll over.
             last = {"question": parent.goal, "answer": parent.answer[-8000:]}
             parts.append("上一轮问答（仅作参考）\n" + json.dumps(last, ensure_ascii=False))
@@ -168,12 +174,12 @@ class Runner:
         return "\n\n".join(parts)
 
     def check_text(self, value: str):
-        if not value.strip() or sensitive(value, self.key):
+        if not value.strip() or sensitive(value, self.catalog.secrets):
             raise ServiceError("请填写有效文本，不要输入密钥或访问凭证。", 422)
 
-    def _drive(self, run: Run, project: LocalProject, prompt: str) -> None:
+    def _drive(self, run: Run, project: LocalProject, prompt: str, target: Target) -> None:
         try:
-            model = DeepSeekModel(self.key, self.transport, project=project, max_calls=run.max_calls)
+            model = ProviderModel(target, self.transport, project=project, max_calls=run.max_calls)
             env = ReviewEnvironment(self.store, run.id, project, allow_selected=run.allow_selected)
             agent = WorkbenchAgent(model, env, run.context or ContextPolicy())
             result = agent.run(prompt)

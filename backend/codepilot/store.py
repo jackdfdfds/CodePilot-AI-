@@ -141,7 +141,7 @@ class Store:
             recent = [
                 row[0]
                 for row in self.db.execute(
-                    "SELECT head FROM runs WHERE json_extract(head, '$.mode')='deepseek' ORDER BY rowid DESC"
+                    "SELECT head FROM runs WHERE json_extract(head, '$.mode') IN ('deepseek','agent') ORDER BY rowid DESC"
                 )
             ]
             cursor = self.db.execute("SELECT IFNULL(MAX(cursor),0) FROM events").fetchone()[0]
@@ -155,7 +155,7 @@ class Store:
         with self.changed:
             data = self.db.execute(
                 """SELECT e.* FROM events e JOIN runs r ON r.id=e.run_id
-                   WHERE cursor>? AND (? IS NULL OR run_id=?) AND json_extract(r.head, '$.mode')='deepseek'
+                   WHERE cursor>? AND (? IS NULL OR run_id=?) AND json_extract(r.head, '$.mode') IN ('deepseek','agent')
                    ORDER BY cursor LIMIT 200""",
                 (after, run_id, run_id),
             )
@@ -166,11 +166,27 @@ class Store:
             if self._closed:
                 raise Stopped
             row = self.db.execute(
-                "SELECT document FROM runs WHERE id=? AND json_extract(head, '$.mode')='deepseek'", (run_id,)
+                "SELECT document FROM runs WHERE id=? AND json_extract(head, '$.mode') IN ('deepseek','agent')",
+                (run_id,),
             ).fetchone()
             if row is None:
                 raise ServiceError("未找到这条任务记录。", 404)
             return Run.model_validate_json(row[0])
+
+    def used_legacy_deepseek(self) -> bool:
+        with self.changed:
+            return bool(
+                self.db.execute(
+                    """SELECT 1 FROM runs WHERE json_extract(head, '$.mode')='deepseek'
+                   AND status IN ('completed','incomplete') LIMIT 1"""
+                ).fetchone()
+            )
+
+    def active(self) -> bool:
+        with self.changed:
+            return bool(
+                self.db.execute("SELECT 1 FROM runs WHERE status IN ('running','waiting')").fetchone()
+            )
 
     def create(self, req: CreateRequest, model: str, project: str) -> tuple[Run, bool]:
         with self.changed:
@@ -179,7 +195,9 @@ class Store:
                 run = self.get(previous[0])
                 if (
                     run.goal != req.goal.strip()
-                    or run.mode != req.mode
+                    or run.provider != req.provider
+                    or run.model != model
+                    or run.share_history != req.share_history
                     or run.workspace_id != req.workspace_id
                     or run.context != req.context
                     or run.max_calls != req.max_calls
@@ -189,7 +207,7 @@ class Store:
                 ):
                     raise ServiceError("请求编号已用于另一项任务。")
                 return run, False
-            if self.db.execute("SELECT 1 FROM runs WHERE status IN ('running','waiting')").fetchone():
+            if self.active():
                 raise ServiceError("已有任务在运行，请先处理或停止该任务。")
             goal = req.goal.strip()
             run = Run(
@@ -203,7 +221,9 @@ class Store:
                 selected_files=req.selected_files,
                 parent_id=req.parent_id,
                 allow_selected=req.allow_selected,
-                mode=req.mode,
+                mode="agent",
+                provider=req.provider,
+                share_history=req.share_history,
                 status="running",
                 created_at=utcnow(),
             )

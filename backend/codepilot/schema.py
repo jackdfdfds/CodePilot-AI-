@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from typing import Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from . import CONTEXT_LIMIT, MAX_CALLS, REQUEST_LIMIT
 
@@ -89,6 +89,8 @@ class Round(Data):
 class RunHead(Data):
     id: str = Field(default_factory=uid)
     mode: str = "deepseek"
+    provider: str = "deepseek"
+    model: str = "deepseek-chat"  # Pre-catalog history never stored model on the head.
     parent_id: str | None = None
     title: str
     status: Status
@@ -101,7 +103,7 @@ class Run(RunHead):
     goal: str
     project: str = ""
     allow_selected: bool = False
-    model: str
+    share_history: bool = False
     rounds: list[Round] = Field(default_factory=list)
     answer: str | None = None
     error: str | None = None
@@ -120,7 +122,10 @@ class Run(RunHead):
 
 
 class CreateRequest(Data):
-    mode: Literal["deepseek"] = "deepseek"
+    mode: Literal["deepseek", "agent"] = "agent"
+    provider: str = Field(default="deepseek", min_length=1, max_length=32)
+    model: str | None = Field(default=None, min_length=1, max_length=96)
+    share_history: bool = False
     parent_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     allow_selected: bool = False
     goal: str = Field(min_length=1, max_length=4000)
@@ -130,6 +135,11 @@ class CreateRequest(Data):
     max_calls: int = Field(default=MAX_CALLS, ge=3, le=REQUEST_LIMIT)
     workspace_id: str = Field(pattern=r"^[a-f0-9]{32}$")
     selected_files: list[str] = Field(default_factory=list, max_length=12)
+
+
+class Credential(Data):
+    key: SecretStr
+    remember: bool = False
 
 
 class Decision(Data):

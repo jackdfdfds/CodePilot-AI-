@@ -1,6 +1,6 @@
 # CodePilot AI
 
-在浏览器里打开自己的代码仓库，搜索实现、核对源码，或向 DeepSeek 询问调用流程和报错原因。项目文件保持只读，每个项目有独立的对话列表。
+CodePilot 是一个在本机运行的只读代码 Agent。在浏览器中打开仓库，选定文件和模型，询问调用流程、排查报错，点击回答中的引用回到源码。每个项目有独立的对话列表。
 
 ![CodePilot 项目主页](./docs/project-home.png)
 
@@ -12,9 +12,17 @@
 .\start.ps1
 ```
 
-首次启动会安装依赖并构建页面。打开 [本机工作台](http://127.0.0.1:8765/)，选择本地文件夹或导入公开 GitHub 仓库。浏览与搜索可以直接使用。要向模型发送问题，请先为启动进程配置 `DEEPSEEK_API_KEY`，再启动服务。
+首次启动会安装依赖并构建页面。打开 [本机工作台](http://127.0.0.1:8765/)，选择本地文件夹或导入公开 GitHub 仓库。本地浏览和搜索无需密钥。
 
 [启动与常见问题](./docs/quickstart.md) · [文件范围与上下文](./docs/context-workspaces.md) · [测试与验证](./docs/acceptance.md)
+
+## 选择模型
+
+支持 **DeepSeek、OpenAI、Anthropic Claude、通义千问、智谱 AI 和 Kimi**，每家提供两个型号。打开 **设置 → 模型服务**，添加对应的 API Key 并选择型号。也可以使用[环境变量](./docs/quickstart.md#连接模型)。Windows 支持按当前用户加密保存。
+
+点击输入框下方的模型名切换本次提问的模型。默认模型可在设置中单独指定。切换服务商追问时，工作台会单独询问是否发送上一轮问答。每个问题的文件查询、摘要和最终回答都由选定的模型处理。
+
+![模型服务与新对话默认模型](./docs/model-settings.png)
 
 ## 使用流程
 
@@ -31,7 +39,7 @@
 ## 权限和费用
 
 - 服务只监听 `127.0.0.1`，适用于本机单用户。助手只能列目录、搜索代码和按行读取，不写文件、不启动 Shell、不执行仓库中的代码。
-- 发送到 DeepSeek 会产生 API 费用。默认每次提问最多 4 次请求，包含摘要。上限可调至 12 次。单次回答最多 3,072 Token。停止任务无法撤回已发出的请求。
+- 模型请求按厂商规则计费。默认每次提问最多 4 次请求，包含摘要。可在“设置 → 高级”调整，最多 12 次。发送前会显示当前型号的输出上限，停止任务无法撤回已发送的请求。
 - 发送前请核对问题、文件范围和代码中是否有敏感信息。敏感路径和常见凭证检查只能降低误发风险，无法保证识别所有隐私数据。
 - 项目路径、问题、获准读取的内容、摘要与回答保存在本机 `.state/workbench.sqlite3`。公开仓库的文本快照保存在 `.state/imports/`。请勿上传或分享 `.state/`。
 
@@ -42,6 +50,7 @@
 | 模块 | 职责 |
 | --- | --- |
 | [对话工作台](./frontend/src/App.vue) · [文件引用](./frontend/src/AskBox.vue) · [项目文件](./frontend/src/ProjectView.vue) | 切换项目、预览、提问与追问 |
+| [模型目录](./backend/codepilot/catalog.py) · [协议转换](./backend/codepilot/protocols.py) · [模型选择](./frontend/src/ModelPicker.vue) | 绑定服务商和型号，处理不同厂商的工具调用格式 |
 | [对话同步](./frontend/src/useWorkbench.ts) · [运行记录](./backend/codepilot/store.py) | 保存状态、断线恢复、避免重复执行 |
 | [Agent](./backend/codepilot/agent.py) · [模型适配](./backend/codepilot/providers.py) | 限制访问范围、处理用户反馈和异常回复 |
 | [工作区](./backend/codepilot/workspaces.py) · [GitHub 导入](./backend/codepilot/github.py) | 过滤文件、固定可用范围、执行只读查询 |

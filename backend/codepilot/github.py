@@ -10,7 +10,7 @@ from pathlib import Path
 
 import httpx
 
-from .providers import sensitive
+from .catalog import Secrets, sensitive
 from .schema import ServiceError
 from .workspaces import MAX_FILE_BYTES, MAX_FILES, PRIVATE_DATA, blocked_entry, is_source
 
@@ -19,7 +19,7 @@ MAX_ARCHIVE = 12 * 1024 * 1024
 MAX_EXPANDED = 24 * 1024 * 1024
 
 
-def text_files(buffer: io.BytesIO, key: str):
+def text_files(buffer: io.BytesIO, key: Secrets):
     total = count = 0
     with zipfile.ZipFile(buffer) as archive:
         if len(archive.infolist()) > 20000:
@@ -52,7 +52,7 @@ def text_files(buffer: io.BytesIO, key: str):
 
 
 def import_snapshot(
-    url: str, base: Path, key: str, transport: httpx.BaseTransport | None = None
+    url: str, base: Path, key: Secrets, transport: httpx.BaseTransport | None = None
 ) -> tuple[Path, str]:
     match = PUBLIC_REPO.fullmatch(url.strip())
     if not match:

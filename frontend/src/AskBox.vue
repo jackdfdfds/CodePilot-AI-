@@ -3,7 +3,6 @@ import { computed, ref, nextTick, watch, onBeforeUnmount, onMounted, useId } fro
 import {
   ArrowUp,
   AtSign,
-  ChevronDown,
   CircleAlert,
   CornerDownLeft,
   FolderOpen,
@@ -17,6 +16,8 @@ import {
 } from '@lucide/vue'
 import { shortName, selectionLabel } from './present'
 import FileIcon from './FileIcon.vue'
+import ModelPicker from './ModelPicker.vue'
+import type { ModelChoice, Provider } from './types'
 
 const props = defineProps<{
   modelValue: string
@@ -27,7 +28,9 @@ const props = defineProps<{
   busy: boolean
   missing: string[]
   follow: boolean
-  model: string
+  providers: Provider[]
+  choice?: ModelChoice
+  offline: boolean
   canSend: boolean
 }>()
 const emit = defineEmits<{
@@ -35,7 +38,8 @@ const emit = defineEmits<{
   scope: [files: string[]]
   files: []
   send: []
-  settings: []
+  settings: [page: 'models' | 'advanced']
+  pick: [choice: ModelChoice]
 }>()
 const editor = ref<HTMLTextAreaElement>()
 const host = ref<HTMLElement>()
@@ -46,7 +50,13 @@ const list = ref<HTMLElement>()
 const position = ref<{ left: string; top: string; width: string; maxHeight: string }>()
 const popupId = useId()
 const ready = computed(
-  () => !!props.modelValue.trim() && props.online && props.canSend && !props.busy && !props.missing.length,
+  () =>
+    !!props.modelValue.trim() &&
+    !props.offline &&
+    props.online &&
+    props.canSend &&
+    !props.busy &&
+    !props.missing.length,
 )
 const atLimit = computed(() => props.selected.length >= 12)
 const matches = computed(() => {
@@ -149,7 +159,7 @@ function submit() {
   if (!ready.value) return
   close()
   if (props.configured) emit('send')
-  else emit('settings')
+  else emit('settings', 'models')
 }
 function key(e: KeyboardEvent) {
   if (e.isComposing || e.keyCode === 229) return
@@ -276,24 +286,14 @@ defineExpose({ focus })
           <Paperclip /><span v-if="selected.length">{{ selected.length }}</span>
         </button>
         <span class="tool-separator" />
-        <button
-          class="tool model"
-          title="模型与上下文设置"
-          aria-label="模型与上下文设置"
-          @click="emit('settings')"
-        >
-          <span class="model-emblem" aria-hidden="true"
-            ><svg viewBox="0 0 24 24" fill="none">
-              <path
-                d="M3 12 12 3l9 9-9 9Z M3 12h18M12 3v18"
-                stroke="currentColor"
-                stroke-width="1.7"
-                stroke-linejoin="round"
-              />
-              <path d="m3 12 9-9-2 7L3 12Zm18 0-9 9 2-7 7-2Z" fill="currentColor" /></svg
-          ></span>
-          <span>{{ model === 'deepseek-chat' ? 'DeepSeek Chat' : model }}</span><ChevronDown />
-        </button>
+        <ModelPicker
+          :providers="providers"
+          :choice="choice"
+          :busy="busy"
+          @open="close"
+          @pick="emit('pick', $event)"
+          @settings="emit('settings', $event)"
+        />
         <span class="grow" />
         <span class="counter" v-if="modelValue.length >= 3500">{{ modelValue.length }} / 4000</span>
         <span class="read-only" v-else title="仅可搜索和读取文件，每次发送前需要确认"
@@ -302,7 +302,7 @@ defineExpose({ focus })
         <button
           class="send"
           aria-label="发送问题"
-          :title="configured ? '发送问题 · Enter' : '查看模型设置'"
+          :title="offline ? '离线模式' : configured ? '发送问题 · Enter' : '查看模型设置'"
           :disabled="!ready"
           @click="submit"
         >
@@ -313,10 +313,10 @@ defineExpose({ focus })
     <div class="ask-note danger-note" v-if="missing.length">
       <CircleAlert />已选文件不可用，请移除或重新选择。
     </div>
+    <div class="ask-note" v-else-if="offline"><CircleAlert />离线模式 · 本次仅可浏览项目。</div>
     <div class="ask-note" v-else-if="!configured">
-      <CircleAlert />尚未配置模型密钥。<button class="text-btn" @click="emit('settings')">
-        <Settings2 />查看设置
-      </button>
+      <CircleAlert />{{ choice ? '当前服务尚未配置密钥。' : '尚未配置模型。'
+      }}<button class="text-btn" @click="emit('settings', 'models')"><Settings2 />管理模型</button>
     </div>
     <div class="ask-note" v-else-if="selected.length">
       仅查询已选的 {{ selected.length }} 个文件<span class="grow" /><button

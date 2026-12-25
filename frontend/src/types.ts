@@ -67,7 +67,30 @@ export interface Round {
   usage: { prompt: number; completion: number } | null
   actions: Action[]
 }
-export interface RunHead {
+export interface ModelChoice {
+  provider: string
+  model: string
+}
+export interface Model {
+  id: string
+  name: string
+}
+export interface Provider {
+  id: string
+  name: string
+  host: string
+  env: string
+  configured: boolean
+  source: 'none' | 'environment' | 'session' | 'windows' | 'unreadable' | 'conflict'
+  output_limit: number
+  models: Model[]
+}
+export interface ModelCatalog {
+  providers: Provider[]
+  can_remember: boolean
+  offline: boolean
+}
+export interface RunHead extends ModelChoice {
   workspace_id: string
   id: string
   parent_id: string | null
@@ -83,24 +106,22 @@ export interface Run extends RunHead {
   max_calls: number
   goal: string
   project: string
-  model: string
+  share_history: boolean
   rounds: Round[]
   answer: string | null
   error: string | null
   exit_status: string | null
 }
-export interface Setup {
+export interface Setup extends ModelCatalog {
   version: string
-  output_limit: number
-  deepseek_enabled: boolean
-  model: string
   max_calls: number
   request_limit: number
   workspaces: Workspace[]
   runs: RunHead[]
   cursor: number
 }
-export interface NewTask {
+export interface NewTask extends ModelChoice {
+  share_history: boolean
   workspace_id: string
   selected_files: string[]
   context: Policy

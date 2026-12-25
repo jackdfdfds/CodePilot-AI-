@@ -2,9 +2,9 @@
 import { computed } from 'vue'
 import { ElDialog } from 'element-plus/es/components/dialog/index'
 import { ArrowRight, Gauge, Settings2 } from '@lucide/vue'
-import type { Run } from './types'
-import { strategies, fmt, usage, effectText } from './present'
-const props = defineProps<{ task: Run }>()
+import type { Run, Provider } from './types'
+import { strategies, fmt, usage, effectText, providerLabel } from './present'
+const props = defineProps<{ task: Run; providers: Provider[] }>()
 const emit = defineEmits<{ close: []; settings: [] }>()
 const policy = computed(() => props.task.context)
 const steps = computed(() => props.task.rounds)
@@ -17,6 +17,9 @@ const token = computed(() => usage(props.task))
 </script>
 <template>
   <ElDialog title="上下文与用量" width="540px" align-center :model-value="true" @close="emit('close')">
+    <p class="usage-model">
+      {{ providerLabel(task.provider, providers) }} <code>{{ task.model }}</code>
+    </p>
     <div class="meter" v-if="policy">
       <div class="line-spread">
         <span><Gauge />{{ strategies[policy.strategy] }}</span

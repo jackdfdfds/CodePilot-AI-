@@ -15,8 +15,9 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import MAX_CALLS, OUTPUT_LIMIT, REQUEST_LIMIT, ROOT, VERSION
 from .agent import Runner
+from .catalog import Catalog
 from .providers import MODEL_NAME
-from .schema import CreateRequest, Decision, Run, ServiceError
+from .schema import CreateRequest, Credential, Decision, Run, ServiceError
 from .store import Store, single_runner
 from .workspace_api import workspace_routes
 
@@ -32,12 +33,12 @@ def create_app(
     *,
     db_path: Path | None = None,
     key: str | None = None,
+    offline: bool = False,
     transport: httpx.BaseTransport | None = None,
     source_transport: httpx.BaseTransport | None = None,
     static_path: Path | None = None,
 ) -> FastAPI:
     database = db_path or Path(os.getenv("CODEPILOT_DB") or ROOT / ".state" / "workbench.sqlite3")
-    secret = (key if key is not None else os.getenv("DEEPSEEK_API_KEY", "")).strip()
     subscribers: set[asyncio.Event] = set()
 
     def publish():
@@ -49,14 +50,17 @@ def create_app(
         loop = asyncio.get_running_loop()
         with single_runner(database):
             app.state.store = Store(database, lambda: loop.call_soon_threadsafe(publish))
-            app.state.runner = Runner(app.state.store, secret, transport)
             try:
+                app.state.catalog = Catalog(
+                    database, key=key, offline=offline, legacy_deepseek=app.state.store.used_legacy_deepseek()
+                )
+                app.state.runner = Runner(app.state.store, app.state.catalog, transport)
                 yield
             finally:
                 app.state.store.close()
 
     app = FastAPI(title="CodePilot AI", version=VERSION, lifespan=lifespan, docs_url=None, redoc_url=None)
-    app.include_router(workspace_routes(app, secret, database, source_transport))
+    app.include_router(workspace_routes(app, database, source_transport))
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 
     @app.middleware("http")
@@ -89,15 +93,40 @@ def create_app(
 
     @app.get("/api/bootstrap")
     def bootstrap():
+        catalog = app.state.catalog.public()
         return {
+            **catalog,
             **app.state.store.bootstrap(),
             "version": VERSION,
             "output_limit": OUTPUT_LIMIT,
-            "deepseek_enabled": bool(secret),
+            "deepseek_enabled": catalog["providers"][0]["configured"],
             "model": MODEL_NAME,
             "max_calls": MAX_CALLS,
             "request_limit": REQUEST_LIMIT,
         }
+
+    @app.get("/api/providers")
+    def providers():
+        return app.state.catalog.public()
+
+    def configure(provider: str, data: Credential | None):
+        catalog = app.state.catalog
+        with catalog.lock:
+            if app.state.store.active():
+                raise ServiceError("请先等待当前任务结束，再修改密钥。")
+            if data is None:
+                catalog.configure(provider, None)
+            else:
+                catalog.configure(provider, data.key.get_secret_value(), data.remember)
+            return catalog.public()
+
+    @app.post("/api/providers/{provider}/credential")
+    def set_credential(provider: str, data: Credential):
+        return configure(provider, data)
+
+    @app.delete("/api/providers/{provider}/credential")
+    def clear_credential(provider: str):
+        return configure(provider, None)
 
     @app.get("/api/runs/{run_id}")
     def read_run(run_id: str) -> Run:

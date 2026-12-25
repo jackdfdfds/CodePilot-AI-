@@ -3,7 +3,7 @@ import { ref, onBeforeUnmount, onMounted, computed } from 'vue'
 import { ShieldCheck, Check, ArrowLeft, X } from '@lucide/vue'
 import type { Action, Run } from './types'
 import { readingRange, actionName } from './present'
-const props = defineProps<{ op: Action; run: Run; busy: boolean }>()
+const props = defineProps<{ op: Action; run: Run; provider: string; busy: boolean }>()
 const emit = defineEmits<{ decide: [allow: boolean, feedback: string] }>()
 const ready = ref(false)
 const rejecting = ref(false)
@@ -22,7 +22,7 @@ const hint = computed(() => {
 <template>
   <div class="permission-card" aria-live="polite">
     <h3><ShieldCheck />{{ actionName(op) }}</h3>
-    <p>{{ hint }}。允许后，结果会发送到 DeepSeek。</p>
+    <p>{{ hint }}。允许后，结果会发送到 {{ provider }}。</p>
     <details v-if="run.selected_files.length">
       <summary>本次仅限 {{ run.selected_files.length }} 个文件</summary>
       <code v-for="path in run.selected_files" :key="path">{{ path }}</code>

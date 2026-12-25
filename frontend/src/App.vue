@@ -27,8 +27,9 @@ import {
   X,
 } from '@lucide/vue'
 import { useWorkbench, request } from './useWorkbench'
+import { useModels } from './useModels'
 import { actionName, date, defaultPolicy, fmt, isActive, missingText, statusText } from './present'
-import type { Action, Catalog, NewTask, Policy, Run, Workspace } from './types'
+import type { Action, Catalog, ModelChoice, NewTask, Policy, Run, Workspace } from './types'
 import ProjectView from './ProjectView.vue'
 import FileDivider from './FileDivider.vue'
 import WorkspaceDialog from './WorkspaceDialog.vue'
@@ -123,6 +124,18 @@ let catalogId = 0
 const sending = shallowRef<NewTask>()
 const drafts = reactive<Record<string, string>>({})
 const draftKey = computed(() => openId.value || workspace.value?.id || '')
+const { choice, service, defaultModel, providers, pickModel, setDefault, applyCatalog, clearChoice } =
+  useModels(setup, draftKey, current)
+const settingsPage = ref<'models' | 'advanced'>('models')
+function settings(page: 'models' | 'advanced' = 'models') {
+  settingsPage.value = page
+  show('settings')
+}
+function useModel(selected: ModelChoice) {
+  pickModel(selected)
+  close()
+  askBox.value?.focus()
+}
 const text = computed({
   get: () => drafts[draftKey.value] || '',
   set: (value: string) => (drafts[draftKey.value] = value),
@@ -167,8 +180,10 @@ const canSend = computed(
   () => !!workspace.value && !active.value && !catalogError.value && !reading.value && !!catalog.value,
 )
 const boxProps = computed(() => ({
-  model: setup.value?.model || 'deepseek-chat',
-  configured: !!setup.value?.deepseek_enabled,
+  providers: providers.value,
+  choice: choice.value,
+  offline: !!setup.value?.offline,
+  configured: !!service.value?.configured,
   selected: selectedFiles.value,
   paths: pickerPaths.value,
   online: online.value,
@@ -323,7 +338,12 @@ let fingerprint = ''
 let requestKey = ''
 function prepare() {
   if (!workspace.value || !canSend.value || !text.value.trim() || !online.value || busy.value) return
+  const selected = choice.value
+  if (!service.value?.configured || !selected) return settings()
   const data = {
+    provider: selected.provider,
+    model: selected.model,
+    share_history: false,
     workspace_id: workspace.value.id,
     goal: text.value.trim(),
     selected_files: [...selectedFiles.value],
@@ -347,6 +367,7 @@ async function submit(data: NewTask) {
   if (await create({ ...data, request_id: requestKey })) {
     requestKey = ''
     drafts[key] = ''
+    clearChoice(key)
     close()
     if (small.value) closeFiles()
   }
@@ -407,7 +428,7 @@ onUnmounted(() => {
       @close="toggleSide"
       @fresh="fresh"
       @search="show('search')"
-      @settings="show('settings')"
+      @settings="settings()"
       @theme="theme"
       @projects="show('projects')"
       @pick="project"
@@ -492,13 +513,7 @@ onUnmounted(() => {
           >
             <Search />
           </button>
-          <button
-            class="icon"
-            aria-label="模型设置"
-            title="设置"
-            @click="show('settings')"
-            :disabled="!setup"
-          >
+          <button class="icon" aria-label="模型设置" title="设置" @click="settings()" :disabled="!setup">
             <Settings />
           </button>
           <button
@@ -560,7 +575,8 @@ onUnmounted(() => {
                   @scope="selectFiles"
                   @files="files"
                   @send="prepare"
-                  @settings="show('settings')"
+                  @pick="useModel"
+                  @settings="settings($event)"
                 />
                 <nav class="starters" aria-label="快捷提问" v-if="!text && !selectedFiles.length">
                   <button
@@ -580,6 +596,7 @@ onUnmounted(() => {
               v-for="run in turns"
               :key="run.id"
               :task="run"
+              :providers="providers"
               :last="run.id === current.id"
               :editable="!!workspace"
               :busy="busy || !online"
@@ -622,7 +639,8 @@ onUnmounted(() => {
               @scope="selectFiles"
               @files="files"
               @send="prepare"
-              @settings="show('settings')"
+              @pick="useModel"
+              @settings="settings($event)"
             />
           </div>
         </div>
@@ -658,14 +676,23 @@ onUnmounted(() => {
     :online="online"
     :policy="policy"
     :limit="limit"
+    :initial-page="settingsPage"
+    :choice="choice"
+    :default-model="defaultModel"
+    :locked="!!active"
+    :has-project="!!workspace"
+    @catalog="applyCatalog"
+    @default="setDefault"
+    @pick="useModel"
     @save="saveSettings"
     @close="close"
   />
   <ContextDialog
     v-if="dialog === 'context' && usageTask"
     :task="usageTask.id === current?.id ? current : usageTask"
+    :providers="providers"
     @close="close"
-    @settings="show('settings')"
+    @settings="settings('advanced')"
   />
   <TaskDialog
     v-if="dialog === 'send' && sending && workspace && setup"
@@ -673,11 +700,12 @@ onUnmounted(() => {
     :task="sending"
     :busy="busy"
     :online="online && !active"
-    :output-limit="setup.output_limit"
+    :providers="providers"
+    :previous-provider="parent?.provider"
     :error="error"
     @close="close"
     @submit="submit"
-    @settings="show('settings')"
+    @settings="settings('advanced')"
   />
   <ElDialog
     v-if="dialog === 'search'"

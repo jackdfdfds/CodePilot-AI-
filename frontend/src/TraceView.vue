@@ -19,6 +19,8 @@ import {
 } from '@lucide/vue'
 import {
   actionName,
+  modelLabel,
+  providerLabel,
   fmt,
   isActive,
   readingRange,
@@ -27,12 +29,18 @@ import {
   statusText,
   usage,
 } from './present'
-import type { Run, Action } from './types'
+import type { Run, Action, Provider } from './types'
 import ActionPanel from './ActionPanel.vue'
 import FileIcon from './FileIcon.vue'
 import { renderAnswer } from './markdown'
 
-const props = defineProps<{ task: Run; busy: boolean; last: boolean; editable: boolean }>()
+const props = defineProps<{
+  task: Run
+  providers: Provider[]
+  busy: boolean
+  last: boolean
+  editable: boolean
+}>()
 const emit = defineEmits<{
   decide: [id: string, action: string, allow: boolean, feedback: string]
   context: [run: Run]
@@ -125,6 +133,9 @@ async function handleClick(e: MouseEvent) {
       <header>
         <img width="25" height="25" src="/pilot.svg?v=2" alt="" />
         <h2>CodePilot</h2>
+        <span class="turn-model" :title="providerLabel(task.provider, providers) + ' · ' + task.model">{{
+          modelLabel(task, providers)
+        }}</span>
         <span v-if="task.status === 'cancelled'" class="quiet">{{ statusText[task.status] }}</span>
         <div v-if="task.rounds.length" class="summary-line">
           <button class="details-toggle" :aria-expanded="open" @click="open = !open">
@@ -176,6 +187,7 @@ async function handleClick(e: MouseEvent) {
         v-if="waiting && last"
         :key="waiting.id"
         :run="task"
+        :provider="providerLabel(task.provider, providers)"
         :op="waiting"
         :busy="busy"
         @decide="(allow, feedback) => emit('decide', task.id, waiting!.id, allow, feedback)"

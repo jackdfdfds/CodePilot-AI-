@@ -7,6 +7,7 @@ import './workspace.css'
 import './trace.css'
 import './dialogs.css'
 import './context.css'
+import './models.css'
 import App from './App.vue'
 
 createApp(App).mount('#app')
