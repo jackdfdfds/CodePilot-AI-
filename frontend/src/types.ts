@@ -1,5 +1,30 @@
 export type Status = 'running' | 'waiting' | 'completed' | 'cancelled' | 'failed' | 'incomplete'
-export type Tool = 'list_files' | 'read_file' | 'search_code'
+export type Tool = 'list_files' | 'read_file' | 'search_code' | 'propose_patch'
+export type Intent = 'ask' | 'edit'
+export type PatchAction = 'apply' | 'discard' | 'revert'
+export interface PatchInfo {
+  status: 'pending' | 'applied' | 'discarded' | 'reverted'
+  files: number
+  additions: number
+  deletions: number
+  updated_at: string
+}
+export interface PatchFile {
+  path: string
+  kind: 'added' | 'deleted' | 'modified'
+  additions: number
+  deletions: number
+  before: string | null
+  after: string | null
+  risks: string[]
+  conflict: { reason: string; current?: string | null } | null
+}
+export interface PatchDetail {
+  run_id: string
+  revision: number
+  patch: PatchInfo
+  files: PatchFile[]
+}
 export type ActionStatus =
   'queued' | 'waiting' | 'approved' | 'done' | 'failed' | 'rejected' | 'cancelled' | 'skipped'
 
@@ -101,6 +126,8 @@ export interface ModelCatalog {
   offline: boolean
 }
 export interface RunHead extends ModelChoice {
+  intent: Intent
+  patch: PatchInfo | null
   workspace_id: string
   id: string
   parent_id: string | null
@@ -142,6 +169,7 @@ export interface Decision {
 }
 export type HistoryChoice = 'same-provider' | 'share' | 'new'
 export interface NewTask extends ModelChoice {
+  intent: Intent
   share_history: boolean
   workspace_id: string
   selected_files: string[]

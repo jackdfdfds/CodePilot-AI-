@@ -1,5 +1,5 @@
 import { test, expect, type Page, type WebSocketRoute } from '@playwright/test'
-import { mkdirSync, writeFileSync, renameSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Run, Setup } from '../src/types'
 
@@ -51,6 +51,18 @@ async function send(page: Page, question: string, automatic = false) {
 async function allow(page: Page, expected: string) {
   await expect(page.locator('.permission-card h3')).toContainText(expected)
   await button(page, '允许一次').click()
+}
+async function checkEditor(page: Page, text: string, line?: number, count = 1) {
+  const editor = page.locator('.files-pane .monaco-container')
+  await expect(editor.locator('.view-lines')).toContainText(text)
+  if (line) {
+    await expect(editor).toHaveAttribute('data-focus-line', String(line))
+    await expect(editor.locator('.source-highlight')).toHaveCount(count)
+    await expect(editor.locator('.source-highlight').first()).toBeInViewport()
+    await expect(
+      editor.locator('.line-numbers').filter({ hasText: new RegExp('^' + line + '$') }),
+    ).toBeInViewport()
+  }
 }
 async function noOverflow(page: Page) {
   const overflow = await page
@@ -115,19 +127,21 @@ test('查找文件、定位行、连续阅读和选择范围，刷新后仍绑�
   await term.fill('class Main')
   await term.press('Enter')
   await button(page, '第 2 行').click()
-  await expect(page.locator('.source-code .hit')).toContainText('class Main')
+  await checkEditor(page, 'class Main', 2)
   await expect(button(page, '自动换行')).toHaveAttribute('aria-pressed', 'true')
   await button(page, '自动换行').click()
-  await expect(page.locator('.source-code.wrapped')).toHaveCount(0)
+  await expect(button(page, '自动换行')).toHaveAttribute('aria-pressed', 'false')
   await button(page, '放大面板').click()
   await expect(page.locator('.files-pane.expanded')).toBeVisible()
-  await expect(page.locator('.source-code [data-line]')).toHaveCount(202)
+  await expect(page.locator('.monaco-editor')).toBeVisible()
   await expect(page.locator('.pager')).toContainText('202 行')
   await button(page, '跳转到行').click()
   await page.locator('.line-form input').fill('202')
   await button(page, '跳转').click()
-  await expect(page.locator('.source-code .hit')).toHaveAttribute('data-line', '202')
-  await expect(page.locator('.source-code .hit')).toBeInViewport()
+  await checkEditor(page, '// docs', 202)
+  await button(page, '切换轻量视图').click()
+  await expect(page.locator('.source-code [data-line]')).toHaveCount(202)
+  await expect(page.locator('.source-code.wrapped')).toHaveCount(0)
   await page.locator('.pager .secondary').click()
   await button(page, '返回文件列表').click()
   await button(page, '已选 1 / 12').click()
@@ -202,13 +216,13 @@ test('一次授权所选文件，回答可引用本次代码，追问默认不�
   writeFileSync(join(root, 'run.py'), 'def replacement():\n    return 1\n')
   await answer.locator('.citation').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.locator('.files-pane .hit')).toContainText('def replacement')
+  await checkEditor(page, 'def replacement', 1)
   await expect(page.locator('.pager')).toContainText('引用内容已变化')
   await button(page, '查看读取片段').click()
   await expect(page.locator('.files-pane .hit')).toContainText('def run')
   await expect(page.locator('.reader-language')).toContainText('第 1–2 行')
   await button(page, '查看当前文件').click()
-  await expect(page.locator('.files-pane .hit')).toContainText('def replacement')
+  await checkEditor(page, 'def replacement', 1)
   await button(page, '关闭项目文件').click()
   await ask(page).fill('如何调整？')
   await expect(page.locator('.permission input')).not.toBeChecked()
@@ -308,7 +322,7 @@ test('设置保存后触发压缩，显示真实的请求记录、用量和原�
   await page.locator('.op-target').first().click()
   await expect(page.locator('.files-pane .raw-result')).toContainText('run.py')
   await page.locator('.op-target').last().click()
-  await expect(page.locator('.files-pane .source-code')).toContainText('def run')
+  await checkEditor(page, 'def run')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 test('修改预算撤掉临时读取授权，请求失败时草稿和选择保留，重试不产生新编号', async ({ page }) => {
@@ -371,7 +385,7 @@ test('未配置模型仍能搜索和预览本地项目，无付费请求入口',
   await button(page, '关闭设置').click()
   await button(page, '项目文件').click()
   await page.locator('.tree-file[title="run.py"]').click()
-  await expect(page.locator('.source-code')).toContainText('return 42')
+  await checkEditor(page, 'return 42')
 })
 
 test('项目间切换保留各自的草稿和选择，快捷键搜索对话并切换主题', async ({ page }) => {
@@ -482,7 +496,7 @@ test('底部同名文件在右栏切换，Markdown 直接排版，浏览和返�
   await expect(refs.last()).toHaveAttribute('aria-current', 'true')
   await expect(refs.first()).not.toHaveAttribute('aria-current', 'true')
   await pane.getByText('启动脚本').click()
-  await expect(pane.locator('.source-code')).toContainText('def run')
+  await checkEditor(page, 'def run')
   await expect(page.locator('.references [aria-current]')).toHaveCount(0)
   await button(page, '返回上一文件').click()
   await expect(pane.locator('.project-doc h1')).toHaveText('Source notes')
@@ -612,7 +626,7 @@ test('长回答定位整段引用，跨页保留高亮，重新点击与关闭�
   await expect(page.locator('.reader-language')).toContainText('读取片段')
   await expect(hits).toHaveAttribute('data-line', '790')
   await button(page, '查看当前文件').click()
-  await expect(page.locator('.files-pane .source-code')).toContainText('class Shortened')
+  await checkEditor(page, 'class Shortened')
   await noOverflow(page)
 })
 
@@ -1498,7 +1512,7 @@ test('Markdown 连续阅读、目录跳转、代码复制与项目内链接，�
   await page.locator('.outline-list button').filter({ hasText: '部署说明' }).click()
   await expect(reader.locator('h2')).toBeInViewport()
   await reader.getByText('启动入口').click()
-  await expect(page.locator('.source-code .hit')).toContainText('return 42')
+  await checkEditor(page, 'return 42', 2)
   await button(page, '返回上一文件').click()
   await expect(reader.locator('h2')).toBeInViewport()
   await button(page, '源码').click()
@@ -1546,7 +1560,7 @@ test('JSON 格式化保留大整数和转义，文本与无效 JSON 均能查看
   await expect(rows).toHaveText(original)
   await button(page, '返回文件列表').click()
   await page.locator('.tree-file[title="broken.json"]').click()
-  await expect(rows).toHaveText('{"missing":')
+  await checkEditor(page, '{"missing":')
   await expect(button(page, '格式化')).toHaveCount(0)
   await button(page, '返回文件列表').click()
   await page.locator('.tree-file[title="notes.txt"]').click()
@@ -1862,16 +1876,16 @@ test('生成中可用键盘打开引用和起草追问，完成后继续阅读�
   await expect(answer).toHaveAttribute('aria-busy', 'true')
   await link.press('Enter')
   await expect(pane).toBeFocused()
-  await expect(pane.locator('.hit')).toHaveCount(2)
+  await checkEditor(page, 'def run', 1, 2)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(link).toBeFocused()
   await page.locator('.references button').click()
-  await expect(pane.locator('.source-code')).toContainText('def run')
+  await checkEditor(page, 'def run')
   await expect(answer).toHaveAttribute('aria-busy', 'true')
   await ask(page).fill('请再分析返回值')
   await expect(answer).toHaveAttribute('aria-busy', 'false', { timeout: 10000 })
-  await expect(pane.locator('.source-code')).toContainText('return 42')
+  await checkEditor(page, 'return 42')
   await expect(page.locator('.references button')).toHaveAttribute('aria-current', 'true')
   await expect(ask(page)).toHaveValue('请再分析返回值')
   await page.keyboard.press('Control+k')
@@ -1975,4 +1989,359 @@ test('流式生成中换对话、刷新和停止，已读文字不重复也不�
   await send(page, '直接回答 新问题')
   await expect(answer).toHaveText('已收到问题。')
   expect((await (await page.request.get(currentAPI(page))).json()).parent_id).toBeNull()
+})
+
+const rangeSource = [
+  'def parse_ranges(spec: str) -> list[int]:',
+  '    def expand(start: int, end: int):',
+  '        """Expand a closed interval."""',
+  '        return range(start, end)',
+  '',
+  '    values = []',
+  '    for item in spec.split(","):',
+  '        item = item.strip()',
+  '        if "-" in item:',
+  '            start, end = map(int, item.split("-"))',
+  '            if start > end:',
+  '                raise ValueError(item)',
+  '            values.extend(expand(start, end))',
+  '        elif item:',
+  '            values.append(int(item))',
+  '    return values',
+  '',
+].join('\r\n')
+const rangeFixed = rangeSource.replace('range(start, end)', 'range(start, end + 1)')
+const proposed = '修复区间解析器漏掉右端点的问题，补齐测试并删除过期说明。'
+async function rangeProject(page: Page, name = 'range-utils') {
+  const dir = await openProject(page, name)
+  const source = join(dir, 'range_parser.py')
+  const notes = join(dir, 'old_notes.md')
+  const added = join(dir, 'tests', 'test_ranges.py')
+  writeFileSync(source, rangeSource)
+  writeFileSync(notes, '# 旧版区间规则\n\n暂时忽略区间右端点。\n')
+  await page.reload()
+  await connected(page)
+  await expect(page.locator('.project-kind')).toContainText('6 个文件')
+  return { source, notes, added }
+}
+async function propose(page: Page, goal = proposed) {
+  await expect(button(page, '问答模式')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, '修改模式').click()
+  await expect(page.locator('.edit-scope')).toContainText('副本')
+  await send(page, goal)
+  await button(page, '本次都允许').click()
+  await expect(button(page, '审查修改')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+async function readyDiff(page: Page) {
+  const editor = page.locator('.patch-pane .monaco-container')
+  await expect(editor).toHaveAttribute('aria-busy', 'false')
+  await expect(editor.locator('.monaco-diff-editor')).toBeVisible()
+  await expect(editor.locator('.diff-fallback')).toHaveCount(0)
+}
+async function capture(page: Page, name: string) {
+  const directory = process.env.CODEPILOT_SCREENSHOT_DIR
+  if (!directory) return
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: join(directory, name + '.png'), animations: 'disabled' })
+}
+test('补丁审查涵盖文件增删改，支持行内与并排、主题切换、一次应用和跨标签撤销', async ({
+  page,
+  context,
+}) => {
+  const errors: string[] = []
+  const requests: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
+  page.on('request', (r) => {
+    if (!r.url().startsWith('http://127.0.0.1:18771/') && !r.url().startsWith('data:')) errors.push(r.url())
+    if (r.method() === 'POST' && r.url().endsWith('/patch')) requests.push(r.postDataJSON().action)
+  })
+  await page.setViewportSize({ width: 1500, height: 872 })
+  const { source, notes, added } = await rangeProject(page)
+  const originalNotes = readFileSync(notes)
+  await capture(page, 'project-home')
+  await propose(page)
+  const panel = page.locator('.patch-pane')
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('.test-state')).toHaveText('未运行测试')
+  await expect(button(page, '问答模式')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(page, '审查修改')).toContainText('3 个文件')
+  const list = panel.locator('.patch-files button')
+  await expect(list).toHaveCount(3)
+  await expect(list.nth(0)).toContainText('修改')
+  await expect(list.nth(1)).toContainText('新增')
+  await expect(list.nth(2)).toContainText('删除')
+  await expect(panel.locator('.patch-caution')).toContainText('删除 1 个文件')
+  expect(readFileSync(source, 'utf8')).toBe(rangeSource)
+  expect(readFileSync(notes)).toEqual(originalNotes)
+  expect(existsSync(added)).toBeFalsy()
+  await readyDiff(page)
+  await expect(panel.locator('.change-count')).toContainText('1 处改动')
+  await expect(panel.locator('.monaco-diff-editor')).toContainText('range(start, end + 1)')
+  await expect(panel.locator('.monaco-diff-editor')).toContainText('range(start, end)')
+  await noOverflow(page)
+  await capture(page, 'patch-review')
+  await button(page, '放大面板').click()
+  await expect(button(page, '切换行内对比')).toBeVisible()
+  await expect(panel.locator('.diff-labels')).toContainText('修改前')
+  await expect(panel.locator('.original .view-lines')).toContainText('range(start, end)')
+  await expect(panel.locator('.modified .view-lines')).toContainText('range(start, end + 1)')
+  await button(page, '切换浅色').click()
+  await expect(panel.locator('.monaco-editor-background').first()).toHaveCSS(
+    'background-color',
+    'rgb(255, 255, 255)',
+  )
+  await capture(page, 'patch-split')
+  await button(page, '收起面板').click()
+  await button(page, '切换并排对比').click()
+  await button(page, '切换行内对比').click()
+  await list.nth(1).click()
+  await readyDiff(page)
+  await expect(panel.locator('.patch-caution')).toContainText('测试文件')
+  await expect(panel.locator('.monaco-diff-editor')).toContainText('test_inclusive_range')
+  await list.nth(2).click()
+  await readyDiff(page)
+  await expect(panel.locator('.monaco-diff-editor')).toContainText('旧版区间规则')
+  await list.first().click()
+  await readyDiff(page)
+  await page.locator('.answer .citation').click()
+  await checkEditor(page, 'return range(start, end)', 4)
+  await button(page, '审查修改').click()
+  await readyDiff(page)
+  const second = await context.newPage()
+  await second.goto(page.url())
+  await connected(second)
+  await button(second, '审查修改').click()
+  await readyDiff(second)
+  await panel.locator('.primary').dblclick()
+  await expect(button(page, '撤销修改')).toBeEnabled()
+  await expect(button(second, '撤销修改')).toBeEnabled()
+  await expect(page.locator('.patch-card')).toContainText('已应用')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(readFileSync(source, 'utf8')).toBe(rangeFixed)
+  expect(readFileSync(added, 'utf8')).toContain('test_inclusive_range')
+  expect(existsSync(notes)).toBeFalsy()
+  await button(second, '撤销修改').click()
+  await expect(panel.locator('.patch-status')).toHaveText('已撤销')
+  await expect(page.locator('.patch-card')).toContainText('已撤销')
+  await expect(button(page, '撤销修改')).toHaveCount(0)
+  expect(readFileSync(source, 'utf8')).toBe(rangeSource)
+  expect(readFileSync(notes)).toEqual(originalNotes)
+  expect(existsSync(added)).toBeFalsy()
+  expect(requests).toEqual(['apply'])
+  await second.close()
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+test('补丁保护本地修改，应用与撤销前均检查整批文件，重新比较不发送新问题', async ({ page }) => {
+  const { source, notes, added } = await rangeProject(page, 'parser-conflict')
+  await propose(page)
+  const panel = page.locator('.patch-pane')
+  await readyDiff(page)
+  const requests: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST') requests.push(r.url())
+  })
+  const manual = rangeSource + '# My local work\r\n'
+  writeFileSync(source, manual)
+  await panel.locator('.primary').click()
+  const warning = panel.locator('.patch-conflicts')
+  await expect(warning).toContainText('已暂停应用')
+  await expect(panel.locator('.primary')).toBeDisabled()
+  expect(readFileSync(source, 'utf8')).toBe(manual)
+  expect(existsSync(notes)).toBeTruthy()
+  expect(existsSync(added)).toBeFalsy()
+  await button(page, '对比本地').click()
+  await readyDiff(page)
+  await expect(panel.locator('.monaco-diff-editor')).toContainText('My local work')
+  await expect(panel.locator('.diff-labels')).toContainText('当前本地')
+  await noOverflow(page)
+  await capture(page, 'patch-conflict')
+  writeFileSync(source, rangeSource + '# Newer change on disk\r\n')
+  await button(page, '重新比较').click()
+  await expect(panel.locator('.monaco-diff-editor')).toContainText('Newer change on disk')
+  await expect(panel.locator('.monaco-diff-editor')).not.toContainText('My local work')
+  writeFileSync(source, rangeSource.replaceAll('\r\n', '\n'))
+  await button(page, '重新比较').click()
+  await expect(panel.locator('.patch-format')).toContainText('UTF-8 · LF → UTF-8 · CRLF')
+  await expect(button(page, '应用修改')).toBeDisabled()
+  await button(page, '原补丁').click()
+  await readyDiff(page)
+  await expect(panel.locator('.monaco-diff-editor')).not.toContainText('My local work')
+  writeFileSync(source, rangeSource)
+  await warning.getByRole('button', { name: '重新比较' }).click()
+  await expect(warning).toHaveCount(0)
+  await panel.locator('.primary').click()
+  await expect(button(page, '撤销修改')).toBeEnabled()
+  const addedSource = readFileSync(added)
+  writeFileSync(added, '# user tests\n')
+  await button(page, '撤销修改').click()
+  await expect(warning).toContainText('已暂停撤销')
+  await expect(button(page, '撤销修改')).toBeDisabled()
+  await expect(panel.locator('.patch-files [aria-pressed=true]')).toContainText('test_ranges.py')
+  expect(readFileSync(added, 'utf8')).toBe('# user tests\n')
+  expect(readFileSync(source, 'utf8')).toBe(rangeFixed)
+  expect(existsSync(notes)).toBeFalsy()
+  await button(page, '对比本地').click()
+  await expect(panel.locator('.diff-labels')).toContainText('撤销目标')
+  writeFileSync(added, addedSource)
+  await warning.getByRole('button', { name: '重新比较' }).click()
+  await button(page, '撤销修改').click()
+  await expect(panel.locator('.patch-status')).toHaveText('已撤销')
+  expect(readFileSync(source, 'utf8')).toBe(rangeSource)
+  expect(requests).toEqual(Array(4).fill(new URL(currentAPI(page) + '/patch', page.url()).href))
+})
+test('补丁可在追问后丢弃、刷新并从变更记录再次打开，无写入或重复确认', async ({ page }) => {
+  const { source } = await rangeProject(page, 'interval-history')
+  await propose(page, '修正区间上下界，保留注释')
+  const first = currentAPI(page)
+  await readyDiff(page)
+  await button(page, '关闭修改审查').click()
+  await send(page, '直接回答 解释原因')
+  await expect(page.locator('.answer').last()).toContainText('收到上一个回答')
+  await button(page, '审查修改').press('Enter')
+  const panel = page.locator('.patch-pane')
+  await expect(panel).toBeFocused()
+  await button(page, '丢弃').click()
+  await expect(panel.locator('.patch-status')).toHaveText('已丢弃')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.patch-card')).toContainText('已丢弃')
+  await expect(button(page, '撤销修改')).toHaveCount(0)
+  expect(readFileSync(source, 'utf8')).toBe(rangeSource)
+  await page.reload()
+  await connected(page)
+  await expect(page.locator('.patch-card')).toContainText('已丢弃')
+  await page.keyboard.press('Control+p')
+  await button(page, '变更记录').click()
+  await page.getByLabel('搜索全部对话').fill('interval-history')
+  const entry = page.locator('.search-entry .open-result')
+  await expect(entry).toHaveCount(1)
+  await expect(entry).toContainText('已丢弃')
+  await entry.click()
+  await readyDiff(page)
+  expect(currentAPI(page)).toBe(first)
+  await expect(page.locator('.answer')).toContainText('不包含结束值')
+  await expect(panel.locator('.monaco-diff-editor')).toContainText('range(start, end + 1)')
+  await expect(panel.locator('.patch-actions button')).toHaveCount(0)
+  expect(readFileSync(source, 'utf8')).toBe(rangeSource)
+})
+test('补丁审查在手机上从回答打开，窄屏操作可见且不遮住草稿', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 })
+  const { source } = await rangeProject(page, 'mobile-parser')
+  await propose(page)
+  await expect(page.locator('.patch-pane')).toHaveCount(0)
+  await ask(page).fill('下一步补齐异常输入的处理')
+  await button(page, '审查修改').click()
+  await readyDiff(page)
+  const panel = page.locator('.patch-pane')
+  await expect(page.locator('main')).toHaveAttribute('inert', '')
+  for (const [width, height] of [
+    [390, 780],
+    [320, 568],
+    [650, 375],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await noOverflow(page)
+    await expect(panel.locator('.primary')).toBeInViewport({ ratio: 1 })
+    await expect(panel.locator('.monaco-container')).toBeInViewport()
+    if (width === 390) await capture(page, 'patch-mobile')
+  }
+  await button(page, '丢弃').click()
+  await expect(panel.locator('.patch-status')).toHaveText('已丢弃')
+  await button(page, '关闭修改审查').click()
+  await expect(ask(page)).toHaveValue('下一步补齐异常输入的处理')
+  await expect(button(page, '查看修改')).toBeVisible()
+  expect(readFileSync(source, 'utf8')).toBe(rangeSource)
+})
+test('补丁任务拒绝读取后不生成变更，问答模式始终只读', async ({ page }) => {
+  const { source } = await rangeProject(page, 'no-access')
+  await button(page, '修改模式').click()
+  await send(page, '修复区间解析问题')
+  await button(page, '拒绝').click()
+  await expect(page.locator('.no-patch')).toContainText('未生成修改')
+  await expect(page.locator('.patch-card')).toHaveCount(0)
+  await expect(button(page, '问答模式')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, '重新编辑问题').click()
+  await expect(button(page, '修改模式')).toHaveAttribute('aria-pressed', 'true')
+  await expect(ask(page)).toHaveValue('修复区间解析问题')
+  await button(page, '问答模式').click()
+  await send(page, '直接回答 区间端点如何处理')
+  await expect(page.locator('.answer').last()).toContainText('收到上一个回答')
+  const run: Run = await (await page.request.get(currentAPI(page))).json()
+  expect(run.intent).toBe('ask')
+  expect(run.patch).toBeNull()
+  expect(readFileSync(source, 'utf8')).toBe(rangeSource)
+})
+
+test('补丁状态先于 HTTP 回执到达也能撤销，切换对话不会带走修改模式', async ({ page }) => {
+  const { source } = await rangeProject(page, 'event-before-post')
+  await propose(page, '仅修复区间右端点')
+  await readyDiff(page)
+  let acknowledge!: () => void
+  const held = new Promise<void>((resolve) => {
+    acknowledge = resolve
+  })
+  await page.route('**/patch', async (route) => {
+    if (route.request().method() !== 'POST' || route.request().postDataJSON().action !== 'apply')
+      return route.continue()
+    const response = await route.fetch()
+    await held
+    await route.fulfill({ response })
+  })
+  await button(page, '应用修改').click()
+  try {
+    await expect(page.locator('.patch-card')).toContainText('已应用')
+  } finally {
+    acknowledge()
+  }
+  await expect(button(page, '撤销修改')).toBeEnabled()
+  await button(page, '撤销修改').click()
+  await expect(page.locator('.patch-card')).toContainText('已撤销')
+  expect(readFileSync(source, 'utf8')).toBe(rangeSource)
+  await button(page, '关闭修改审查').click()
+  await button(page, '修改模式').click()
+  await ask(page).fill('保留这条修改草稿')
+  await page.keyboard.press('Control+k')
+  await expect(button(page, '问答模式')).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('.chat-list .nav-btn').first().click()
+  await expect(button(page, '修改模式')).toHaveAttribute('aria-pressed', 'true')
+  await expect(ask(page)).toHaveValue('保留这条修改草稿')
+})
+
+test('补丁模式仅出现在本地项目，公开仓库只提供问答和浏览', async ({ page }) => {
+  await page.route('**/api/bootstrap', async (route) => {
+    const response = await route.fetch()
+    const data: Setup = await response.json()
+    await route.fulfill({
+      response,
+      json: { ...data, workspaces: data.workspaces.map((w) => ({ ...w, kind: 'github' })) },
+    })
+  })
+  await openProject(page, 'snapshot')
+  await expect(button(page, '修改模式')).toHaveCount(0)
+  await send(page, '直接回答 项目有哪些模块')
+  await expect(page.locator('.answer')).toContainText('已收到问题')
+  const run: Run = await (await page.request.get(currentAPI(page))).json()
+  expect(run.intent).toBe('ask')
+  await button(page, '项目文件').click()
+  await page.locator('.tree-file[title="run.py"]').click()
+  await checkEditor(page, 'def run')
+})
+
+test('补丁对比模块加载失败仍可核对完整原文并安全丢弃，源码退回轻量视图', async ({ page }) => {
+  const { source } = await rangeProject(page, 'reader-offline')
+  await page.route('**/assets/monaco-*.js', (route) => route.abort())
+  await propose(page, '检查区间错误并尝试修复')
+  const fallback = page.locator('.diff-fallback')
+  await expect(fallback.locator('pre').first()).toHaveText(rangeSource)
+  await expect(fallback.locator('pre').last()).toHaveText(rangeFixed)
+  await button(page, '丢弃').click()
+  await expect(page.locator('.patch-card')).toContainText('已丢弃')
+  await page.locator('.answer .citation').click()
+  await expect(page.locator('.source-code .hit')).toContainText('return range(start, end)')
+  expect(readFileSync(source, 'utf8')).toBe(rangeSource)
 })

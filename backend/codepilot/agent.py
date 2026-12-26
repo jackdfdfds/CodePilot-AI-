@@ -9,7 +9,8 @@ import httpx
 
 from .catalog import Catalog, Target, sensitive
 from .context import ObservedContext, selector_config
-from .providers import SYSTEM, BaseModelAdapter, ProviderModel
+from .patches import EditProject
+from .providers import EDIT_SYSTEM, SYSTEM, BaseModelAdapter, ProviderModel
 from .schema import Action, ContextPolicy, CreateRequest, Run, ServiceError, Usage
 from .store import Stopped, Store, interrupt
 from .streaming import StreamInterrupted
@@ -92,7 +93,7 @@ class WorkbenchAgent(DefaultAgent):
         super().__init__(
             model,
             env,
-            system_template=SYSTEM,
+            system_template=EDIT_SYSTEM if env.project.editing else SYSTEM,
             instance_template="{{task}}",
             step_limit=model.max_calls,
             cost_limit=0,
@@ -103,13 +104,21 @@ class WorkbenchAgent(DefaultAgent):
     def execute_actions(self, message: dict) -> list[dict]:
         plans = [Action.model_validate(a) for a in message["extra"]["actions"]]
         partial = bool(message["extra"].get("partial"))
+        project = self.env.project
+        patch = project.patch if isinstance(project, EditProject) else None
         event = "model.responded" if plans else ("run.incomplete" if partial else "run.completed")
-        with self.env.store.update(self.env.task, event) as run:
+        with self.env.store.update(self.env.task, "patch.proposed" if patch else event, patch=patch) as run:
             step = run.rounds[-1]
             step.actions = plans
             usage = message["extra"]["usage"]
             step.usage = Usage.model_validate(usage) if usage else None
-            if not plans:
+            if patch:
+                step.title = "生成待审查的修改"
+                run.patch = patch.info()
+                run.answer = project.summary
+                run.status = "completed"
+                run.exit_status = "Proposed"
+            elif not plans:
                 step.title = "生成分析结果"
                 run.answer = message["content"]
                 run.status = "incomplete" if partial else "completed"
@@ -118,7 +127,7 @@ class WorkbenchAgent(DefaultAgent):
                 step.title = plans[0].label
             else:
                 step.title = f"检查项目文件 · {len(plans)} 个动作"
-        if not plans:
+        if not plans or patch:
             raise Submitted({"role": "exit", "content": "", "extra": {"exit_status": "Answered"}})
         return super().execute_actions(message)
 
@@ -153,7 +162,10 @@ class Runner:
         if req.context.strategy == "truncate" and req.context.keep_ratio >= req.context.threshold:
             raise ServiceError("截断后的保留比例需要低于触发阈值。", 422)
         workspace, root = self.store.workspace(req.workspace_id)
-        project = LocalProject(root, workspace.name, target.secrets, selected=req.selected_files)
+        if req.intent == "edit" and workspace.kind != "local":
+            raise ServiceError("公开仓库快照仅供阅读。请打开本机项目后再生成修改。", 422)
+        project_type = EditProject if req.intent == "edit" else LocalProject
+        project = project_type(root, workspace.name, target.secrets, selected=req.selected_files)
         project.prioritize(req.goal)
         prompt = self.build_prompt(req)
         run, created = self.store.create(req, target.model, project.name)

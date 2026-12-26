@@ -77,6 +77,39 @@ def answer(request):
 
     if payload.get("max_tokens", payload.get("max_completion_tokens")) == 480:
         text = "已检查项目中获准读取的文件。"
+    elif "区间" in goal and any(t["function"]["name"] == "propose_patch" for t in payload.get("tools", [])):
+        multiple = "补齐测试" in goal
+        if not results:
+            ask("read_file", file="range_parser.py")
+            if multiple:
+                ask("read_file", file="old_notes.md")
+        elif any(r["status"] == "rejected" for r in results):
+            text = "未获准查看实现，没有生成变更。"
+        else:
+            edits = [
+                {
+                    "operation": "replace",
+                    "file": "range_parser.py",
+                    "old_text": "range(start, end)",
+                    "new_text": "range(start, end + 1)",
+                }
+            ]
+            if multiple:
+                edits.extend(
+                    [
+                        {
+                            "operation": "add",
+                            "file": "tests/test_ranges.py",
+                            "new_text": "from range_parser import parse_ranges\n\n\ndef test_inclusive_range():\n    assert parse_ranges('1-3') == [1, 2, 3]\n",
+                        },
+                        {"operation": "delete", "file": "old_notes.md"},
+                    ]
+                )
+            ask(
+                "propose_patch",
+                summary="Python 的 `range` 不包含结束值。把 `range_parser.py:4` 的上界改为 `end + 1`，让 `1-3` 返回 `[1, 2, 3]`，单点区间 `4-4` 也会返回 `[4]`。",
+                changes=edits,
+            )
     elif "长段落" in goal and "上一轮问答" not in goal:
         text = "## 回答起点\n\n" + "需要逐项核实结果。\n\n" * 55 + "回答末尾"
     elif "直接回答" in goal or "上一轮问答" in goal:

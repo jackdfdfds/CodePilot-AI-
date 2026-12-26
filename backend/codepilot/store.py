@@ -1,6 +1,7 @@
 """One runner per local workbench. Publish only after state and event have committed."""
 
 import json
+import logging
 import sqlite3
 import threading
 import time
@@ -10,10 +11,14 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import NamedTuple
 
+from .catalog import Secrets
+from .patch_io import review, write_patch
+from .patches import Patch
 from .schema import (
     ACTIVE,
     CreateRequest,
     Decision,
+    PatchDecision,
     Run,
     RunHead,
     ServiceError,
@@ -87,6 +92,10 @@ class Store:
             );
             CREATE UNIQUE INDEX IF NOT EXISTS one_active
                 ON runs((1)) WHERE status IN ('running', 'waiting');
+            CREATE TABLE IF NOT EXISTS patches (
+                run_id TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
+                document TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS events (
                 cursor INTEGER PRIMARY KEY AUTOINCREMENT,
                 run_id TEXT NOT NULL REFERENCES runs(id),
@@ -118,7 +127,15 @@ class Store:
                 interrupt(run, failure="上次服务已退出，未完成的动作不会自动重试。请新建任务。")
                 self._save(run, "run.interrupted")
 
-    def _save(self, run: Run, kind: str, action_id: str | None = None, request_id: str | None = None):
+    def _save(
+        self,
+        run: Run,
+        kind: str,
+        action_id: str | None = None,
+        request_id: str | None = None,
+        *,
+        patch: Patch | None = None,
+    ):
         """Caller holds the condition lock. No database transaction spans user input or an API request."""
         run.revision += 1
         with self.db:
@@ -130,6 +147,12 @@ class Store:
                 """,
                 (run.id, request_id, run.status, run.head().model_dump_json(), run.model_dump_json()),
             )
+            if patch:
+                self.db.execute(
+                    """INSERT INTO patches(run_id,document) VALUES (?,?)
+                    ON CONFLICT(run_id) DO UPDATE SET document=excluded.document""",
+                    (run.id, patch.model_dump_json()),
+                )
             self.db.execute(
                 "INSERT INTO events(run_id,revision,kind,action_id,at) VALUES(?,?,?,?,?)",
                 (run.id, run.revision, kind, action_id, utcnow()),
@@ -138,7 +161,12 @@ class Store:
         # request may publish a draft, and its next committed event supersedes it.
         self._live = LiveAnswer(run.id, run.revision) if kind == "model.requested" else None
         self.changed.notify_all()
-        self._publish()
+        try:
+            self._publish()
+        except RuntimeError:
+            # The transaction already committed. A closing socket loop must
+            # not roll back just the files and leave an applied record behind.
+            logging.warning("Notification loop unavailable after saving %s", kind)
 
     def live_answer(self) -> LiveAnswer | None:
         with self.changed:
@@ -321,6 +349,7 @@ class Store:
                 run = self.get(previous[0])
                 if (
                     run.goal != req.goal.strip()
+                    or run.intent != req.intent
                     or run.provider != req.provider
                     or run.model != model
                     or run.share_history != req.share_history
@@ -352,6 +381,7 @@ class Store:
                 allow_selected=req.allow_selected,
                 allow_project=req.allow_project,
                 mode="agent",
+                intent=req.intent,
                 provider=req.provider,
                 share_history=req.share_history,
                 status="running",
@@ -371,11 +401,57 @@ class Store:
         return run
 
     @contextmanager
-    def update(self, run_id: str, kind: str, action_id: str | None = None) -> Iterator[Run]:
+    def update(
+        self, run_id: str, kind: str, action_id: str | None = None, *, patch: Patch | None = None
+    ) -> Iterator[Run]:
         with self.changed:
             run = self.worker_run(run_id)
             yield run
-            self._save(run, kind, action_id=action_id)
+            self._save(run, kind, action_id=action_id, patch=patch)
+
+    def _patch(self, run: Run) -> tuple[Patch, Path]:
+        row = self.db.execute("SELECT document FROM patches WHERE run_id=?", (run.id,)).fetchone()
+        if not row or not run.patch or run.intent != "edit" or run.status != "completed":
+            raise ServiceError("这条任务没有可审查的变更。", 404)
+        workspace, root = self.workspace(run.workspace_id)
+        if workspace.kind != "local":
+            raise ServiceError("仅可在本机项目审查变更。", 422)
+        return Patch.model_validate_json(row[0]), root
+
+    def review_patch(self, run_id: str, secrets: Secrets) -> dict:
+        with self.changed:
+            run = self.get(run_id)
+            patch, root = self._patch(run)
+            return review(run, patch, root, secrets)
+
+    def decide_patch(self, run_id: str, decision: PatchDecision, secrets: Secrets) -> Run:
+        # Serialise approval with other tabs, task creation and conversation removal.
+        with self.changed:
+            run = self.get(run_id)
+            patch, root = self._patch(run)
+            assert run.patch
+            old, new = {
+                "apply": ("pending", "applied"),
+                "discard": ("pending", "discarded"),
+                "revert": ("applied", "reverted"),
+            }[decision.action]
+            if run.patch.status == new and run.revision == decision.revision + 1:
+                return run
+            if run.patch.status != old or decision.revision != run.revision:
+                raise ServiceError("变更已处理或版本已更新，请重新比较。")
+            if self.active():
+                raise ServiceError("请等待当前任务结束再处理变更。")
+            run.patch.status = new
+            run.patch.updated_at = utcnow()
+            try:
+                if decision.action == "discard":
+                    self._save(run, "patch.discarded")
+                else:
+                    with write_patch(patch, root, decision.action == "revert", secrets):
+                        self._save(run, "patch." + new, patch=patch)
+            except sqlite3.Error as exc:
+                raise ServiceError("无法保存变更记录，本次操作已取消。请检查磁盘空间并重新比较。") from exc
+            return run
 
     def decide(self, run_id: str, action_id: str, decision: Decision) -> Run:
         if decision.allow_for_run and not decision.allow:

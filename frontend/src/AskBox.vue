@@ -6,6 +6,7 @@ import {
   CircleAlert,
   CornerDownLeft,
   FolderOpen,
+  GitPullRequest,
   LoaderCircle,
   Paperclip,
   Settings2,
@@ -19,12 +20,14 @@ import FileIcon from './FileIcon.vue'
 import ModelPicker from './ModelPicker.vue'
 import ReadAccess from './ReadAccess.vue'
 import { addPath, includesPath, isFolder } from './scope'
-import type { HistoryChoice, ModelChoice, Policy, Provider } from './types'
+import type { HistoryChoice, Intent, ModelChoice, Policy, Provider } from './types'
 
 const props = defineProps<{
   modelValue: string
   selected: string[]
   project: string
+  local: boolean
+  intent: Intent
   selectedCount: number
   automatic: boolean
   paths: string[]
@@ -45,6 +48,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
   scope: [files: string[]]
   access: [value: boolean]
+  intent: [value: Intent]
   files: []
   send: [allowSelected: boolean, history: HistoryChoice]
   stop: []
@@ -125,6 +129,10 @@ const matches = computed(() => {
   }
   return direct.concat(other).slice(0, 10)
 })
+function chooseIntent(intent: Intent) {
+  emit('intent', intent)
+  focus()
+}
 function focus() {
   nextTick(() => editor.value?.focus())
 }
@@ -303,7 +311,7 @@ defineExpose({ focus })
 </script>
 <template>
   <div class="ask-group">
-    <div class="ask-box" ref="host">
+    <div class="ask-box" ref="host" :class="{ 'edit-draft': intent === 'edit' && !runningLabel }">
       <div class="attachments" v-if="selected.length">
         <button
           v-for="path in selected"
@@ -331,9 +339,11 @@ defineExpose({ focus })
         :placeholder="
           runningLabel
             ? '可以先写下追问…'
-            : previousProvider
-              ? '继续提问，输入 @ 引用文件或目录…'
-              : '提问或粘贴报错，输入 @ 引用文件或目录…'
+            : intent === 'edit'
+              ? '描述希望修改的代码，输入 @ 限定文件或目录…'
+              : previousProvider
+                ? '继续提问，输入 @ 引用文件或目录…'
+                : '提问或粘贴报错，输入 @ 引用文件或目录…'
         "
         maxlength="4000"
         aria-label="输入问题"
@@ -361,6 +371,26 @@ defineExpose({ focus })
           <Paperclip /><span v-if="selected.length">{{ selected.length }}</span>
         </button>
         <span class="tool-separator" />
+        <div v-if="local && !runningLabel" class="intent-switch" role="group" aria-label="任务模式">
+          <button
+            aria-label="问答模式"
+            :aria-pressed="intent === 'ask'"
+            title="只读分析项目"
+            :disabled="busy"
+            @click="chooseIntent('ask')"
+          >
+            问答
+          </button>
+          <button
+            aria-label="修改模式"
+            :aria-pressed="intent === 'edit'"
+            title="在副本里生成修改，审查后再应用"
+            :disabled="busy"
+            @click="chooseIntent('edit')"
+          >
+            修改
+          </button>
+        </div>
         <ModelPicker
           :providers="providers"
           :choice="choice"
@@ -404,12 +434,23 @@ defineExpose({ focus })
           v-else-if="!cross"
           class="send"
           aria-label="发送问题"
-          :title="offline ? '离线模式' : configured ? '发送问题 · Enter' : '查看模型设置'"
+          :title="
+            offline
+              ? '离线模式'
+              : !configured
+                ? '查看模型设置'
+                : intent === 'edit'
+                  ? '生成修改 · Enter'
+                  : '发送问题 · Enter'
+          "
           :disabled="!ready"
           @click="$event.detail < 2 && submit()"
         >
           <LoaderCircle v-if="busy" class="spin" /><ArrowUp v-else />
         </button>
+      </div>
+      <div v-if="intent === 'edit' && !runningLabel" class="edit-scope">
+        <GitPullRequest />在副本中生成修改，确认应用后才写入项目
       </div>
       <div v-if="!runningLabel && cross && previousProvider && service" class="share-history">
         <span title="上一轮的原问题和回答末尾最多 8,000 字，可能包含源码。"

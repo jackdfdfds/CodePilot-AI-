@@ -16,9 +16,11 @@ import {
   ArrowRight,
   ArrowUpRight,
   PenLine,
+  GitPullRequest,
 } from '@lucide/vue'
 import {
   actionName,
+  patchStatus,
   modelLabel,
   providerLabel,
   fmt,
@@ -29,7 +31,7 @@ import {
   statusText,
   usage,
 } from './present'
-import type { Run, Action, Decision, Provider, FileTarget } from './types'
+import type { Run, Action, Decision, Provider, FileTarget, Intent } from './types'
 import ActionPanel from './ActionPanel.vue'
 import CodePilotBrand from './CodePilotBrand.vue'
 import FileIcon from './FileIcon.vue'
@@ -43,13 +45,15 @@ const props = defineProps<{
   last: boolean
   editable: boolean
   readingSource?: string
+  reviewing?: boolean
   retryFolder?: string
 }>()
 const emit = defineEmits<{
   decide: [id: string, action: string, decision: Decision]
   context: [run: Run]
   source: [file: FileTarget, button: HTMLElement]
-  edit: [value: string]
+  review: [task: Run, button: HTMLElement]
+  edit: [value: string, intent?: Intent]
   retryFolder: []
   credentials: [provider: string]
 }>()
@@ -105,7 +109,9 @@ const loadingLabel = computed(() =>
     : lastStep.value?.kind === 'summary'
       ? '正在压缩上下文…'
       : ops.value.length
-        ? '正在整理回答…'
+        ? props.task.intent === 'edit'
+          ? '正在准备修改…'
+          : '正在整理回答…'
         : '正在分析问题…',
 )
 const status = {
@@ -162,7 +168,7 @@ async function handleClick(e: MouseEvent) {
         v-if="editable && last && !active"
         title="重新编辑问题"
         aria-label="重新编辑问题"
-        @click="emit('edit', task.goal)"
+        @click="emit('edit', task.goal, task.intent)"
       >
         <PenLine />
       </button>
@@ -221,8 +227,17 @@ async function handleClick(e: MouseEvent) {
           </button>
           <p v-if="s.summary">{{ s.summary }}</p>
           <div v-for="op in s.actions" :key="op.id" class="trace-op">
-            <button class="op-target" :disabled="op.status !== 'done'" @click="showSource(op, $event)">
-              <Folder v-if="op.tool === 'list_files'" /><FileSearch
+            <button
+              class="op-target"
+              :disabled="op.status !== 'done'"
+              @click="
+                op.tool === 'propose_patch'
+                  ? emit('review', task, $event.currentTarget as HTMLElement)
+                  : showSource(op, $event)
+              "
+            >
+              <GitPullRequest v-if="op.tool === 'propose_patch'" />
+              <Folder v-else-if="op.tool === 'list_files'" /><FileSearch
                 v-else-if="op.tool === 'search_code'"
               /><Code2 v-else />
               <span
@@ -291,6 +306,24 @@ async function handleClick(e: MouseEvent) {
           ><small v-if="op.start_line && op.start_line > 1">L{{ op.start_line }}</small>
         </button>
       </div>
+      <button
+        v-if="task.patch"
+        class="patch-card"
+        :aria-expanded="reviewing"
+        :aria-label="task.patch.status === 'pending' ? '审查修改' : '查看修改'"
+        @click="emit('review', task, $event.currentTarget as HTMLElement)"
+      >
+        <GitPullRequest class="patch-mark" />
+        <strong>{{ task.patch.files }} 个文件</strong>
+        <span class="plus-count">+{{ task.patch.additions }}</span>
+        <span class="minus-count">−{{ task.patch.deletions }}</span>
+        <span class="grow" />
+        <span class="patch-status" :data-status="task.patch.status">{{
+          patchStatus[task.patch.status]
+        }}</span>
+        <ChevronRight />
+      </button>
+      <p v-else-if="task.intent === 'edit' && !active" class="no-patch">未生成修改，项目文件保持原样。</p>
       <footer v-if="!active">
         <button v-if="task.answer" title="复制回答" aria-label="复制回答" class="text-btn" @click="copy">
           <Check v-if="copied === '已复制'" /><Copy v-else />{{ copied || '复制' }}
@@ -306,7 +339,7 @@ async function handleClick(e: MouseEvent) {
           <button
             class="text-btn"
             v-if="task.status === 'failed' || task.status === 'cancelled'"
-            @click="emit('edit', task.goal)"
+            @click="emit('edit', task.goal, task.intent)"
           >
             <RefreshCw />重新提问
           </button>

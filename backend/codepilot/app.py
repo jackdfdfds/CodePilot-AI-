@@ -17,7 +17,7 @@ from . import MAX_CALLS, OUTPUT_LIMIT, REQUEST_LIMIT, ROOT, VERSION
 from .agent import Runner
 from .catalog import Catalog
 from .providers import MODEL_NAME
-from .schema import CreateRequest, Credential, Decision, RestoreRequest, Run, ServiceError
+from .schema import CreateRequest, Credential, Decision, PatchDecision, RestoreRequest, Run, ServiceError
 from .store import Store, single_runner
 from .workspace_api import workspace_routes
 
@@ -158,6 +158,14 @@ def create_app(
     @app.post("/api/runs/{run_id}/cancel")
     def cancel(run_id: str) -> Run:
         return app.state.store.cancel(run_id)
+
+    @app.get("/api/runs/{run_id}/patch")
+    def patch(run_id: str):
+        return app.state.store.review_patch(run_id, app.state.catalog.secrets)
+
+    @app.post("/api/runs/{run_id}/patch")
+    def decide_patch(run_id: str, data: PatchDecision) -> Run:
+        return app.state.store.decide_patch(run_id, data, app.state.catalog.secrets)
 
     @app.get("/api/runs/{run_id}/events")
     def events(run_id: str, after: int = 0):

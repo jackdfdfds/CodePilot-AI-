@@ -10,9 +10,11 @@ import {
   CodeXml,
   BookOpenText,
   History,
+  PanelsTopLeft,
 } from '@lucide/vue'
 import { languageName, localTarget, prettyJson, renderDocument } from './reader'
 import CodeLines from './CodeLines.vue'
+import MonacoSurface from './MonacoSurface.vue'
 
 const props = defineProps<{
   text: string
@@ -43,7 +45,23 @@ const previewing = computed(() => !raw.value && readable.value)
 const prose = computed(() => previewing.value && (md.value || plain.value))
 const wrap = ref(localStorage.getItem('cp.wrap') !== 'off')
 const displayed = computed(() => (previewing.value ? (json.value ?? props.text) : props.text))
-const source = ref<InstanceType<typeof CodeLines>>()
+const source = ref<InstanceType<typeof CodeLines> | InstanceType<typeof MonacoSurface>>()
+const editorFailed = ref(false)
+const editorChoice = ref<boolean>()
+const desktop = window.matchMedia('(min-width: 760px)').matches
+const useEditor = computed(
+  () =>
+    local.value &&
+    !previewing.value &&
+    !editorFailed.value &&
+    (editorChoice.value ?? (desktop && !readable.value && (props.total || 0) <= 1600)),
+)
+async function toggleEditor() {
+  const line = source.value?.topLine() || 1
+  editorChoice.value = !useEditor.value
+  await nextTick()
+  await source.value?.go(line > 1 ? line : props.line, line > 1 ? line : props.endLine)
+}
 const scroll = ref<HTMLElement>()
 const feedback = ref('')
 const popover = ref<'' | 'outline' | 'line'>('')
@@ -220,6 +238,16 @@ onBeforeUnmount(() => {
       <ListTree /><span>大纲</span>
     </button>
     <button
+      v-if="local && !readable && text && !editorFailed"
+      class="icon"
+      :aria-pressed="useEditor"
+      :title="useEditor ? '切换轻量视图' : '切换 Monaco 代码视图'"
+      :aria-label="useEditor ? '切换轻量视图' : '切换 Monaco 代码视图'"
+      @click="toggleEditor"
+    >
+      <PanelsTopLeft />
+    </button>
+    <button
       v-if="local && total"
       data-menu="line"
       class="icon"
@@ -286,6 +314,17 @@ onBeforeUnmount(() => {
     />
     <article v-else class="project-doc plain-text">{{ text }}</article>
   </div>
+  <MonacoSurface
+    v-else-if="useEditor"
+    ref="source"
+    :key="filename"
+    :filename="filename"
+    :text="displayed"
+    :wrap="wrap"
+    :line="line"
+    :end-line="endLine"
+    @failure="editorFailed = true"
+  />
   <CodeLines
     v-else
     ref="source"

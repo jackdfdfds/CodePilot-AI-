@@ -175,11 +175,37 @@ export function useWorkbench() {
     if (deleted.has(run.id)) return
     const i = heads.value.findIndex((h) => h.id === run.id)
     if (i >= 0 && heads.value[i].revision > run.revision) return
-    const { id, title, workspace_id, parent_id, status, created_at, revision, provider, model } = run
+    const {
+      id,
+      title,
+      workspace_id,
+      parent_id,
+      status,
+      created_at,
+      revision,
+      provider,
+      model,
+      intent,
+      patch,
+    } = run
     if (live.value?.id === id && revision > live.value.revision) live.value = undefined
-    const head = { id, title, workspace_id, parent_id, status, created_at, revision, provider, model }
+    const head = {
+      id,
+      title,
+      workspace_id,
+      parent_id,
+      status,
+      created_at,
+      revision,
+      provider,
+      model,
+      intent,
+      patch,
+    }
     heads.value = i < 0 ? [head, ...heads.value] : heads.value.map((h) => (h.id === id ? head : h))
     if (id === openId.value) current.value = run
+    else if (previous.value.some((prior) => prior.id === id))
+      previous.value = previous.value.map((prior) => (prior.id === id ? run : prior))
   }
   const load = (id: string) => request<Run>('runs/' + encodeURIComponent(id))
   async function choose(id: string, snapshot?: Run) {
@@ -243,8 +269,12 @@ export function useWorkbench() {
         else if (active.value && !params.has('workspace')) await choose(active.value.id)
         else browse(saved || spaces.value[0])
       } else if (target && index.value.has(target)) {
-        if (current.value?.id === target) accept(await load(target))
-        else await choose(target)
+        if (current.value?.id === target) {
+          accept(await load(target))
+          for (const prior of previous.value) {
+            if ((index.value.get(prior.id)?.revision ?? 0) > prior.revision) accept(await load(prior.id))
+          }
+        } else await choose(target)
       } else if (!workspace.value && spaces.value.length) browse(saved || spaces.value[0])
       if (disposed) return
       const ws = new WebSocket(
@@ -352,6 +382,7 @@ export function useWorkbench() {
     selectFiles,
     browse,
     choose,
+    accept,
     create: (data: NewTask) => send('runs', data, true),
     decide: (id: string, action: string, decision: Decision) =>
       send('runs/' + id + '/actions/' + action, decision),

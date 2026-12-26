@@ -12,6 +12,7 @@ import {
   FileCode2,
   Folder,
   Gauge,
+  GitPullRequest,
   LoaderCircle,
   Menu,
   MessageSquare,
@@ -30,11 +31,12 @@ import {
 import { useWorkbench, request } from './useWorkbench'
 import { useModels } from './useModels'
 import { folders, includesPath, isFolder, leadingFolder } from './scope'
-import { date, defaultPolicy, fmt, isActive, missingText, statusText } from './present'
+import { date, defaultPolicy, fmt, isActive, missingText, statusText, patchStatus } from './present'
 import type {
   Catalog,
   FileTarget,
   HistoryChoice,
+  Intent,
   ModelChoice,
   NewTask,
   Policy,
@@ -42,6 +44,7 @@ import type {
   Workspace,
 } from './types'
 import ProjectView from './ProjectView.vue'
+import PatchReview from './PatchReview.vue'
 import FileDivider from './FileDivider.vue'
 import WorkspaceDialog from './WorkspaceDialog.vue'
 import TraceView from './TraceView.vue'
@@ -76,6 +79,7 @@ const {
   selectFiles,
   browse,
   choose,
+  accept,
   create,
   decide,
   cancel,
@@ -84,6 +88,11 @@ const {
 const dialog = ref<'' | 'settings' | 'context' | 'projects' | 'search'>('')
 const search = ref('')
 const archive = ref(false)
+const changesOnly = ref(false)
+function filterHistory(mode: 'all' | 'changes' | 'archived') {
+  archive.value = mode === 'archived'
+  changesOnly.value = mode === 'changes'
+}
 const searchInput = ref<HTMLInputElement>()
 const navUndo = ref<HTMLElement>()
 const searchUndo = ref<HTMLElement>()
@@ -140,7 +149,8 @@ watch(
   { immediate: true },
 )
 const target = shallowRef<FileTarget>()
-const panel = computed(() => !!target.value)
+const reviewId = ref('')
+const panel = computed(() => !!target.value || !!reviewId.value)
 const readingSource = ref<string>()
 let sourceButton: HTMLElement | undefined
 const panelWidth = ref(0)
@@ -153,7 +163,9 @@ const catalogError = ref('')
 const reading = ref(false)
 let catalogId = 0
 const drafts = reactive<Record<string, string>>({})
+const modes = reactive<Record<string, Intent>>({})
 const draftKey = computed(() => openId.value || workspace.value?.id || '')
+const intent = computed(() => (workspace.value?.kind === 'local' ? modes[draftKey.value] || 'ask' : 'ask'))
 const { choice, service, defaultModel, providers, pickModel, setDefault, applyCatalog, clearChoice } =
   useModels(setup, draftKey, current)
 const accessKey = computed(() =>
@@ -202,22 +214,41 @@ const recent = computed(() => conversations.value.filter((h) => h.workspace_id =
 const hasArchive = computed(() =>
   heads.value.some((h) => !spaces.value.some((w) => w.id === h.workspace_id)),
 )
+const hasChanges = computed(() => heads.value.some((h) => h.patch))
 const leaves = computed(() => new Set(conversations.value.map((h) => h.id)))
 watch(heads, (next, old) => {
+  // Also refresh this tab's catalog after a decision made in another tab or an older turn.
+  const revisions = new Map(old.map((h) => [h.id, h.revision]))
+  if (
+    workspace.value &&
+    next.some(
+      (h) =>
+        h.workspace_id === workspace.value?.id &&
+        (h.patch?.status === 'applied' || h.patch?.status === 'reverted') &&
+        revisions.get(h.id) !== h.revision,
+    )
+  )
+    void loadFiles()
   if (next.length >= old.length) return
   const kept = new Set(next.map((h) => h.id))
   for (const h of old)
     if (!kept.has(h.id)) {
       delete drafts[h.id]
+      delete modes[h.id]
       clearChoice(h.id)
       if (usageTask.value?.id === h.id) usageTask.value = undefined
     }
   if (!current.value && dialog.value === 'context') close()
-  if (!current.value && target.value?.op) closeFiles()
+  if (!current.value && (target.value?.op || reviewId.value)) closeFiles()
+  if (!hasChanges.value) changesOnly.value = false
 })
 const results = computed(() => {
   const query = search.value.trim().toLocaleLowerCase()
-  const entries = query ? heads.value : conversations.value
+  const entries = changesOnly.value
+    ? heads.value.filter((h) => h.patch)
+    : query
+      ? heads.value
+      : conversations.value
   return entries.filter((h) => {
     const project = spaces.value.find((w) => w.id === h.workspace_id)
     if (archive.value ? project : !project) return false
@@ -225,6 +256,7 @@ const results = computed(() => {
   })
 })
 const turns = computed(() => (current.value ? [...previous.value, current.value] : []))
+const reviewRun = computed(() => turns.value.find((run) => run.id === reviewId.value))
 const parent = computed(() =>
   current.value?.answer && current.value.status !== 'cancelled' ? current.value : previous.value.at(-1),
 )
@@ -263,6 +295,8 @@ const boxProps = computed(() => ({
   paths: pickerPaths.value,
   selectedCount: catalog.value?.files.filter((f) => includesPath(selectedFiles.value, f.path)).length || 0,
   project: workspace.value?.name || '',
+  local: workspace.value?.kind === 'local',
+  intent: intent.value,
   automatic: automatic.value,
   online: online.value,
   busy: busy.value,
@@ -296,7 +330,7 @@ const retryFolder = computed(() => {
 function useRetryFolder() {
   if (!current.value || !retryFolder.value) return
   selectFiles([retryFolder.value])
-  edit(current.value.goal)
+  edit(current.value.goal, current.value.intent)
 }
 const starters = [
   {
@@ -338,6 +372,7 @@ function show(d: typeof dialog.value) {
   dialog.value = d
   if (d === 'search') {
     search.value = ''
+    changesOnly.value = false
     archive.value = !spaces.value.length && hasArchive.value
     nextTick(() => searchInput.value?.focus())
   }
@@ -368,14 +403,41 @@ function keepReference(button?: HTMLElement) {
 function showSource(file: FileTarget, button: HTMLElement) {
   const restore = !panel.value && keepReference(button)
   sourceButton = button
+  reviewId.value = ''
   target.value = file
   if (restore) nextTick(restore)
   if (!canSplit.value || button.matches(':focus-visible'))
     nextTick(() => document.querySelector<HTMLElement>('.files-pane')?.focus({ preventScroll: true }))
 }
+function showReview(run: Run, button?: HTMLElement) {
+  if (!run.patch || run.workspace_id !== workspace.value?.id) return
+  const restore = !panel.value && keepReference(button)
+  sourceButton = button
+  readingSource.value = undefined
+  target.value = undefined
+  reviewId.value = run.id
+  if (restore) nextTick(restore)
+  if (!canSplit.value || button?.matches(':focus-visible'))
+    nextTick(() => document.querySelector<HTMLElement>('.patch-pane')?.focus({ preventScroll: true }))
+}
+watch(current, (run, prior) => {
+  if (
+    run?.patch?.status === 'pending' &&
+    prior?.id === run.id &&
+    isActive(prior) &&
+    canSplit.value &&
+    !panel.value
+  )
+    showReview(run)
+})
+watch(openId, () => {
+  if (reviewId.value) closeFiles()
+})
 function files() {
   if (!workspace.value) return
   sourceButton = undefined
+  reviewId.value = ''
+  readingSource.value = undefined
   target.value = { path: '' }
 }
 function closeFiles() {
@@ -383,6 +445,7 @@ function closeFiles() {
   const restore = keepReference(button)
   const focus = coversChat.value || document.activeElement?.closest('.files-pane')
   sourceButton = undefined
+  reviewId.value = ''
   readingSource.value = undefined
   target.value = undefined
   expanded.value = false
@@ -434,11 +497,18 @@ async function open(id: string) {
   closeFiles()
   await choose(id)
 }
+async function openResult(id: string) {
+  const review = changesOnly.value
+  await open(id)
+  if (review && current.value?.id === id) showReview(current.value)
+}
 watch(
   [loading, () => current.value?.id, () => current.value?.revision, streamingText],
   ([isLoading, id, , draft], [wasLoading, oldId, , previousDraft]) => {
     const v = viewport.value
     if (isLoading || !v || !current.value) return
+    if (!wasLoading && id === oldId && current.value.patch && current.value.patch.status !== 'pending')
+      return
     // Do not drag a reader back to the end, including on the final REST snapshot.
     if (!wasLoading && id === oldId && (draft || previousDraft)) {
       if (stickToEnd) latest()
@@ -456,7 +526,8 @@ watch(
   },
   { flush: 'post' },
 )
-function edit(value: string) {
+function edit(value: string, mode?: Intent) {
+  if (mode) modes[draftKey.value] = mode
   text.value = value
   askBox.value?.focus()
 }
@@ -489,6 +560,7 @@ async function submit(allowSelected: boolean, history: HistoryChoice) {
   if (cross && history === 'same-provider') return
   if (!cross && history !== 'same-provider') return
   const data: NewTask = {
+    intent: intent.value,
     provider: selected.provider,
     model: selected.model,
     share_history: history === 'share',
@@ -510,6 +582,15 @@ async function submit(allowSelected: boolean, history: HistoryChoice) {
   if (await create({ ...data, request_id: requestKey })) {
     requestKey = ''
     if (drafts[key] === draft) drafts[key] = ''
+    delete modes[key]
+    if (
+      data.intent === 'edit' &&
+      current.value?.patch?.status === 'pending' &&
+      current.value.goal === data.goal &&
+      canSplit.value &&
+      !panel.value
+    )
+      showReview(current.value)
     clearChoice(key)
     if (!canSplit.value && w.id === workspace.value?.id) closeFiles()
   }
@@ -636,10 +717,10 @@ onUnmounted(() => {
         <button
           v-if="workspace"
           class="toggle-files"
-          :aria-pressed="panel"
+          :aria-pressed="!!target"
           aria-label="项目文件"
           title="项目文件 · Ctrl Shift F"
-          @click="panel ? closeFiles() : files()"
+          @click="target ? closeFiles() : files()"
         >
           <PanelRight /><span>项目文件</span>
           <span v-if="catalog" class="project-kind"
@@ -717,6 +798,7 @@ onUnmounted(() => {
                   ref="askBox"
                   v-model="text"
                   v-bind="boxProps"
+                  @intent="modes[draftKey] = $event"
                   @scope="selectFiles"
                   @access="changeAccess"
                   @files="files"
@@ -746,6 +828,7 @@ onUnmounted(() => {
               :providers="providers"
               :last="run.id === current.id"
               :reading-source="readingSource"
+              :reviewing="reviewId === run.id"
               :retry-folder="run.id === current.id ? retryFolder : undefined"
               @retry-folder="useRetryFolder"
               :editable="!!workspace"
@@ -753,6 +836,7 @@ onUnmounted(() => {
               @decide="decide"
               @context="showContext"
               @source="showSource"
+              @review="showReview"
               @edit="edit"
               @credentials="settings('models', $event)"
             />
@@ -791,6 +875,7 @@ onUnmounted(() => {
               ref="askBox"
               v-model="text"
               v-bind="boxProps"
+              @intent="modes[draftKey] = $event"
               :running-label="runLabel"
               @stop="cancel(current.id)"
               @scope="selectFiles"
@@ -803,6 +888,16 @@ onUnmounted(() => {
           </div>
         </div>
         <FileDivider v-if="panel && !coversChat" @width="panelWidth = $event" />
+        <PatchReview
+          v-if="reviewRun"
+          :key="reviewRun.id"
+          :run="reviewRun"
+          :expanded="expanded"
+          :blocked="!!active || busy || !online"
+          @updated="accept"
+          @close="closeFiles"
+          @expand="expanded = !expanded"
+        />
         <ProjectView
           v-if="target"
           :key="workspace?.id"
@@ -884,25 +979,30 @@ onUnmounted(() => {
         ref="searchInput"
         placeholder="搜索项目名或问题标题"
         aria-label="搜索全部对话"
-        @keydown.enter="results.length && open(results[0].id)"
+        @keydown.enter="results.length && openResult(results[0].id)"
       />
     </div>
-    <div class="history-filter" v-if="hasArchive">
-      <button :aria-pressed="!archive" @click="archive = false">项目对话</button>
-      <button :aria-pressed="archive" @click="archive = true">已归档</button>
+    <div class="history-filter" v-if="hasArchive || hasChanges">
+      <button :aria-pressed="!archive && !changesOnly" @click="filterHistory('all')">项目对话</button>
+      <button v-if="hasChanges" :aria-pressed="changesOnly" @click="filterHistory('changes')">
+        变更记录
+      </button>
+      <button v-if="hasArchive" :aria-pressed="archive" @click="filterHistory('archived')">已归档</button>
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div class="search-list">
       <div v-for="r in results" :key="r.id" class="search-entry">
-        <button class="open-result" @click="open(r.id)">
-          <MessageSquare /><span
-            ><strong>{{ search.trim() ? r.title : threadTitle(r) }}</strong
+        <button class="open-result" @click="openResult(r.id)">
+          <GitPullRequest v-if="r.patch" /><MessageSquare v-else /><span
+            ><strong>{{ search.trim() || changesOnly ? r.title : threadTitle(r) }}</strong
             ><small
               >{{ spaces.find((w) => w.id === r.workspace_id)?.name || '旧版对话' }} ·
               {{ date(r.created_at) }}</small
             ></span
           >
-          <small :class="'status-' + r.status">{{ statusText[r.status] }}</small>
+          <small :class="'status-' + r.status">{{
+            r.patch ? patchStatus[r.patch.status] : statusText[r.status]
+          }}</small>
         </button>
         <button
           v-if="leaves.has(r.id) && !isActive(r)"

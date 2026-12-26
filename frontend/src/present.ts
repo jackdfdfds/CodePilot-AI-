@@ -21,6 +21,12 @@ export const statusText: Record<Status, string> = {
   cancelled: '已停止',
 }
 export const isActive = (run: RunHead) => ['running', 'waiting'].includes(run.status)
+export const patchStatus = {
+  pending: '待审查',
+  applied: '已应用',
+  discarded: '已丢弃',
+  reverted: '已撤销',
+}
 export const fmt = (number: number) => number.toLocaleString('en-US')
 // Workspace documents include final line endings. Saved excerpts are already joined by the backend.
 export function sourceLines(text: string, excerpt = false) {
@@ -48,13 +54,15 @@ export const date = (value: string | null) =>
       })
     : ''
 export const actionName = (op: Action) =>
-  op.tool === 'list_files'
-    ? op.path
-      ? '查看目录 ' + op.path
-      : '查看项目目录'
-    : op.tool === 'search_code'
-      ? (op.path ? '在 ' + op.path + ' 中' : '') + (op.query ? '搜索“' + op.query + '”' : '搜索代码')
-      : '读取 ' + (op.file || '文件')
+  op.tool === 'propose_patch'
+    ? op.label
+    : op.tool === 'list_files'
+      ? op.path
+        ? '查看目录 ' + op.path
+        : '查看项目目录'
+      : op.tool === 'search_code'
+        ? (op.path ? '在 ' + op.path + ' 中' : '') + (op.query ? '搜索“' + op.query + '”' : '搜索代码')
+        : '读取 ' + (op.file || '文件')
 export const readingRange = (op: Action) => {
   if (!op.start_line) return ''
   const end =

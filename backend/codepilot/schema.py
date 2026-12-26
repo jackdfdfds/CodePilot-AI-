@@ -9,7 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from . import CONTEXT_LIMIT, MAX_CALLS, REQUEST_LIMIT
 
 Status = Literal["running", "waiting", "completed", "cancelled", "failed", "incomplete"]
-Tool = Literal["list_files", "read_file", "search_code"]
+Tool = Literal["list_files", "read_file", "search_code", "propose_patch"]
+Intent = Literal["ask", "edit"]
+PatchStatus = Literal["pending", "applied", "discarded", "reverted"]
 ActionStatus = Literal["queued", "waiting", "approved", "done", "failed", "rejected", "cancelled", "skipped"]
 ACTIVE = {"running", "waiting"}
 
@@ -87,6 +89,19 @@ class Round(Data):
     summary: str | None = None
 
 
+class PatchInfo(Data):
+    status: PatchStatus = "pending"
+    files: int
+    additions: int
+    deletions: int
+    updated_at: str = Field(default_factory=utcnow)
+
+
+class PatchDecision(Data):
+    action: Literal["apply", "discard", "revert"]
+    revision: int = Field(ge=1)
+
+
 class RunHead(Data):
     id: str = Field(default_factory=uid)
     mode: str = "deepseek"
@@ -98,6 +113,8 @@ class RunHead(Data):
     created_at: str | None = None
     revision: int = 0
     workspace_id: str = ""
+    intent: Intent = "ask"
+    patch: PatchInfo | None = None
 
 
 class Run(RunHead):
@@ -128,6 +145,7 @@ class Run(RunHead):
 
 class CreateRequest(Data):
     mode: Literal["deepseek", "agent"] = "agent"
+    intent: Intent = "ask"
     provider: str = Field(default="deepseek", min_length=1, max_length=32)
     model: str | None = Field(default=None, min_length=1, max_length=96)
     share_history: bool = False

@@ -199,6 +199,7 @@ def sources(root: Path) -> Iterator[tuple[str, os.stat_result]]:
 
 class LocalProject:
     specs = WORKSPACE_TOOLS
+    editing = False
 
     def __init__(self, root: Path, name: str, key: Secrets, *, selected: list[str] | None = None):
         self.root = check_root(str(root))
@@ -368,16 +369,13 @@ class LocalProject:
             if rel not in self.excluded and (not path or rel == path or rel.startswith(path + "/")):
                 yield rel
 
-    def _text(self, rel: str) -> str:
+    def _read(self, rel: str) -> bytes:
         if rel not in self.files or rel in self.excluded:
             raise TaskFailure("文件不在本次可访问范围。")
-        try:
-            text = checked_bytes(self.root, rel, self.files[rel], MAX_FILE_BYTES).decode("utf-8-sig")
-        except UnicodeError as exc:
-            raise TaskFailure("文件不是 UTF-8 文本，已跳过。") from exc
-        if "\x00" in text or sensitive(text, self._key) or PRIVATE_DATA.search(text):
-            raise TaskFailure("该文件可能含有凭证或二进制数据，已拦截内容。")
-        return text
+        return checked_bytes(self.root, rel, self.files[rel], MAX_FILE_BYTES)
+
+    def _text(self, rel: str) -> str:
+        return source_text(self._read(rel), self._key)
 
     def find(self, query: str, path: str | None = None) -> dict:
         needle = query.casefold()
@@ -420,11 +418,15 @@ class LocalProject:
     def preview(self, op: Action) -> dict:
         if not op.file or not op.start_line or not op.end_line:
             raise TaskFailure("缺少文件或行号。")
-        lines = self._text(op.file).splitlines()
+        return self._page(self._text(op.file), op.start_line, op.end_line)
+
+    @staticmethod
+    def _page(text: str, start: int, end: int) -> dict:
+        lines = text.splitlines()
         page: list[str] = []
         size = 0
         clipped = False
-        for line in lines[op.start_line - 1 : op.end_line]:
+        for line in lines[start - 1 : end]:
             # Finish on a line boundary so the next page never skips a partial line.
             if page and size + 1 + len(line) > MAX_CHARS:
                 break
@@ -434,8 +436,8 @@ class LocalProject:
         return {
             "text": "\n".join(page),
             "total": len(lines),
-            "start": op.start_line,
-            "end": op.start_line + len(page) - 1,
+            "start": start,
+            "end": start + len(page) - 1,
             "clipped": clipped,
         }
 
@@ -472,3 +474,13 @@ class LocalProject:
                 op.warning = f"本段返回至第 {page['end']} 行，可从第 {page['end'] + 1} 行继续。"
             return page["text"]
         raise TaskFailure("只允许在本次授权范围内进行只读操作。")
+
+
+def source_text(raw: bytes, key: Secrets) -> str:
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeError as exc:
+        raise TaskFailure("文件不是 UTF-8 文本，已跳过。") from exc
+    if "\x00" in text or sensitive(text, key) or PRIVATE_DATA.search(text):
+        raise TaskFailure("该文件可能含有凭证或二进制数据，已拦截内容。")
+    return text

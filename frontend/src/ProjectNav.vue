@@ -6,6 +6,7 @@ import {
   Copy,
   Folder,
   FolderOpen,
+  GitPullRequest,
   History,
   LoaderCircle,
   MessageSquare,
@@ -21,7 +22,7 @@ import {
   CircleDashed,
   CirclePause,
 } from '@lucide/vue'
-import { date, isActive, statusText } from './present'
+import { date, isActive, patchStatus, statusText } from './present'
 import type { RunHead, Workspace } from './types'
 import GitMark from './GitMark.vue'
 import CodePilotBrand from './CodePilotBrand.vue'
@@ -157,17 +158,24 @@ async function copyPath() {
           <button
             class="nav-btn"
             :aria-current="activeId === h.id ? 'page' : undefined"
-            :title="[threadTitle(h), date(h.created_at), statusText[h.status]].join(' · ')"
+            :title="
+              [
+                threadTitle(h),
+                date(h.created_at),
+                h.patch ? patchStatus[h.patch.status] : statusText[h.status],
+              ].join(' · ')
+            "
             @click="emit('open', h.id)"
           >
             <LoaderCircle v-if="h.status === 'running'" class="spin" />
             <CirclePause v-else-if="h.status === 'waiting'" class="pending" />
             <CircleAlert v-else-if="h.status === 'failed'" class="failed" />
             <CircleDashed v-else-if="h.status === 'incomplete' || h.status === 'cancelled'" />
+            <GitPullRequest v-else-if="h.patch" :class="{ pending: h.patch.status === 'pending' }" />
             <MessageSquare v-else />
             <span class="thread-name">{{ threadTitle(h) }}</span>
             <time v-if="h.created_at" :datetime="h.created_at">{{ shortTime(h.created_at) }}</time>
-            <span class="sr-only">{{ statusText[h.status] }}</span>
+            <span class="sr-only">{{ h.patch ? patchStatus[h.patch.status] : statusText[h.status] }}</span>
           </button>
           <button
             v-if="!isActive(h)"

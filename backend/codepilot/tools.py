@@ -1,4 +1,4 @@
-"""Restricted read-only tool results shared by the provider and the event log."""
+"""Scoped tool results shared by the provider and the event log."""
 
 import json
 

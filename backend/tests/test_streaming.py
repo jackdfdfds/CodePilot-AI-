@@ -337,3 +337,77 @@ def test_partial_streams_never_approve_tools_or_succeed_silently(db, chunks, sta
         assert run["answer"] == answer and "private" not in str(run)
         assert all(not step["actions"] for step in run["rounds"])
         assert len(run["rounds"]) == 1
+
+
+@pytest.mark.parametrize("provider", [p.id for p in PROVIDERS])
+def test_fragmented_patch_is_a_single_terminal_tool_for_every_provider(db, provider):
+    calls = []
+
+    def respond(request):
+        payload = json.loads(request.content)
+        calls.append(payload)
+        tools = [tool.get("function", tool)["name"] for tool in payload["tools"]]
+        assert payload["stream"] and "propose_patch" in tools
+        if len(calls) == 1:
+            name = "read_file"
+            args = {"file": "range_parser.py"}
+        else:
+            name = "propose_patch"
+            args = {
+                "summary": "明确返回值类型",
+                "changes": [
+                    {
+                        "operation": "replace",
+                        "file": "range_parser.py",
+                        "old_text": "def parse_ranges(n):",
+                        "new_text": "def parse_ranges(n: int) -> list[int]:",
+                    }
+                ],
+            }
+        data = json.dumps(args, ensure_ascii=False)
+        parts = [data[i : i + 11] for i in range(0, len(data), 11)]
+        if provider == "anthropic":
+            return sse(
+                CLAUDE_START,
+                claude_block(0, "tool_use", id=name, name=name, input={}),
+                *(
+                    frame(
+                        type="content_block_delta",
+                        index=0,
+                        delta={"type": "input_json_delta", "partial_json": value},
+                    )
+                    for value in parts
+                ),
+                claude_stop(0),
+                claude_reason("tool_use"),
+                CLAUDE_END,
+            )
+        return sse(
+            chat(
+                tool_calls=[
+                    {"id": name, "index": 0, "type": "function", "function": {"name": name, "arguments": ""}}
+                ]
+            ),
+            *(chat(tool_calls=[{"index": 0, "function": {"arguments": value}}]) for value in parts),
+            chat(reason="tool_calls"),
+            USAGE,
+            DONE,
+        )
+
+    with local_client(db, transport=httpx.MockTransport(respond)) as client:
+        if provider != "deepseek":
+            configure(client, provider)
+        path = create(
+            client,
+            request_data(
+                intent="edit", provider=provider, selected_files=["range_parser.py"], allow_selected=True
+            ),
+        )
+        run = await_run(client, path, "completed")
+        assert len(calls) == 2 and run["patch"]["status"] == "pending"
+        assert "old_text" not in str(run) and run["answer"] == "明确返回值类型"
+        assert [r["actions"][0]["tool"] for r in run["rounds"]] == ["read_file", "propose_patch"]
+        assert client.app.state.store.live_answer() is None
+        (change,) = client.get(path + "/patch").json()["files"]
+        assert "-> list[int]" in change["after"]
+        assert change["before"].encode() == (client.test_root / "range_parser.py").read_bytes()
