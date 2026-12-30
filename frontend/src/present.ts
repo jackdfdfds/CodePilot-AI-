@@ -55,13 +55,16 @@ export const date = (value: string | null) =>
     : ''
 export const actionName = (op: Action) =>
   op.tool === 'propose_patch'
-    ? op.label
+    ? op.status === 'failed' && op.path
+      ? op.label + ' · ' + op.path
+      : op.label
     : op.tool === 'list_files'
       ? op.path
         ? '查看目录 ' + op.path
         : '查看项目目录'
       : op.tool === 'search_code'
-        ? (op.path ? '在 ' + op.path + ' 中' : '') + (op.query ? '搜索“' + op.query + '”' : '搜索代码')
+        ? (op.path ? '在 ' + op.path + ' 中' : '') +
+          (op.query ? (op.mode === 'smart' ? '智能检索“' : '搜索“') + op.query + '”' : '搜索代码')
         : '读取 ' + (op.file || '文件')
 export const readingRange = (op: Action) => {
   if (!op.start_line) return ''

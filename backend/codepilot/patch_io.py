@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .catalog import Secrets
 from .patches import FileChange, Patch, identity, valid_path
+from .progress import fingerprint, report
 from .schema import Run, ServiceError
 from .tools import TaskFailure
 from .workspaces import MAX_FILE_BYTES, check_root, checked_bytes, source_text, stamp
@@ -79,7 +80,16 @@ def review(run: Run, patch: Patch, root: Path, secrets: Secrets) -> dict:
         if info.status in {"pending", "applied"}:
             conflict = _check(root, patch.root_id, change, info.status == "applied", secrets)
         files.append({**change.model_dump(exclude={"mode"}), "kind": change.kind, "conflict": conflict})
-    return {"run_id": run.id, "revision": run.revision, "patch": info, "files": files}
+    conflicts = {f["path"]: f["conflict"] for f in files if f["conflict"]}
+    observation = report(
+        "view_diff",
+        ", ".join(sorted(f.path for f in patch.files)),
+        patch.version or fingerprint({f.path: f.after for f in patch.files}),
+        "data",
+        f"{len(files)} 个文件，{len(conflicts)} 个冲突",
+        (info.status, conflicts),
+    )
+    return {"run_id": run.id, "revision": run.revision, "patch": info, "files": files, "report": observation}
 
 
 def _install(source: Path, target: Path):

@@ -17,6 +17,8 @@ import {
   ArrowUpRight,
   PenLine,
   GitPullRequest,
+  Pause,
+  Route,
 } from '@lucide/vue'
 import {
   actionName,
@@ -31,7 +33,7 @@ import {
   statusText,
   usage,
 } from './present'
-import type { Run, Action, Decision, Provider, FileTarget, Intent } from './types'
+import type { Run, Action, Decision, Provider, FileTarget, ProgressChoice, Round } from './types'
 import ActionPanel from './ActionPanel.vue'
 import CodePilotBrand from './CodePilotBrand.vue'
 import FileIcon from './FileIcon.vue'
@@ -50,10 +52,12 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   decide: [id: string, action: string, decision: Decision]
+  progress: [id: string, round: number, choice: ProgressChoice]
+  cancel: [id: string]
   context: [run: Run]
   source: [file: FileTarget, button: HTMLElement]
   review: [task: Run, button: HTMLElement]
-  edit: [value: string, intent?: Intent]
+  edit: [value: string]
   retryFolder: []
   credentials: [provider: string]
 }>()
@@ -102,18 +106,55 @@ const errorText = computed(() =>
     : props.task.error,
 )
 const lastStep = computed(() => props.task.rounds.at(-1))
-const operation = computed(() => ops.value.find((a) => a.status === 'approved'))
-const loadingLabel = computed(() =>
-  operation.value
-    ? actionName(operation.value)
-    : lastStep.value?.kind === 'summary'
-      ? '正在压缩上下文…'
-      : ops.value.length
-        ? props.task.intent === 'edit'
-          ? '正在准备修改…'
-          : '正在整理回答…'
-        : '正在分析问题…',
+const paused = computed(() => {
+  const step = lastStep.value
+  return props.last &&
+    props.task.status === 'waiting' &&
+    step?.progress?.kind === 'pause' &&
+    !step.progress.choice
+    ? step
+    : null
+})
+const remaining = computed(() => props.task.max_calls - (paused.value?.number || 0))
+const lastActionStep = computed(() =>
+  props.task.rounds
+    .slice()
+    .reverse()
+    .find((s) => s.actions.length),
 )
+function rejectedProposal(step?: Round) {
+  return step?.actions.find((op) => op.tool === 'propose_patch' && op.status === 'failed')
+}
+function continueLabel(step: Round) {
+  if (rejectedProposal(step)) return '继续修正提案'
+  if (props.task.max_calls - step.number > 1) return '继续查找'
+  return props.task.intent === 'edit' ? '尝试生成修改' : '继续处理'
+}
+function progressLabel(step: Round) {
+  const notice = step.progress
+  if (notice?.kind === 'warning') return '已提醒模型调整方法'
+  if (notice?.kind === 'recovered') return '已恢复'
+  if (notice?.choice === 'answer') return '已选择直接回答'
+  if (notice?.choice === 'continue') return '已选择' + continueLabel(step)
+  return active.value ? '等待选择' : '任务已停止'
+}
+function chooseProgress(event: MouseEvent, choice: ProgressChoice | 'stop') {
+  if (event.detail > 1 || !paused.value || props.busy) return
+  if (choice === 'stop') emit('cancel', props.task.id)
+  else emit('progress', props.task.id, paused.value.number, choice)
+}
+const operation = computed(() => ops.value.find((a) => a.status === 'approved'))
+const loadingLabel = computed(() => {
+  if (operation.value) return actionName(operation.value)
+  if (lastStep.value?.kind === 'summary') return '正在压缩上下文…'
+  const notice = lastActionStep.value?.progress
+  if (notice?.choice === 'answer') return '正在根据已有信息回答…'
+  if (rejectedProposal(lastActionStep.value)) return '正在修正提案…'
+  if (notice?.kind === 'warning' || notice?.choice === 'continue') return '正在调整查找方式…'
+  if (!ops.value.length) return '正在分析问题…'
+  if (props.task.intent === 'auto') return '正在处理…'
+  return props.task.intent === 'edit' ? '正在准备修改…' : '正在整理回答…'
+})
 const status = {
   queued: '排队中',
   approved: '读取中',
@@ -139,7 +180,12 @@ function showSource(op: Action, e: MouseEvent) {
   const start = op.start_line || 1
   const line = Number(button.dataset.line) || (start > 1 ? start : 0)
   const endLine = Number(button.dataset.endLine) || undefined
-  emit('source', { path: op.tool === 'read_file' ? op.file || '' : '', line, endLine, op }, button)
+  const preferSnapshot = ops.value.some((item) => item.tool === 'search_code' && item.mode === 'smart')
+  emit(
+    'source',
+    { path: op.tool === 'read_file' ? op.file || '' : '', line, endLine, op, preferSnapshot },
+    button,
+  )
 }
 async function handleClick(e: MouseEvent) {
   const target = (e.target as HTMLElement).closest('button')
@@ -168,7 +214,7 @@ async function handleClick(e: MouseEvent) {
         v-if="editable && last && !active"
         title="重新编辑问题"
         aria-label="重新编辑问题"
-        @click="emit('edit', task.goal, task.intent)"
+        @click="emit('edit', task.goal)"
       >
         <PenLine />
       </button>
@@ -226,6 +272,7 @@ async function handleClick(e: MouseEvent) {
             · {{ fmt(s.context.before) }} <ArrowRight /> {{ fmt(s.context.after) }}
           </button>
           <p v-if="s.summary">{{ s.summary }}</p>
+          <p v-if="s.note">{{ s.note }}</p>
           <div v-for="op in s.actions" :key="op.id" class="trace-op">
             <button
               class="op-target"
@@ -244,13 +291,18 @@ async function handleClick(e: MouseEvent) {
                 >{{ actionName(op) }} <small>{{ readingRange(op) }}</small></span
               ><ArrowUpRight v-if="op.status === 'done'" />
             </button>
-            <small
-              >{{ op.id === task.read_grant_id ? '本次都允许 · ' : op.scoped ? '已授权 · ' : ''
+            <small :title="op.report ? '工作副本 ' + op.report.version : undefined"
+              >{{ op.report && op.status === 'done' ? op.report.summary + ' · ' : ''
+              }}{{ op.id === task.read_grant_id ? '本次都允许 · ' : op.scoped ? '已授权 · ' : ''
               }}{{ status[op.status] }}</small
             >
             <p v-if="op.feedback">反馈 · {{ op.feedback }}</p>
             <p v-if="op.warning">{{ op.warning }}</p>
           </div>
+          <p v-if="s.progress" class="progress-note" :data-kind="s.progress.kind">
+            <Check v-if="s.progress.kind === 'recovered'" /><Route v-else />
+            <span>{{ progressLabel(s) }} · {{ s.progress.message }}</span>
+          </p>
         </section>
       </div>
       <ActionPanel
@@ -262,11 +314,44 @@ async function handleClick(e: MouseEvent) {
         :busy="busy || deciding"
         @decide="decide"
       />
+      <section v-else-if="paused" class="progress-pause" aria-label="任务已暂停" aria-live="polite">
+        <div class="pause-heading">
+          <span><Pause />已暂停</span>
+          <small>剩余 {{ remaining }} 次请求</small>
+        </div>
+        <p>{{ paused.progress?.message }}</p>
+        <p v-if="remaining === 1 && task.intent === 'auto' && !rejectedProposal(paused)">
+          最后一次请求不能再查文件。继续处理可按原要求生成提案，直接回答只返回文字。
+        </p>
+        <div v-if="paused.actions.length === 1" class="pause-target">
+          {{ actionName(paused.actions[0]!) }} {{ readingRange(paused.actions[0]!) }}
+          <div v-if="paused.actions[0]?.tool === 'propose_patch'">{{ paused.actions[0].warning }}</div>
+        </div>
+        <div class="pause-actions">
+          <button class="text-btn" :disabled="busy" @click="chooseProgress($event, 'stop')">
+            停止任务
+          </button>
+          <button
+            v-if="remaining > 1 || task.intent !== 'ask'"
+            class="secondary"
+            :disabled="busy"
+            @click="chooseProgress($event, 'continue')"
+          >
+            {{ continueLabel(paused) }}
+          </button>
+          <button class="primary" :disabled="busy" @click="chooseProgress($event, 'answer')">
+            直接回答<ArrowRight />
+          </button>
+        </div>
+      </section>
       <div v-else-if="active && !draft" class="response-loading">
         <LoaderCircle class="spin" />{{ loadingLabel }}
       </div>
       <div v-if="task.answer || draft" class="answer" :aria-busy="!!draft" @click="handleClick">
         <div v-for="(html, index) in blocks" :key="index" class="answer-block" v-html="html"></div>
+      </div>
+      <div v-if="task.unverified_citations" class="inline-status">
+        <AlertCircle />有 {{ task.unverified_citations }} 处引用未能核实行号，仅显示文件名。
       </div>
       <div class="alert" v-if="task.error" role="alert">
         <AlertCircle /><span>{{ errorText }}</span>
@@ -339,7 +424,7 @@ async function handleClick(e: MouseEvent) {
           <button
             class="text-btn"
             v-if="task.status === 'failed' || task.status === 'cancelled'"
-            @click="emit('edit', task.goal, task.intent)"
+            @click="emit('edit', task.goal)"
           >
             <RefreshCw />重新提问
           </button>

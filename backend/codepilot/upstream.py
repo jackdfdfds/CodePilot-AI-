@@ -17,11 +17,14 @@ from minisweagent.context._utils import (  # noqa: E402
     estimate_tokens,
     is_assistant_message,
 )
+from minisweagent.environments.docker import DockerEnvironment, DockerEnvironmentConfig  # noqa: E402
 from minisweagent.exceptions import Submitted  # noqa: E402
 
 __all__ = [
     "N_PRESERVED_MESSAGES",
     "DefaultAgent",
+    "DockerEnvironment",
+    "DockerEnvironmentConfig",
     "Submitted",
     "estimate_context_tokens",
     "estimate_tokens",

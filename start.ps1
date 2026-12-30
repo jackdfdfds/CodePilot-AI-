@@ -36,7 +36,14 @@ try {
         Invoke-CodePilotStep "python" @("-m", "venv", ".venv")
     }
     $FastApi = Join-Path $PSScriptRoot ".venv\Lib\site-packages\fastapi\__init__.py"
-    if ($NewEnv -or $Rebuild -or -not (Test-Path -LiteralPath $FastApi)) {
+    $Upgrade = $NewEnv -or $Rebuild -or -not (Test-Path -LiteralPath $FastApi)
+    if (-not $Upgrade) {
+        # Verify pinned retrieval packages on upgrades without importing native libraries.
+        $Probe = "import importlib.metadata as m,pathlib; installed={d.name.lower():d.version for d in m.distributions()}; req=pathlib.Path('backend/requirements.in').read_text().splitlines(); raise SystemExit(any(installed.get(k)!=v for k,v in (s.split('==') for s in req if '==' in s)))"
+        & $PythonExe -B -c $Probe
+        $Upgrade = $LASTEXITCODE -ne 0
+    }
+    if ($Upgrade) {
         if (Get-Command uv -ErrorAction SilentlyContinue) {
             Invoke-CodePilotStep "uv" @("pip", "install", "--python", $PythonExe, "-r", "backend/requirements.txt")
         } else {

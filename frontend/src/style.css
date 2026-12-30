@@ -356,6 +356,8 @@ input[type='range'] {
   padding: 0 1px 0 7px;
 }
 .pilot-brand {
+  /* Keep the absolute screen-reader label inside the logo even in a long thread. */
+  position: relative;
   display: flex;
   align-items: center;
   min-width: 0;

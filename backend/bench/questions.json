@@ -1,0 +1,12 @@
+[
+  {"id": 1, "query": "区间结束值在哪里处理，哪些测试覆盖它？", "corpus": "sample", "targets": [["range_parser.py", "parse_ranges", 15], ["test_range_parser.py", "TestRangeParser.test_inclusive_range", 10], ["test_range_parser.py", "TestRangeParser.test_single_element_range", 13]]},
+  {"id": 2, "query": "check_citations 的定义在哪里？", "corpus": "v3", "targets": [["citations.py", "check_citations", 129]]},
+  {"id": 3, "query": "LocalProject.find 如何限制扫描量？", "corpus": "v3", "targets": [["workspaces.py", "LocalProject.find", 388]]},
+  {"id": 4, "query": "selector_config 在哪里选择上下文策略？", "corpus": "v3", "targets": [["context.py", "selector_config", 24]]},
+  {"id": 5, "query": "如何判断浏览器请求来自本机同源页面？", "corpus": "v3", "targets": [["app.py", "same_origin", 34]]},
+  {"id": 6, "query": "删除的对话如何撤销恢复？", "corpus": "v3", "targets": [["store.py", "Store.restore_conversation", 290]]},
+  {"id": 7, "query": "用户选好文件后，如何发现它已被替换？", "corpus": "v3", "targets": [["workspaces.py", "checked_bytes", 133]]},
+  {"id": 8, "query": "连续重复查询后，谁判断没有进展，谁让任务暂停？", "corpus": "v3", "targets": [["progress.py", "ProgressTracker.check", 88], ["agent.py", "WorkbenchAgent._check_progress", 148]]},
+  {"id": 9, "query": "回答保存前，谁把行号引用交给校验逻辑？", "corpus": "v3", "targets": [["store.py", "Store._check_answer", 136], ["citations.py", "check_citations", 129]]},
+  {"id": 10, "query": "用户应用补丁后，从任务决定到文件写回经过哪些入口？", "corpus": "v3", "targets": [["store.py", "Store.decide_patch", 447], ["patch_io.py", "write_patch", 178]]}
+]

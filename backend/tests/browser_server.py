@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -28,6 +29,7 @@ def paced_answer(*, citation=False):
     yield frame({"reasoning_content": "private-planning"})
     if citation:
         yield frame({"content": "入口见 `run.py:1-2`。\n\n"})
+        yield frame({"content": "返回值见 `run.py:1` 的 `return 42`。\n\n"})
     yield frame({"content": "## 请求流程\n\n先看 **请求入口**，再看[参数说明](https://docs.invalid/"})
     for part in (
         "routes)。\n\n",
@@ -51,7 +53,10 @@ def paced_answer(*, citation=False):
 def answer(request):
     payload = json.loads(request.content)
     messages = payload["messages"]
-    goal = messages[1]["content"]
+    prompt = messages[1]["content"]
+    goal = prompt.rsplit("\n\n当前问题\n", 1)[-1]
+    follow_up = prompt.startswith("上一轮问答")
+    tools = {tool["function"]["name"] for tool in payload.get("tools", [])}
     if goal == "直接回答凭证检查" and request.headers.get("authorization") == "Bearer test-provider":
         return httpx.Response(401)
     if goal == "逐段介绍请求流程" and payload.get("stream"):
@@ -77,9 +82,79 @@ def answer(request):
 
     if payload.get("max_tokens", payload.get("max_completion_tokens")) == 480:
         text = "已检查项目中获准读取的文件。"
-    elif "区间" in goal and any(t["function"]["name"] == "propose_patch" for t in payload.get("tools", [])):
-        multiple = "补齐测试" in goal
+    elif "区间结束值在哪里处理" in goal:
+        # Script only the provider. Use the actual candidates and approved, numbered tool output.
         if not results:
+            ask("search_code", query=goal, mode="smart")
+        elif len(results) == 1:
+            spans = {}
+            for file, first, last in re.findall(
+                r"(?m)^(.+?) 第 (\d+)-(\d+) 行 ·", results[0]["result"] or ""
+            ):
+                a, b = spans.get(file, (int(first), int(last)))
+                spans[file] = (min(a, int(first)), max(b, int(last)))
+            for file, (first, last) in list(spans.items())[:3]:
+                ask("read_file", file=file, start_line=first, end_line=last)
+            if not spans:
+                text = "没有可用的检索结果。"
+        else:
+            evidence = {}
+            for item in results[1:]:
+                if item["status"] != "done":
+                    continue
+                for number, line in re.findall(r"(?m)^L(\d+)\|(.*)$", item["result"]):
+                    for fragment in (
+                        "range(start, end + 1)",
+                        'parse_ranges("1-3, 5"), [1, 2, 3, 5]',
+                        'parse_ranges("4-4"), [4]',
+                    ):
+                        if fragment in line:
+                            evidence[fragment] = (item["file"], int(number))
+            if len(evidence) == 3:
+                file, n = evidence["range(start, end + 1)"]
+                tests, a = evidence['parse_ranges("1-3, 5"), [1, 2, 3, 5]']
+                single, b = evidence['parse_ranges("4-4"), [4]']
+                text = (
+                    f"右端点包含在结果内，见 `{file}:{n}` 的 `range(start, end + 1)`。\n\n"
+                    f"闭区间测试见 `{tests}:{a - 1}-{a}`。单点区间 4-4 只返回 [4]，见 `{single}:{b - 1}-{b}`。"
+                )
+            else:
+                text = "未读到完整证据。"
+    elif "定位请求分发入口" in goal:
+        if "search_code" in tools and len(results) < 3:
+            ask("search_code", query="dispatchRequest")
+        elif "read_file" in tools and len(results) == 3:
+            ask("read_file", file="run.py")
+        elif any(item["file"] == "run.py" for item in results):
+            text = "已检查 run.py，里面只有 run 函数。"
+        else:
+            text = "目前没有找到 dispatchRequest 的定义。"
+    elif goal == "区间右端点为什么缺失？先只解释。":
+        if not results:
+            ask("read_file", file="range_parser.py")
+        else:
+            text = "range 不包含右端点。可以把上界加一。"
+    elif goal == "为什么要加一？先不要再修改。" and follow_up:
+        text = "因为 range 的上界不包含在返回值中。"
+    elif "propose_patch" in tools and (
+        ("区间" in goal and "直接回答" not in goal)
+        or (goal == "按刚才的方案修好它" and follow_up and "上界加一" in prompt)
+    ):
+        multiple = "补齐测试" in goal
+        if "纠正替换片段" in goal and not results:
+            ask("list_files")
+        elif "并行读取四个文件" in goal and not results:
+            for name in ("range_parser.py", "run.py", "README.md", "old_notes.md"):
+                ask("read_file", file=name)
+        elif "并行读取四个文件" in goal and len(results) == 3:
+            if "末尾 1 项未执行" not in messages[-1]["content"]:
+                raise ValueError("Missing recovery notice")
+            ask("read_file", file="old_notes.md")
+        elif (
+            not results
+            or ("复查区间边界" in goal and len(results) < 3)
+            or ("纠正替换片段" in goal and len(results) == 1)
+        ):
             ask("read_file", file="range_parser.py")
             if multiple:
                 ask("read_file", file="old_notes.md")
@@ -94,6 +169,13 @@ def answer(request):
                     "new_text": "range(start, end + 1)",
                 }
             ]
+            if "纠正替换片段" in goal:
+                attempts = [r for r in results if r["status"] == "failed"]
+                # The final request may have an extra instruction after the correction guidance.
+                if attempts and not any("上次提案整批未生效" in m["content"] for m in messages[-2:]):
+                    raise ValueError("Missing correction guidance")
+                if len(attempts) < 3:
+                    edits[0]["old_text"] = "invalid-argument-never-shown"
             if multiple:
                 edits.extend(
                     [
@@ -107,13 +189,19 @@ def answer(request):
                 )
             ask(
                 "propose_patch",
-                summary="Python 的 `range` 不包含结束值。把 `range_parser.py:4` 的上界改为 `end + 1`，让 `1-3` 返回 `[1, 2, 3]`，单点区间 `4-4` 也会返回 `[4]`。",
+                # Deliberately off by one: only the actual changed line should be linked.
+                summary="Python 的 `range` 不包含结束值。把 range_parser.py:3 的上界改为 `end + 1`，让 `1-3` 返回 `[1, 2, 3]`，单点区间 `4-4` 也会返回 `[4]`。",
                 changes=edits,
             )
-    elif "长段落" in goal and "上一轮问答" not in goal:
+    elif "长段落" in goal and not follow_up:
         text = "## 回答起点\n\n" + "需要逐项核实结果。\n\n" * 55 + "回答末尾"
-    elif "直接回答" in goal or "上一轮问答" in goal:
-        text = "收到上一个回答。" if "上一轮问答" in goal else "已收到问题。"
+    elif "直接回答" in goal or follow_up:
+        text = "收到上一个回答。" if follow_up else "已收到问题。"
+    elif "核对返回行" in goal:
+        if not results:
+            ask("read_file", file="run.py")
+        else:
+            text = "`run.py:1` 的 `return 42` 是返回语句。`run.py:2` 的 `return 77` 无法确认。"
     elif "核对引用行" in goal:
         if not results:
             ask("read_file", file="src/Main.java", start_line=790, end_line=824)
@@ -123,10 +211,13 @@ def answer(request):
             text += "\n\n`src/Main.java:796-804` 处理参数，`src/Main.java#L810-L812` 返回结果。\n\n"
             text += "继续核对执行顺序。\n\n" * 25
             text += "未读取的范围 `src/Main.java:810-900` 和文件 `run.py`。"
-    elif len(messages) == 2 and "tools" in payload:
+    elif len(messages) == 2 and "list_files" in tools:
         ask("list_files")
     elif (
-        len(results) == 1 and results[0]["status"] == "done" and not results[0]["file"] and "tools" in payload
+        len(results) == 1
+        and results[0]["status"] == "done"
+        and not results[0]["file"]
+        and "read_file" in tools
     ):
         for name in results[0]["result"].splitlines()[:2]:
             ask("read_file", file=name, start_line=1, end_line=35)

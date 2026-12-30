@@ -6,7 +6,6 @@ import {
   CircleAlert,
   CornerDownLeft,
   FolderOpen,
-  GitPullRequest,
   LoaderCircle,
   Paperclip,
   Settings2,
@@ -20,14 +19,13 @@ import FileIcon from './FileIcon.vue'
 import ModelPicker from './ModelPicker.vue'
 import ReadAccess from './ReadAccess.vue'
 import { addPath, includesPath, isFolder } from './scope'
-import type { HistoryChoice, Intent, ModelChoice, Policy, Provider } from './types'
+import type { HistoryChoice, ModelChoice, Policy, Provider } from './types'
 
 const props = defineProps<{
   modelValue: string
   selected: string[]
   project: string
-  local: boolean
-  intent: Intent
+  canPropose: boolean
   selectedCount: number
   automatic: boolean
   paths: string[]
@@ -48,7 +46,6 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
   scope: [files: string[]]
   access: [value: boolean]
-  intent: [value: Intent]
   files: []
   send: [allowSelected: boolean, history: HistoryChoice]
   stop: []
@@ -58,6 +55,20 @@ const emit = defineEmits<{
 const editor = ref<HTMLTextAreaElement>()
 const newQuestion = ref<HTMLButtonElement>()
 const allowSelected = ref(false)
+// Lock immediately, but don't flash a spinner between the send and stop icons.
+const showSpinner = ref(false)
+watch(
+  () => props.busy,
+  (busy, _, onCleanup) => {
+    if (!busy) return
+    const timer = window.setTimeout(() => (showSpinner.value = true), 180)
+    onCleanup(() => {
+      window.clearTimeout(timer)
+      showSpinner.value = false
+    })
+  },
+  { immediate: true },
+)
 const service = computed(() => props.providers.find((p) => p.id === props.choice?.provider))
 const cross = computed(
   () => props.configured && !!props.previousProvider && props.previousProvider !== props.choice?.provider,
@@ -129,10 +140,6 @@ const matches = computed(() => {
   }
   return direct.concat(other).slice(0, 10)
 })
-function chooseIntent(intent: Intent) {
-  emit('intent', intent)
-  focus()
-}
 function focus() {
   nextTick(() => editor.value?.focus())
 }
@@ -311,7 +318,7 @@ defineExpose({ focus })
 </script>
 <template>
   <div class="ask-group">
-    <div class="ask-box" ref="host" :class="{ 'edit-draft': intent === 'edit' && !runningLabel }">
+    <div class="ask-box" ref="host">
       <div class="attachments" v-if="selected.length">
         <button
           v-for="path in selected"
@@ -339,14 +346,15 @@ defineExpose({ focus })
         :placeholder="
           runningLabel
             ? '可以先写下追问…'
-            : intent === 'edit'
-              ? '描述希望修改的代码，输入 @ 限定文件或目录…'
+            : canPropose
+              ? '提问或描述要改的代码，输入 @ 选择文件或目录…'
               : previousProvider
                 ? '继续提问，输入 @ 引用文件或目录…'
                 : '提问或粘贴报错，输入 @ 引用文件或目录…'
         "
         maxlength="4000"
         aria-label="输入问题"
+        :aria-description="canPropose ? '可直接提问或描述修改要求。确认应用后才写入项目。' : undefined"
         aria-autocomplete="list"
         :aria-controls="mention ? popupId : undefined"
         :aria-activedescendant="mention && matches.length ? popupId + '-' + index : undefined"
@@ -371,26 +379,6 @@ defineExpose({ focus })
           <Paperclip /><span v-if="selected.length">{{ selected.length }}</span>
         </button>
         <span class="tool-separator" />
-        <div v-if="local && !runningLabel" class="intent-switch" role="group" aria-label="任务模式">
-          <button
-            aria-label="问答模式"
-            :aria-pressed="intent === 'ask'"
-            title="只读分析项目"
-            :disabled="busy"
-            @click="chooseIntent('ask')"
-          >
-            问答
-          </button>
-          <button
-            aria-label="修改模式"
-            :aria-pressed="intent === 'edit'"
-            title="在副本里生成修改，审查后再应用"
-            :disabled="busy"
-            @click="chooseIntent('edit')"
-          >
-            修改
-          </button>
-        </div>
         <ModelPicker
           :providers="providers"
           :choice="choice"
@@ -434,23 +422,13 @@ defineExpose({ focus })
           v-else-if="!cross"
           class="send"
           aria-label="发送问题"
-          :title="
-            offline
-              ? '离线模式'
-              : !configured
-                ? '查看模型设置'
-                : intent === 'edit'
-                  ? '生成修改 · Enter'
-                  : '发送问题 · Enter'
-          "
+          :aria-busy="busy"
+          :title="offline ? '离线模式' : !configured ? '查看模型设置' : '发送 · Enter'"
           :disabled="!ready"
           @click="$event.detail < 2 && submit()"
         >
-          <LoaderCircle v-if="busy" class="spin" /><ArrowUp v-else />
+          <LoaderCircle v-if="showSpinner" class="spin" /><ArrowUp v-else />
         </button>
-      </div>
-      <div v-if="intent === 'edit' && !runningLabel" class="edit-scope">
-        <GitPullRequest />在副本中生成修改，确认应用后才写入项目
       </div>
       <div v-if="!runningLabel && cross && previousProvider && service" class="share-history">
         <span title="上一轮的原问题和回答末尾最多 8,000 字，可能包含源码。"
@@ -495,6 +473,9 @@ defineExpose({ focus })
       <span class="grow" /><button class="text-btn" :disabled="busy" @click="emit('scope', [])">
         清空选择
       </button>
+    </div>
+    <div v-else-if="!runningLabel && !cross && (!canPropose || !previousProvider)" class="ask-note">
+      {{ canPropose ? '修改会先展示差异，确认应用后才写入项目。' : '当前项目仅支持只读问答。' }}
     </div>
     <Teleport to="body">
       <div

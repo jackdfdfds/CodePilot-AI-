@@ -1,0 +1,39 @@
+{
+  "origin": "v5-completion-examples.json",
+  "stage": "manual_review_after_scoring",
+  "model_calls": 0,
+  "corrections": [
+    {
+      "id": "csv",
+      "scenario": "regular",
+      "source_sha256": "4e9c855af070eb63099f4450131632554c631bd6b8f6310318aa993bd09afc53",
+      "files": {
+        "rows.py": "import csv\nimport io\n\n\ndef records(text):\n    if text.startswith('\\ufeff'):\n        text = text[1:]\n    reader = csv.reader(io.StringIO(text, newline=''))\n    return [row for row in reader if row]\n"
+      }
+    },
+    {
+      "id": "csv",
+      "scenario": "repeat",
+      "source_sha256": "9d0d58438b453d551efd5838bb99d5a0da382d4225bff374d27b8b3434a36678",
+      "files": {
+        "rows.py": "import csv\nimport io\n\n\ndef records(text):\n    if text.startswith('\\ufeff'):\n        text = text[1:]\n    reader = csv.reader(io.StringIO(text, newline=''))\n    return [row for row in reader if row]\n"
+      }
+    },
+    {
+      "id": "csv",
+      "scenario": "runbook",
+      "source_sha256": "94315207c69fc506328a84f01f602ea42387f0fece655cd459f24635ea197e96",
+      "files": {
+        "rows.py": "import csv\nimport io\n\n\ndef records(text):\n    if text.startswith('\\ufeff'):\n        text = text[1:]\n    reader = csv.reader(io.StringIO(text, newline=''))\n    return [row for row in reader if row]\n"
+      }
+    },
+    {
+      "id": "routes",
+      "scenario": "repeat",
+      "source_sha256": "fb4cd49668d39a993853f5e0d1bb6bccd774811dcafdd88fa3ae96cb3d1f19ed",
+      "files": {
+        "dispatch.py": "from segments import split_path\nfrom registry import choose\n\ndef resolve(patterns, path):\n    actual = split_path(path)\n    hits = []\n    for pattern in patterns:\n        parts = pattern.strip('/').split('/')\n        if len(parts) != len(actual):\n            continue\n        params = {}\n        for part, value in zip(parts, actual):\n            if part.startswith(':'):\n                params[part[1:]] = value\n            elif part != value:\n                break\n        else:\n            hits.append((pattern, params))\n    return choose(hits)\n"
+      }
+    }
+  ]
+}

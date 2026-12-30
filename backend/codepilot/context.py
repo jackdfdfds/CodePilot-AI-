@@ -57,7 +57,7 @@ class ObservedContext:
             return estimate([agent.model.wire_message(m) for m in turns])
 
         visible = agent.messages[:N_PRESERVED_MESSAGES] + agent.messages[start:]
-        tools = estimate_tokens({"tools": agent.model.project.specs})
+        tools = 0 if agent.model.answer_only else estimate_tokens({"tools": agent.model.project.specs})
         # Some responses don't report usage. Feed the upstream
         # selector a local estimate only. Never count it as billed usage in SQLite.
         if estimate_context_tokens(visible) is None:
@@ -73,8 +73,13 @@ class ObservedContext:
         limit = self.policy.window * self.policy.threshold / 100
         triggered = previous is not None and before >= limit
         if self.policy.strategy == "compact" and triggered:
+            # Leave the selected next step available even when compaction would
+            # spend the last tool-capable call. "Answer" must cost just one call.
+            reserve_lookup = agent.n_calls == agent.config.step_limit - 1 and agent.needs_last_lookup()
             if (
-                agent.n_calls < agent.config.step_limit
+                not agent.model.answer_only
+                and not reserve_lookup
+                and agent.n_calls < agent.config.step_limit
                 and before + estimate_tokens({"content": SUMMARY_PROMPT}) <= SAFE_INPUT
             ):
                 with env.store.update(env.task, "context.summary_requested") as run:
@@ -93,11 +98,14 @@ class ObservedContext:
             else:
                 # Never spend the last request on a summary, or send an oversized
                 # summary prompt. Drop whole turns using upstream TruncateContext.
-                stats.detail = (
-                    "保留最后一次请求用于回答。"
-                    if agent.n_calls >= agent.config.step_limit
-                    else "内容过长，跳过摘要请求。"
-                )
+                if agent.model.answer_only:
+                    stats.detail = "按选择直接回答，跳过摘要请求。"
+                elif reserve_lookup:
+                    stats.detail = "为调整查询和回答保留请求。"
+                elif agent.n_calls >= agent.config.step_limit:
+                    stats.detail = "保留最后一次请求用于回答。"
+                else:
+                    stats.detail = "内容过长，跳过摘要请求。"
                 fallback = get_context_manager(
                     {"context_class": "truncate", "threshold": 0, "keep_ratio": self.policy.keep_ratio / 100}
                 )
@@ -124,6 +132,18 @@ class ObservedContext:
             selected = list(selected)
             selected[1] = {**selected[1], "content": selected[1]["content"] + pinned}
             stats.after += estimate_tokens({"content": pinned})
+        guidance = "\n".join(filter(None, (agent.guidance, agent.edit_hint(selected))))
+        if guidance and stats.after + estimate_tokens({"role": "user", "content": guidance}) > SAFE_INPUT:
+            # Optional edit guidance must not displace evidence or strand the final request.
+            guidance = "\n".join(
+                filter(None, (agent.guidance, agent.edit_hint(selected, include_advice=False)))
+            )
+        if guidance:
+            # One main call only, after all tool results and any compaction.
+            hint = {"role": "user", "content": guidance}
+            selected = [*selected, hint]
+            stats.after += estimate_tokens(hint)
+            agent.guidance = ""
         if stats.after > SAFE_INPUT:
             raise TaskFailure("下一轮输入可能超出模型容量，已停止发送。请缩小选取范围或读取更少的行。")
         with env.store.update(env.task, "model.requested") as run:

@@ -76,12 +76,21 @@ markdown.renderer.rules.fence = (tokens, i) => {
     '</code></pre></section>'
   )
 }
-markdown.renderer.rules.code_inline = (tokens, i, _options, env: { reads: Action[] }) => {
+markdown.renderer.rules.code_inline = (
+  tokens,
+  i,
+  _options,
+  env: { reads: Action[]; streaming: boolean },
+) => {
   const label = tokens[i].content
   const match = /^(.*?)(?:(?::|#L)(\d+)(?:[-–]L?(\d+))?)?$/.exec(label)
   const path = match?.[1]?.replace(/^\.\//, '')
   const line = Number(match?.[2]) || 0
   const end = Number(match?.[3] || line)
+  // A later token may supply the source excerpt that corrects this number.
+  // Keep the raw streaming buffer intact for reconnects, and defer the link.
+  if (env.streaming && line && line === end && path && env.reads.some((a) => a.file === path))
+    return '<code>' + esc(path) + '</code>'
   const source = env.reads.find(
     (a) =>
       a.file === path &&
@@ -91,6 +100,7 @@ markdown.renderer.rules.code_inline = (tokens, i, _options, env: { reads: Action
           end < (a.start_line || 1) + (a.result || '').split('\n').length)),
   )
   if (!source) return '<code>' + esc(label) + '</code>'
+  const snippet = line && line === end ? source.result?.split('\n')[line - (source.start_line || 1)] : ''
   return (
     '<button type="button" class="citation" data-source="' +
     esc(source.id) +
@@ -98,6 +108,7 @@ markdown.renderer.rules.code_inline = (tokens, i, _options, env: { reads: Action
     line +
     '" data-end-line="' +
     end +
+    (snippet ? '" title="' + esc(snippet.trim().slice(0, 200)) : '') +
     '">' +
     esc(label) +
     '</button>'
@@ -116,7 +127,7 @@ export function createAnswerRenderer() {
       stable = []
     }
     const tail = value.slice(offset)
-    const env = { reads }
+    const env = { reads, streaming }
     const tokens = markdown.parse(tail, env)
     const blocks = stable.slice()
     let start = 0

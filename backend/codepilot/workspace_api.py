@@ -12,9 +12,9 @@ from pydantic import Field
 
 from .catalog import KEY_NAMES, sensitive
 from .github import import_snapshot
-from .schema import Data, OpenWorkspace, ServiceError, Workspace
+from .schema import Data, OpenWorkspace, SearchMode, ServiceError, Workspace
 from .tools import TaskFailure
-from .workspaces import LocalProject, blocked_entry, check_root, checked_bytes
+from .workspaces import MAX_LINES, LocalProject, blocked_entry, check_root, checked_bytes, text_version
 
 IMAGE_TYPES = {
     ".png": ("image/png", b"\x89PNG\r\n\x1a\n"),
@@ -27,11 +27,14 @@ MAX_IMAGE_BYTES = 4 * 1024 * 1024
 
 
 class Query(Data):
+    mode: SearchMode = "exact"
+    selected_files: list[str] = Field(default_factory=list, max_length=12)
     query: str = Field(min_length=2, max_length=80)
 
 
 class Preview(Data):
     whole: bool = False
+    version: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     file: str = Field(min_length=1, max_length=360)
     start_line: int = Field(ge=1, le=999_000, default=1)
 
@@ -104,9 +107,13 @@ def workspace_routes(app, database: Path, source_transport: httpx.BaseTransport 
         finally:
             import_lock.release()
 
-    def project(workspace_id: str) -> LocalProject:
+    def project(workspace_id: str, selected=None, *, allow_empty=False) -> LocalProject:
         workspace, root = app.state.store.workspace(workspace_id)
-        return LocalProject(root, workspace.name, app.state.catalog.secrets)
+        view = LocalProject(
+            root, workspace.name, app.state.catalog.secrets, selected=selected, allow_empty=allow_empty
+        )
+        view.search_index = app.state.search_index
+        return view
 
     @router.get("/{workspace_id}/files")
     def catalog(workspace_id: str):
@@ -116,7 +123,11 @@ def workspace_routes(app, database: Path, source_transport: httpx.BaseTransport 
     def search(workspace_id: str, data: Query):
         if len(data.query.strip()) < 2 or sensitive(data.query, app.state.catalog.secrets):
             raise ServiceError("请输入至少两个字符的搜索词，请勿填写凭证。", 422)
-        return project(workspace_id).find(data.query.strip())
+        view = project(workspace_id, data.selected_files, allow_empty=data.mode == "smart")
+        try:
+            return view.search(view.plan("search_code", {"query": data.query, "mode": data.mode}))
+        except TaskFailure as exc:
+            raise ServiceError(str(exc), 422) from exc
 
     @router.get("/{workspace_id}/image")
     def image(workspace_id: str, file: str):
@@ -153,8 +164,13 @@ def workspace_routes(app, database: Path, source_transport: httpx.BaseTransport 
         try:
             if data.file not in view.files:
                 raise TaskFailure("未找到此文件，请刷新项目后重试。")
-            if data.whole:
-                return view.document(data.file)
+            if data.whole or data.version:
+                doc = view.document(data.file)
+                if data.version and text_version(doc["text"]) != data.version:
+                    raise ServiceError("文件在检索后发生变化，请返回列表重新搜索。")
+                if data.whole:
+                    return doc
+                return view._page(doc["text"], data.start_line, data.start_line + MAX_LINES - 1)
             op = view.plan("read_file", {"file": data.file, "start_line": data.start_line})
             return view.preview(op)
         except TaskFailure as exc:

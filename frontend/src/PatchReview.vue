@@ -21,6 +21,7 @@ import {
 } from '@lucide/vue'
 import FileIcon from './FileIcon.vue'
 import MonacoSurface from './MonacoSurface.vue'
+import PatchVerification from './PatchVerification.vue'
 import { patchStatus } from './present'
 import type { PatchAction, PatchDetail, PatchFile, Run } from './types'
 import { request } from './useWorkbench'
@@ -36,6 +37,8 @@ const comparison = ref(0)
 const changes = ref(0)
 const loading = ref(false)
 const saving = ref<PatchAction>()
+const requesting = ref(false)
+const verifying = computed(() => requesting.value || props.run.verification?.status === 'running')
 const error = ref('')
 const wrap = ref(true)
 const wide = ref(false)
@@ -54,7 +57,12 @@ const warning = computed(() => {
   return [...(deleted.value ? ['本次将删除 ' + deleted.value + ' 个文件'] : []), ...risks].join(' · ')
 })
 const locked = computed(
-  () => props.blocked || loading.value || !!saving.value || detail.value?.revision !== props.run.revision,
+  () =>
+    props.blocked ||
+    verifying.value ||
+    loading.value ||
+    !!saving.value ||
+    detail.value?.revision !== props.run.revision,
 )
 const localAvailable = computed(() => file.value?.conflict?.current !== undefined)
 const before = computed(() => (showLocal.value ? file.value?.conflict?.current : file.value?.before))
@@ -122,6 +130,25 @@ async function compare(keepError = false) {
     }
   } finally {
     if (id === ticket) loading.value = false
+  }
+}
+async function verify() {
+  if (!pending.value || locked.value || !detail.value?.can_verify || conflictFiles.value.length) return
+  requesting.value = true
+  error.value = ''
+  try {
+    const run = await request<Run>(endpoint + '/patch/verify', {
+      revision: detail.value.revision,
+      consent: true,
+    })
+    if (!disposed) emit('updated', run)
+  } catch (e) {
+    if (!disposed) {
+      error.value = message(e)
+      await compare(true)
+    }
+  } finally {
+    requesting.value = false
   }
 }
 async function decide(action: PatchAction) {
@@ -295,8 +322,22 @@ onBeforeUnmount(() => {
         :split="split"
         @ready="changes = $event"
       />
+      <PatchVerification
+        v-if="detail.can_verify && (pending || run.verification)"
+        :result="run.verification"
+        :stale="!!detail.verification_stale"
+        :pending="pending"
+        :locked="locked || !!conflictFiles.length"
+        :scoped="!!run.selected_files.length"
+        @verify="verify"
+      />
       <footer class="patch-actions">
-        <span class="test-state" title="未运行测试"><CircleDashed />未运行测试</span>
+        <span
+          v-if="!detail.can_verify || (!pending && !run.verification)"
+          class="test-state"
+          title="未运行测试"
+          ><CircleDashed />未运行测试</span
+        >
         <span class="grow" />
         <template v-if="pending">
           <button

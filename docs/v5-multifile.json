@@ -1,0 +1,5980 @@
+{
+  "mode": "paired-live",
+  "version": "5.0.0-dev.1",
+  "model": "deepseek-flash",
+  "parameters": {
+    "thinking": "disabled",
+    "temperature": 0,
+    "max_calls": 8,
+    "output_limit": 3072,
+    "pause_choice": "continue",
+    "retrieval": "local lexical index",
+    "automatic_project_access": true
+  },
+  "corpus_sha256": "92ba175f0ec2bebbbede2b729b146ddb05679beecfe4855f8c0dad9e1e2141d8",
+  "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+  "started_at": "2026-12-28T03:23:30.641396+00:00",
+  "price_url": "https://api-docs.deepseek.com/zh-cn/quick_start/pricing/",
+  "tariff": "peak",
+  "budget_cny": "1",
+  "cny_per_million": [
+    "0.04",
+    "2",
+    "8"
+  ],
+  "rows": [
+    {
+      "id": "invoice",
+      "scenario": "regular",
+      "arm": "off",
+      "probe": null,
+      "submitted": true,
+      "verified": true,
+      "model_ms": 10015,
+      "calls": [
+        {
+          "at": "2026-12-28T03:23:31+00:00",
+          "elapsed_ms": 1969,
+          "model": "deepseek-flash",
+          "prompt": 1248,
+          "completion": 21,
+          "hit": 896,
+          "miss": 352,
+          "cost_cny": "0.00090784",
+          "guidance": false,
+          "request_sha256": "1638f41f6cb47c480b38db67bfd668725424c7fd964522fc1f2b38d1b3816272"
+        },
+        {
+          "at": "2026-12-28T03:23:33+00:00",
+          "elapsed_ms": 2297,
+          "model": "deepseek-flash",
+          "prompt": 1328,
+          "completion": 98,
+          "hit": 1152,
+          "miss": 176,
+          "cost_cny": "0.00118208",
+          "guidance": false,
+          "request_sha256": "c42b1c68627e5c868eb04890d132f7157ed424008b6410a15a6560f98874f75e"
+        },
+        {
+          "at": "2026-12-28T03:23:35+00:00",
+          "elapsed_ms": 1953,
+          "model": "deepseek-flash",
+          "prompt": 1845,
+          "completion": 139,
+          "hit": 1280,
+          "miss": 565,
+          "cost_cny": "0.00229320",
+          "guidance": false,
+          "request_sha256": "ced314042e27249c4bf7ccce8857dbf6fdef918f60d04ad6dac563a78af1b092"
+        },
+        {
+          "at": "2026-12-28T03:23:38+00:00",
+          "elapsed_ms": 3641,
+          "model": "deepseek-flash",
+          "prompt": 2310,
+          "completion": 646,
+          "hit": 1920,
+          "miss": 390,
+          "cost_cny": "0.00602480",
+          "guidance": false,
+          "request_sha256": "e9f9b83d5dc67d449476dc7129a10351e23b724bc9df8b7e4613b63778a16e3f"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "charges.py",
+        "rebates.py"
+      ],
+      "patch_sha256": "0ee445d02aed6ae94422e1cc917e82c72b715108cc1a27db69bdfa78b00b6250",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 4031,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 2,
+          "failed": 6,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 6,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "invoice",
+      "scenario": "regular",
+      "arm": "on",
+      "probe": null,
+      "submitted": true,
+      "verified": true,
+      "model_ms": 9828,
+      "calls": [
+        {
+          "at": "2026-12-28T03:23:46+00:00",
+          "elapsed_ms": 2391,
+          "model": "deepseek-flash",
+          "prompt": 1248,
+          "completion": 84,
+          "hit": 1024,
+          "miss": 224,
+          "cost_cny": "0.00116096",
+          "guidance": false,
+          "request_sha256": "1638f41f6cb47c480b38db67bfd668725424c7fd964522fc1f2b38d1b3816272"
+        },
+        {
+          "at": "2026-12-28T03:23:48+00:00",
+          "elapsed_ms": 1781,
+          "model": "deepseek-flash",
+          "prompt": 1463,
+          "completion": 98,
+          "hit": 1152,
+          "miss": 311,
+          "cost_cny": "0.00145208",
+          "guidance": false,
+          "request_sha256": "34549a6c9de6d208160f5cf14490b3d16cd27995307ab0c5f853f580eecc42aa"
+        },
+        {
+          "at": "2026-12-28T03:23:50+00:00",
+          "elapsed_ms": 2172,
+          "model": "deepseek-flash",
+          "prompt": 1980,
+          "completion": 139,
+          "hit": 1408,
+          "miss": 572,
+          "cost_cny": "0.00231232",
+          "guidance": false,
+          "request_sha256": "faaa07e4bc9a588e66fc6997984eaf23cedddfb5ab11bd0627fee193498335fc"
+        },
+        {
+          "at": "2026-12-28T03:23:52+00:00",
+          "elapsed_ms": 3266,
+          "model": "deepseek-flash",
+          "prompt": 2445,
+          "completion": 641,
+          "hit": 2048,
+          "miss": 397,
+          "cost_cny": "0.00600392",
+          "guidance": false,
+          "request_sha256": "05f7d55ef26d6951f922c97bf4afa9c45a820c528534f76fe3a6c9936351f33e"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "search_code",
+              "outcome": "empty",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 8,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "charges.py",
+        "rebates.py"
+      ],
+      "patch_sha256": "6f143ed40e6c044d62a025ba967b202e76830d88e84b4ce9662e98aa1ff73508",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3547,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 2,
+          "failed": 6,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 6,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "invoice",
+      "scenario": "repeat",
+      "arm": "on",
+      "probe": "missing",
+      "submitted": true,
+      "verified": true,
+      "model_ms": 12688,
+      "calls": [
+        {
+          "at": "2026-12-28T03:23:59+00:00",
+          "elapsed_ms": 1781,
+          "model": "deepseek-flash",
+          "prompt": 1328,
+          "completion": 67,
+          "hit": 1152,
+          "miss": 176,
+          "cost_cny": "0.00093408",
+          "guidance": false,
+          "request_sha256": "109091dfc710fcb520ecab25c2a3349de1b15811f47a343bec726ab2d54dc6e6"
+        },
+        {
+          "at": "2026-12-28T03:24:01+00:00",
+          "elapsed_ms": 1734,
+          "model": "deepseek-flash",
+          "prompt": 1416,
+          "completion": 59,
+          "hit": 1280,
+          "miss": 136,
+          "cost_cny": "0.00079520",
+          "guidance": false,
+          "request_sha256": "460469a5f5ab76f2c12c4f850caef408645cb824cae7b66ef2cda7b1bb916736"
+        },
+        {
+          "at": "2026-12-28T03:24:02+00:00",
+          "elapsed_ms": 1594,
+          "model": "deepseek-flash",
+          "prompt": 1581,
+          "completion": 21,
+          "hit": 1408,
+          "miss": 173,
+          "cost_cny": "0.00057032",
+          "guidance": true,
+          "request_sha256": "30a04a1da55fcca84050711ac6baa44b32d96aa3ec468f6199b316bf9fa52a4a"
+        },
+        {
+          "at": "2026-12-28T03:24:04+00:00",
+          "elapsed_ms": 1766,
+          "model": "deepseek-flash",
+          "prompt": 1584,
+          "completion": 98,
+          "hit": 1408,
+          "miss": 176,
+          "cost_cny": "0.00119232",
+          "guidance": false,
+          "request_sha256": "63994598462c8fcf09290d3f6d67173a6bf347e2285651866fe4e4ba75a4b2e0"
+        },
+        {
+          "at": "2026-12-28T03:24:06+00:00",
+          "elapsed_ms": 2390,
+          "model": "deepseek-flash",
+          "prompt": 2101,
+          "completion": 205,
+          "hit": 1536,
+          "miss": 565,
+          "cost_cny": "0.00283144",
+          "guidance": false,
+          "request_sha256": "e93ee099dcc9c8aa41dd3264c3d8cb50718e5839eb5cb2f3b49a41061811cb00"
+        },
+        {
+          "at": "2026-12-28T03:24:08+00:00",
+          "elapsed_ms": 3281,
+          "model": "deepseek-flash",
+          "prompt": 2690,
+          "completion": 620,
+          "hit": 2304,
+          "miss": 386,
+          "cost_cny": "0.00582416",
+          "guidance": false,
+          "request_sha256": "cefe63df6918a425d968d927465ad1e33c5ef9afb8d7e4f7e5c8860b6e2e9a45"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "search_code",
+              "outcome": "empty",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "search_code",
+              "outcome": "empty",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": "warning",
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": "recovered",
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 5,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 8,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 6,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 9,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "charges.py",
+        "rebates.py"
+      ],
+      "patch_sha256": "6f143ed40e6c044d62a025ba967b202e76830d88e84b4ce9662e98aa1ff73508",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 4016,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 2,
+          "failed": 6,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 6,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "invoice",
+      "scenario": "repeat",
+      "arm": "off",
+      "probe": "missing",
+      "submitted": true,
+      "verified": true,
+      "model_ms": 13484,
+      "calls": [
+        {
+          "at": "2026-12-28T03:24:16+00:00",
+          "elapsed_ms": 1953,
+          "model": "deepseek-flash",
+          "prompt": 1328,
+          "completion": 72,
+          "hit": 1152,
+          "miss": 176,
+          "cost_cny": "0.00097408",
+          "guidance": false,
+          "request_sha256": "109091dfc710fcb520ecab25c2a3349de1b15811f47a343bec726ab2d54dc6e6"
+        },
+        {
+          "at": "2026-12-28T03:24:17+00:00",
+          "elapsed_ms": 1797,
+          "model": "deepseek-flash",
+          "prompt": 1416,
+          "completion": 59,
+          "hit": 1280,
+          "miss": 136,
+          "cost_cny": "0.00079520",
+          "guidance": false,
+          "request_sha256": "3b644520e55a2a03f4c507858573240a606320ef8ce26fefa4378c212fe73e77"
+        },
+        {
+          "at": "2026-12-28T03:24:19+00:00",
+          "elapsed_ms": 1672,
+          "model": "deepseek-flash",
+          "prompt": 1504,
+          "completion": 21,
+          "hit": 1280,
+          "miss": 224,
+          "cost_cny": "0.00066720",
+          "guidance": false,
+          "request_sha256": "7f2f86454ae0fff29545e3d0940a58126d93cf9ebefa58435d37393dbcb1868d"
+        },
+        {
+          "at": "2026-12-28T03:24:21+00:00",
+          "elapsed_ms": 2000,
+          "model": "deepseek-flash",
+          "prompt": 1584,
+          "completion": 98,
+          "hit": 1408,
+          "miss": 176,
+          "cost_cny": "0.00119232",
+          "guidance": false,
+          "request_sha256": "3b720f724b0995918626c92177a631a4e176b53a4229d097df9b7d7c18f514be"
+        },
+        {
+          "at": "2026-12-28T03:24:23+00:00",
+          "elapsed_ms": 2187,
+          "model": "deepseek-flash",
+          "prompt": 2101,
+          "completion": 205,
+          "hit": 1920,
+          "miss": 181,
+          "cost_cny": "0.00207880",
+          "guidance": false,
+          "request_sha256": "59c83864e93f3ef6c5b03bacfd5c35c2dbc8a97df1be17fa1e162ed7df55a1b0"
+        },
+        {
+          "at": "2026-12-28T03:24:25+00:00",
+          "elapsed_ms": 3734,
+          "model": "deepseek-flash",
+          "prompt": 2690,
+          "completion": 655,
+          "hit": 2556,
+          "miss": 134,
+          "cost_cny": "0.00561024",
+          "guidance": false,
+          "request_sha256": "ad9596e1ae44202113a2208ed816b7ad0178c4241df5bacd544eb8ed290d13e5"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "search_code",
+              "outcome": "empty",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "search_code",
+              "outcome": "empty",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 5,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 8,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 6,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 9,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "charges.py",
+        "rebates.py"
+      ],
+      "patch_sha256": "6f143ed40e6c044d62a025ba967b202e76830d88e84b4ce9662e98aa1ff73508",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 4156,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 2,
+          "failed": 6,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 6,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "utc-days",
+      "scenario": "regular",
+      "arm": "on",
+      "probe": null,
+      "submitted": false,
+      "verified": false,
+      "model_ms": 4141,
+      "calls": [
+        {
+          "at": "2026-12-28T03:24:34+00:00",
+          "elapsed_ms": 2093,
+          "model": "deepseek-flash",
+          "prompt": 1227,
+          "completion": 21,
+          "hit": 896,
+          "miss": 331,
+          "cost_cny": "0.00086584",
+          "guidance": false,
+          "request_sha256": "d2b585db4b57de35b546852da2b51a29c539f385e8bcd108b28e1ded709f81ec"
+        },
+        {
+          "at": "2026-12-28T03:24:35+00:00",
+          "elapsed_ms": 2000,
+          "model": "deepseek-flash",
+          "prompt": 1306,
+          "completion": 127,
+          "hit": 1152,
+          "miss": 154,
+          "cost_cny": "0.00137008",
+          "guidance": false,
+          "request_sha256": "114cbdadd87eb0d96057e5cab0d0a1873d0fe0e5cd5f73d410ae8078b908157c"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    },
+    {
+      "id": "utc-days",
+      "scenario": "regular",
+      "arm": "off",
+      "probe": null,
+      "submitted": false,
+      "verified": false,
+      "model_ms": 3640,
+      "calls": [
+        {
+          "at": "2026-12-28T03:24:37+00:00",
+          "elapsed_ms": 1719,
+          "model": "deepseek-flash",
+          "prompt": 1227,
+          "completion": 21,
+          "hit": 1024,
+          "miss": 203,
+          "cost_cny": "0.00061496",
+          "guidance": false,
+          "request_sha256": "d2b585db4b57de35b546852da2b51a29c539f385e8bcd108b28e1ded709f81ec"
+        },
+        {
+          "at": "2026-12-28T03:24:39+00:00",
+          "elapsed_ms": 1859,
+          "model": "deepseek-flash",
+          "prompt": 1306,
+          "completion": 127,
+          "hit": 1152,
+          "miss": 154,
+          "cost_cny": "0.00137008",
+          "guidance": false,
+          "request_sha256": "2c25372f5f566cd9502dc37725db6c087e4131ccac9f0132ea3eb92acab13e56"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    },
+    {
+      "id": "utc-days",
+      "scenario": "repeat",
+      "arm": "off",
+      "probe": "read",
+      "submitted": true,
+      "verified": true,
+      "model_ms": 10125,
+      "calls": [
+        {
+          "at": "2026-12-28T03:24:41+00:00",
+          "elapsed_ms": 1703,
+          "model": "deepseek-flash",
+          "prompt": 1298,
+          "completion": 49,
+          "hit": 1152,
+          "miss": 146,
+          "cost_cny": "0.00073008",
+          "guidance": false,
+          "request_sha256": "eeb8c860982b5c397491a18548f07c7ec597cc951a61d315573ffb82e3edea20"
+        },
+        {
+          "at": "2026-12-28T03:24:43+00:00",
+          "elapsed_ms": 1688,
+          "model": "deepseek-flash",
+          "prompt": 1478,
+          "completion": 21,
+          "hit": 1280,
+          "miss": 198,
+          "cost_cny": "0.00061520",
+          "guidance": false,
+          "request_sha256": "e9ed27d877bda382c13e43211ccd2dc44ccde30d2977645acd91a037a6e5eb2c"
+        },
+        {
+          "at": "2026-12-28T03:24:45+00:00",
+          "elapsed_ms": 2031,
+          "model": "deepseek-flash",
+          "prompt": 1557,
+          "completion": 199,
+          "hit": 1408,
+          "miss": 149,
+          "cost_cny": "0.00194632",
+          "guidance": false,
+          "request_sha256": "29017b014d3d75a0a744440292ea937219250a7dd95f52166b553fe25c8debf0"
+        },
+        {
+          "at": "2026-12-28T03:24:47+00:00",
+          "elapsed_ms": 1766,
+          "model": "deepseek-flash",
+          "prompt": 2073,
+          "completion": 73,
+          "hit": 1664,
+          "miss": 409,
+          "cost_cny": "0.00146856",
+          "guidance": false,
+          "request_sha256": "b8ef2f1519aa115bb605e2103b2eed3ac3f9059d5df2bbebef427b99944d61c2"
+        },
+        {
+          "at": "2026-12-28T03:24:48+00:00",
+          "elapsed_ms": 2813,
+          "model": "deepseek-flash",
+          "prompt": 2397,
+          "completion": 414,
+          "hit": 2048,
+          "miss": 349,
+          "cost_cny": "0.00409192",
+          "guidance": false,
+          "request_sha256": "2b79d9b92fff1e175ad74904e1af7ed16d66677732cb52673915ce6a4319572d"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 5,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "calendar_key.py",
+        "window.py"
+      ],
+      "patch_sha256": "62bf8029844cca47f41fa9ccb44ac05325a6a4dcc0c0283fb92e05880e7b7896",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3844,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 1,
+          "failed": 7,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 7,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "utc-days",
+      "scenario": "repeat",
+      "arm": "on",
+      "probe": "read",
+      "submitted": true,
+      "verified": true,
+      "model_ms": 11671,
+      "calls": [
+        {
+          "at": "2026-12-28T03:24:55+00:00",
+          "elapsed_ms": 1985,
+          "model": "deepseek-flash",
+          "prompt": 1298,
+          "completion": 75,
+          "hit": 1152,
+          "miss": 146,
+          "cost_cny": "0.00093808",
+          "guidance": false,
+          "request_sha256": "eeb8c860982b5c397491a18548f07c7ec597cc951a61d315573ffb82e3edea20"
+        },
+        {
+          "at": "2026-12-28T03:24:57+00:00",
+          "elapsed_ms": 1969,
+          "model": "deepseek-flash",
+          "prompt": 1478,
+          "completion": 72,
+          "hit": 1280,
+          "miss": 198,
+          "cost_cny": "0.00102320",
+          "guidance": false,
+          "request_sha256": "0078b4650e8310e8621d5632151bc2e861b2397a89ca7a0c870c3cd83d5f6430"
+        },
+        {
+          "at": "2026-12-28T03:24:59+00:00",
+          "elapsed_ms": 2234,
+          "model": "deepseek-flash",
+          "prompt": 1690,
+          "completion": 199,
+          "hit": 1536,
+          "miss": 154,
+          "cost_cny": "0.00196144",
+          "guidance": false,
+          "request_sha256": "ef53bf2d314c02656779c763deac1273c56ff7ab7e26f8c3a7e5415b795da30b"
+        },
+        {
+          "at": "2026-12-28T03:25:01+00:00",
+          "elapsed_ms": 2015,
+          "model": "deepseek-flash",
+          "prompt": 2206,
+          "completion": 73,
+          "hit": 1792,
+          "miss": 414,
+          "cost_cny": "0.00148368",
+          "guidance": false,
+          "request_sha256": "48d562269749f032dc21e963c4f0294d910fcca1ac7e2a0a0416d97e811d49d2"
+        },
+        {
+          "at": "2026-12-28T03:25:03+00:00",
+          "elapsed_ms": 3329,
+          "model": "deepseek-flash",
+          "prompt": 2530,
+          "completion": 465,
+          "hit": 2176,
+          "miss": 354,
+          "cost_cny": "0.00451504",
+          "guidance": false,
+          "request_sha256": "e2a0dd6a42e46366b97c09ab4b533826957ffd5136cf93340952f45191a512f8"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "search_code",
+              "outcome": "empty",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 5,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 8,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "calendar_key.py",
+        "window.py"
+      ],
+      "patch_sha256": "62bf8029844cca47f41fa9ccb44ac05325a6a4dcc0c0283fb92e05880e7b7896",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3500,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 1,
+          "failed": 7,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 7,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "orders",
+      "scenario": "repeat",
+      "arm": "on",
+      "probe": "directory",
+      "submitted": true,
+      "verified": true,
+      "model_ms": 11875,
+      "calls": [
+        {
+          "at": "2026-12-28T03:25:10+00:00",
+          "elapsed_ms": 1844,
+          "model": "deepseek-flash",
+          "prompt": 1306,
+          "completion": 48,
+          "hit": 896,
+          "miss": 410,
+          "cost_cny": "0.00123984",
+          "guidance": false,
+          "request_sha256": "c4990b482e75854610888bffff773466e3f020968c206ae4d811f2d3c818b04f"
+        },
+        {
+          "at": "2026-12-28T03:25:12+00:00",
+          "elapsed_ms": 1578,
+          "model": "deepseek-flash",
+          "prompt": 1395,
+          "completion": 21,
+          "hit": 1152,
+          "miss": 243,
+          "cost_cny": "0.00070008",
+          "guidance": false,
+          "request_sha256": "f19086a667f5b357e873836b9a0c6de2afbcdf9baf397b75dddfc7ea2cfc9f3a"
+        },
+        {
+          "at": "2026-12-28T03:25:14+00:00",
+          "elapsed_ms": 1782,
+          "model": "deepseek-flash",
+          "prompt": 1474,
+          "completion": 97,
+          "hit": 1280,
+          "miss": 194,
+          "cost_cny": "0.00121520",
+          "guidance": false,
+          "request_sha256": "9bdab7280c0cca85662084fd7ef5aa785a3189c81c7238cbdb7f57f0396f40be"
+        },
+        {
+          "at": "2026-12-28T03:25:16+00:00",
+          "elapsed_ms": 2485,
+          "model": "deepseek-flash",
+          "prompt": 2104,
+          "completion": 205,
+          "hit": 1408,
+          "miss": 696,
+          "cost_cny": "0.00308832",
+          "guidance": false,
+          "request_sha256": "0528fb34eee4d737d296c10c0b126e882c17933135060dc2463add7173487777"
+        },
+        {
+          "at": "2026-12-28T03:25:18+00:00",
+          "elapsed_ms": 4031,
+          "model": "deepseek-flash",
+          "prompt": 2705,
+          "completion": 752,
+          "hit": 2304,
+          "miss": 401,
+          "cost_cny": "0.00691016",
+          "guidance": false,
+          "request_sha256": "d3d65d50f629274c9d1136bb2f7d75c03fc5f82b83bfe8a14b3d9bc4f7574185"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 8,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 5,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 9,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "ledger.py",
+        "orders.py",
+        "stock.py"
+      ],
+      "patch_sha256": "ea6061da80bbb2d058a964c8964946832e82b517f0bd2ebab1858fc227de34d9",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3688,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 1,
+          "failed": 7,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 7,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "orders",
+      "scenario": "repeat",
+      "arm": "off",
+      "probe": "directory",
+      "submitted": true,
+      "verified": true,
+      "model_ms": 11406,
+      "calls": [
+        {
+          "at": "2026-12-28T03:25:26+00:00",
+          "elapsed_ms": 2015,
+          "model": "deepseek-flash",
+          "prompt": 1306,
+          "completion": 38,
+          "hit": 1152,
+          "miss": 154,
+          "cost_cny": "0.00065808",
+          "guidance": false,
+          "request_sha256": "c4990b482e75854610888bffff773466e3f020968c206ae4d811f2d3c818b04f"
+        },
+        {
+          "at": "2026-12-28T03:25:28+00:00",
+          "elapsed_ms": 1594,
+          "model": "deepseek-flash",
+          "prompt": 1395,
+          "completion": 21,
+          "hit": 1152,
+          "miss": 243,
+          "cost_cny": "0.00070008",
+          "guidance": false,
+          "request_sha256": "8c39d293df70148a4b8e3b6f0eace6463daf42376ea07150759d8e447ba25803"
+        },
+        {
+          "at": "2026-12-28T03:25:30+00:00",
+          "elapsed_ms": 1735,
+          "model": "deepseek-flash",
+          "prompt": 1474,
+          "completion": 97,
+          "hit": 1280,
+          "miss": 194,
+          "cost_cny": "0.00121520",
+          "guidance": false,
+          "request_sha256": "21b85a79ef5e3feff8b92ea87c4d33a5ae99cb5f931bae9250ce9f4214445944"
+        },
+        {
+          "at": "2026-12-28T03:25:31+00:00",
+          "elapsed_ms": 2187,
+          "model": "deepseek-flash",
+          "prompt": 2104,
+          "completion": 205,
+          "hit": 1920,
+          "miss": 184,
+          "cost_cny": "0.00208480",
+          "guidance": false,
+          "request_sha256": "929ed16a667c8684153ffdca02b4c608cad3c6ed5faaf1e2253820096acb4c36"
+        },
+        {
+          "at": "2026-12-28T03:25:34+00:00",
+          "elapsed_ms": 3750,
+          "model": "deepseek-flash",
+          "prompt": 2705,
+          "completion": 728,
+          "hit": 2560,
+          "miss": 145,
+          "cost_cny": "0.00621640",
+          "guidance": false,
+          "request_sha256": "99c2d8ad06283bae93c266c0652a5323db6c53af8cfaf60a08b242ef0a380914"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 8,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 5,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 9,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "ledger.py",
+        "orders.py",
+        "stock.py"
+      ],
+      "patch_sha256": "2aab3ddafbb413e261eb05681849f1292325945711999565f721f111f9e8d7ff",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3891,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 1,
+          "failed": 7,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 7,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "orders",
+      "scenario": "regular",
+      "arm": "off",
+      "probe": null,
+      "submitted": false,
+      "verified": false,
+      "model_ms": 4140,
+      "calls": [
+        {
+          "at": "2026-12-28T03:25:41+00:00",
+          "elapsed_ms": 2125,
+          "model": "deepseek-flash",
+          "prompt": 1239,
+          "completion": 37,
+          "hit": 1024,
+          "miss": 215,
+          "cost_cny": "0.00076696",
+          "guidance": false,
+          "request_sha256": "66f0b1617e7ebdd4ebec91ecad5240eaec8953bbc2e7346e182d8291ac946689"
+        },
+        {
+          "at": "2026-12-28T03:25:43+00:00",
+          "elapsed_ms": 1969,
+          "model": "deepseek-flash",
+          "prompt": 1318,
+          "completion": 127,
+          "hit": 1152,
+          "miss": 166,
+          "cost_cny": "0.00139408",
+          "guidance": false,
+          "request_sha256": "7e38587fe2b3b787552b3595427da40f1528349b50d8bcebaaa485996ec78454"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    },
+    {
+      "id": "orders",
+      "scenario": "regular",
+      "arm": "on",
+      "probe": null,
+      "submitted": false,
+      "verified": false,
+      "model_ms": 3484,
+      "calls": [
+        {
+          "at": "2026-12-28T03:25:46+00:00",
+          "elapsed_ms": 1594,
+          "model": "deepseek-flash",
+          "prompt": 1239,
+          "completion": 21,
+          "hit": 1024,
+          "miss": 215,
+          "cost_cny": "0.00063896",
+          "guidance": false,
+          "request_sha256": "66f0b1617e7ebdd4ebec91ecad5240eaec8953bbc2e7346e182d8291ac946689"
+        },
+        {
+          "at": "2026-12-28T03:25:47+00:00",
+          "elapsed_ms": 1859,
+          "model": "deepseek-flash",
+          "prompt": 1318,
+          "completion": 127,
+          "hit": 1152,
+          "miss": 166,
+          "cost_cny": "0.00139408",
+          "guidance": false,
+          "request_sha256": "f1dc57db7314f38cf4eb1d7660dbb8ba6c1a12322b0bcedd1268a7541e383fd9"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    },
+    {
+      "id": "build-plan",
+      "scenario": "repeat",
+      "arm": "off",
+      "probe": "missing",
+      "submitted": true,
+      "verified": true,
+      "model_ms": 13110,
+      "calls": [
+        {
+          "at": "2026-12-28T03:25:49+00:00",
+          "elapsed_ms": 2032,
+          "model": "deepseek-flash",
+          "prompt": 1308,
+          "completion": 65,
+          "hit": 896,
+          "miss": 412,
+          "cost_cny": "0.00137984",
+          "guidance": false,
+          "request_sha256": "9ee4cee9ad46f8405cbc8dfe9c258fe1ab40c34d1add378d411260fac94ec2a7"
+        },
+        {
+          "at": "2026-12-28T03:25:51+00:00",
+          "elapsed_ms": 1750,
+          "model": "deepseek-flash",
+          "prompt": 1394,
+          "completion": 57,
+          "hit": 1152,
+          "miss": 242,
+          "cost_cny": "0.00098608",
+          "guidance": false,
+          "request_sha256": "da734f87c0e2002e32bf597d994c3c47049e4e808d2c76602cf0fc70a16ed9ef"
+        },
+        {
+          "at": "2026-12-28T03:25:53+00:00",
+          "elapsed_ms": 1657,
+          "model": "deepseek-flash",
+          "prompt": 1480,
+          "completion": 21,
+          "hit": 1280,
+          "miss": 200,
+          "cost_cny": "0.00061920",
+          "guidance": false,
+          "request_sha256": "546b4745c9aa9a544c7891a5b71d012d288a2544ecac21f68e680ea3cab6ae73"
+        },
+        {
+          "at": "2026-12-28T03:25:55+00:00",
+          "elapsed_ms": 1797,
+          "model": "deepseek-flash",
+          "prompt": 1560,
+          "completion": 98,
+          "hit": 1408,
+          "miss": 152,
+          "cost_cny": "0.00114432",
+          "guidance": false,
+          "request_sha256": "fac29128370c3d371292fdb71d00b2dbf31f472e765766b629fd99fd823d041c"
+        },
+        {
+          "at": "2026-12-28T03:25:56+00:00",
+          "elapsed_ms": 2015,
+          "model": "deepseek-flash",
+          "prompt": 2113,
+          "completion": 205,
+          "hit": 1536,
+          "miss": 577,
+          "cost_cny": "0.00285544",
+          "guidance": false,
+          "request_sha256": "39036bde70015ee88cd9aadde311fc57542f6ed16c4bd9784040e552ed805750"
+        },
+        {
+          "at": "2026-12-28T03:25:58+00:00",
+          "elapsed_ms": 3703,
+          "model": "deepseek-flash",
+          "prompt": 2683,
+          "completion": 787,
+          "hit": 2304,
+          "miss": 379,
+          "cost_cny": "0.00714616",
+          "guidance": false,
+          "request_sha256": "634aaa186dd082c19ece94cf01cc2c4fd0d68771353c74c1d671245442f56781"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "search_code",
+              "outcome": "empty",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "search_code",
+              "outcome": "empty",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 5,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 8,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 6,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 9,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "combine.py",
+        "walk.py"
+      ],
+      "patch_sha256": "6c84e93c8455228e77f0c20ab1bbb940ad2971bcac8a2912377679b10112d5a2",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3641,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 3,
+          "failed": 5,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 5,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "build-plan",
+      "scenario": "repeat",
+      "arm": "on",
+      "probe": "missing",
+      "submitted": true,
+      "verified": true,
+      "model_ms": 13547,
+      "calls": [
+        {
+          "at": "2026-12-28T03:26:06+00:00",
+          "elapsed_ms": 1781,
+          "model": "deepseek-flash",
+          "prompt": 1308,
+          "completion": 70,
+          "hit": 1152,
+          "miss": 156,
+          "cost_cny": "0.00091808",
+          "guidance": false,
+          "request_sha256": "9ee4cee9ad46f8405cbc8dfe9c258fe1ab40c34d1add378d411260fac94ec2a7"
+        },
+        {
+          "at": "2026-12-28T03:26:08+00:00",
+          "elapsed_ms": 1921,
+          "model": "deepseek-flash",
+          "prompt": 1394,
+          "completion": 57,
+          "hit": 1152,
+          "miss": 242,
+          "cost_cny": "0.00098608",
+          "guidance": false,
+          "request_sha256": "c33c9bf2b04a0958f339099c86713ce62f18ac41f2a5fb546de53f016bfaeee0"
+        },
+        {
+          "at": "2026-12-28T03:26:10+00:00",
+          "elapsed_ms": 1688,
+          "model": "deepseek-flash",
+          "prompt": 1555,
+          "completion": 21,
+          "hit": 1408,
+          "miss": 147,
+          "cost_cny": "0.00051832",
+          "guidance": true,
+          "request_sha256": "3b73e8e5d2a352b647cfd0d3e3813c9a5e64221b23f8939990a9e5566d923498"
+        },
+        {
+          "at": "2026-12-28T03:26:11+00:00",
+          "elapsed_ms": 2031,
+          "model": "deepseek-flash",
+          "prompt": 1560,
+          "completion": 98,
+          "hit": 1408,
+          "miss": 152,
+          "cost_cny": "0.00114432",
+          "guidance": false,
+          "request_sha256": "d3ab346d758b300b0258888b473f20f8bc7ca17ec54e082de42828981e86cf42"
+        },
+        {
+          "at": "2026-12-28T03:26:13+00:00",
+          "elapsed_ms": 1969,
+          "model": "deepseek-flash",
+          "prompt": 2113,
+          "completion": 205,
+          "hit": 1920,
+          "miss": 193,
+          "cost_cny": "0.00210280",
+          "guidance": false,
+          "request_sha256": "86efa027e7b689eb267c0c1fe93082795bcb668233c920d90069b58756aa2fa1"
+        },
+        {
+          "at": "2026-12-28T03:26:15+00:00",
+          "elapsed_ms": 3985,
+          "model": "deepseek-flash",
+          "prompt": 2683,
+          "completion": 755,
+          "hit": 2432,
+          "miss": 251,
+          "cost_cny": "0.00663928",
+          "guidance": false,
+          "request_sha256": "0da199757762cca3372838d0dd7a8ea37c2eb7218d0e65689ea5f3e89cd62147"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "search_code",
+              "outcome": "empty",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "search_code",
+              "outcome": "empty",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": "warning",
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": "recovered",
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 5,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 8,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 6,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 9,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "combine.py",
+        "walk.py"
+      ],
+      "patch_sha256": "6c84e93c8455228e77f0c20ab1bbb940ad2971bcac8a2912377679b10112d5a2",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3516,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 3,
+          "failed": 5,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 5,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "build-plan",
+      "scenario": "regular",
+      "arm": "on",
+      "probe": null,
+      "submitted": true,
+      "verified": true,
+      "model_ms": 10438,
+      "calls": [
+        {
+          "at": "2026-12-28T03:26:23+00:00",
+          "elapsed_ms": 2031,
+          "model": "deepseek-flash",
+          "prompt": 1229,
+          "completion": 29,
+          "hit": 1024,
+          "miss": 205,
+          "cost_cny": "0.00068296",
+          "guidance": false,
+          "request_sha256": "3e8ce62f84bd5f8d4198d758259be0a6cacb35ababf935970110229ce1a9159c"
+        },
+        {
+          "at": "2026-12-28T03:26:25+00:00",
+          "elapsed_ms": 2156,
+          "model": "deepseek-flash",
+          "prompt": 1309,
+          "completion": 98,
+          "hit": 1152,
+          "miss": 157,
+          "cost_cny": "0.00114408",
+          "guidance": false,
+          "request_sha256": "7e419038926396ce400954610e6c473d9f7c6a1d34f424c75f11f712a10d78cd"
+        },
+        {
+          "at": "2026-12-28T03:26:27+00:00",
+          "elapsed_ms": 2375,
+          "model": "deepseek-flash",
+          "prompt": 1862,
+          "completion": 139,
+          "hit": 1280,
+          "miss": 582,
+          "cost_cny": "0.00232720",
+          "guidance": false,
+          "request_sha256": "c23a83b511e85beb1ba5ce2887f15033bca07d8295cb56559a5718eda49767ce"
+        },
+        {
+          "at": "2026-12-28T03:26:30+00:00",
+          "elapsed_ms": 3766,
+          "model": "deepseek-flash",
+          "prompt": 2308,
+          "completion": 784,
+          "hit": 1920,
+          "miss": 388,
+          "cost_cny": "0.00712480",
+          "guidance": false,
+          "request_sha256": "4f910d2235ba7f7a526a212c7fca68c428afe7caf00fc21ef4bb20267680508d"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "combine.py",
+        "walk.py"
+      ],
+      "patch_sha256": "d1f51d8e58893ab375a0c216805da10e8227a99fcdd8cfaab9a8449fdf00d850",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3531,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 3,
+          "failed": 5,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 5,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "build-plan",
+      "scenario": "regular",
+      "arm": "off",
+      "probe": null,
+      "submitted": true,
+      "verified": true,
+      "model_ms": 10609,
+      "calls": [
+        {
+          "at": "2026-12-28T03:26:37+00:00",
+          "elapsed_ms": 1921,
+          "model": "deepseek-flash",
+          "prompt": 1229,
+          "completion": 34,
+          "hit": 1024,
+          "miss": 205,
+          "cost_cny": "0.00072296",
+          "guidance": false,
+          "request_sha256": "3e8ce62f84bd5f8d4198d758259be0a6cacb35ababf935970110229ce1a9159c"
+        },
+        {
+          "at": "2026-12-28T03:26:39+00:00",
+          "elapsed_ms": 1969,
+          "model": "deepseek-flash",
+          "prompt": 1309,
+          "completion": 98,
+          "hit": 1152,
+          "miss": 157,
+          "cost_cny": "0.00114408",
+          "guidance": false,
+          "request_sha256": "2dfb2ddecc3fd76c6b671cf7b30d42a0fb6e936c3e4db6268b20539e58b458ac"
+        },
+        {
+          "at": "2026-12-28T03:26:41+00:00",
+          "elapsed_ms": 2078,
+          "model": "deepseek-flash",
+          "prompt": 1862,
+          "completion": 139,
+          "hit": 1664,
+          "miss": 198,
+          "cost_cny": "0.00157456",
+          "guidance": false,
+          "request_sha256": "afae071f14588d2b0cd8f2daefcbb1ffdcd50a1993b30f388840f3766dcf5924"
+        },
+        {
+          "at": "2026-12-28T03:26:43+00:00",
+          "elapsed_ms": 4516,
+          "model": "deepseek-flash",
+          "prompt": 2308,
+          "completion": 762,
+          "hit": 2174,
+          "miss": 134,
+          "cost_cny": "0.00645096",
+          "guidance": false,
+          "request_sha256": "21823f3389b4f9dd23001b4dd9f9b29dcdfd0315ecc7c3efc298e91326ce2f3b"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "combine.py",
+        "walk.py"
+      ],
+      "patch_sha256": "242c28018b1d659a56dd7de409e44c00409e719e3deb05fac226ff10d5971a76",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3750,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 3,
+          "failed": 5,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 5,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "cursor",
+      "scenario": "regular",
+      "arm": "off",
+      "probe": null,
+      "submitted": false,
+      "verified": false,
+      "model_ms": 3938,
+      "calls": [
+        {
+          "at": "2026-12-28T03:26:52+00:00",
+          "elapsed_ms": 1860,
+          "model": "deepseek-flash",
+          "prompt": 1238,
+          "completion": 21,
+          "hit": 896,
+          "miss": 342,
+          "cost_cny": "0.00088784",
+          "guidance": false,
+          "request_sha256": "5f3b595555b2c16791bd2d052bc57330ab0276ad2e0ac6406a66c3cb4bad4684"
+        },
+        {
+          "at": "2026-12-28T03:26:53+00:00",
+          "elapsed_ms": 2016,
+          "model": "deepseek-flash",
+          "prompt": 1317,
+          "completion": 126,
+          "hit": 1152,
+          "miss": 165,
+          "cost_cny": "0.00138408",
+          "guidance": false,
+          "request_sha256": "ae36b1c0baf5f5c806ba40d22c60671878abd932b4337191243090d6de4588be"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    },
+    {
+      "id": "cursor",
+      "scenario": "regular",
+      "arm": "on",
+      "probe": null,
+      "submitted": false,
+      "verified": false,
+      "model_ms": 3687,
+      "calls": [
+        {
+          "at": "2026-12-28T03:26:56+00:00",
+          "elapsed_ms": 1719,
+          "model": "deepseek-flash",
+          "prompt": 1238,
+          "completion": 21,
+          "hit": 1024,
+          "miss": 214,
+          "cost_cny": "0.00063696",
+          "guidance": false,
+          "request_sha256": "5f3b595555b2c16791bd2d052bc57330ab0276ad2e0ac6406a66c3cb4bad4684"
+        },
+        {
+          "at": "2026-12-28T03:26:57+00:00",
+          "elapsed_ms": 1922,
+          "model": "deepseek-flash",
+          "prompt": 1317,
+          "completion": 126,
+          "hit": 1152,
+          "miss": 165,
+          "cost_cny": "0.00138408",
+          "guidance": false,
+          "request_sha256": "504af953898188450b066ee49f1469f61f0cb17a61569cd456e0da3af372d778"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    },
+    {
+      "id": "cursor",
+      "scenario": "repeat",
+      "arm": "on",
+      "probe": "read",
+      "submitted": false,
+      "verified": false,
+      "model_ms": 6078,
+      "calls": [
+        {
+          "at": "2026-12-28T03:26:59+00:00",
+          "elapsed_ms": 2141,
+          "model": "deepseek-flash",
+          "prompt": 1309,
+          "completion": 47,
+          "hit": 1152,
+          "miss": 157,
+          "cost_cny": "0.00073608",
+          "guidance": false,
+          "request_sha256": "ab1144cf7d67d457f6ecd719e72e3498ae0ca0496a4a72e8c7f59106db9b942c"
+        },
+        {
+          "at": "2026-12-28T03:27:01+00:00",
+          "elapsed_ms": 1719,
+          "model": "deepseek-flash",
+          "prompt": 1489,
+          "completion": 21,
+          "hit": 1280,
+          "miss": 209,
+          "cost_cny": "0.00063720",
+          "guidance": false,
+          "request_sha256": "3c9d3d668ff35544e137fa4dbea88e5ba0e3b76b227161ab3aa00533e4dc4d04"
+        },
+        {
+          "at": "2026-12-28T03:27:03+00:00",
+          "elapsed_ms": 2156,
+          "model": "deepseek-flash",
+          "prompt": 1568,
+          "completion": 262,
+          "hit": 1408,
+          "miss": 160,
+          "cost_cny": "0.00247232",
+          "guidance": false,
+          "request_sha256": "5fe217c397f4621c350d971cb80defb20a36693c0a2a7e24374bdbd36ad291c9"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    },
+    {
+      "id": "cursor",
+      "scenario": "repeat",
+      "arm": "off",
+      "probe": "read",
+      "submitted": false,
+      "verified": false,
+      "model_ms": 6453,
+      "calls": [
+        {
+          "at": "2026-12-28T03:27:06+00:00",
+          "elapsed_ms": 2172,
+          "model": "deepseek-flash",
+          "prompt": 1309,
+          "completion": 48,
+          "hit": 1152,
+          "miss": 157,
+          "cost_cny": "0.00074408",
+          "guidance": false,
+          "request_sha256": "ab1144cf7d67d457f6ecd719e72e3498ae0ca0496a4a72e8c7f59106db9b942c"
+        },
+        {
+          "at": "2026-12-28T03:27:08+00:00",
+          "elapsed_ms": 1954,
+          "model": "deepseek-flash",
+          "prompt": 1489,
+          "completion": 21,
+          "hit": 1280,
+          "miss": 209,
+          "cost_cny": "0.00063720",
+          "guidance": false,
+          "request_sha256": "026221feb0320812f2d94d95843c1f73e2f5dca8cb9c03f2481e1b50cc6eca20"
+        },
+        {
+          "at": "2026-12-28T03:27:10+00:00",
+          "elapsed_ms": 2281,
+          "model": "deepseek-flash",
+          "prompt": 1568,
+          "completion": 262,
+          "hit": 1408,
+          "miss": 160,
+          "cost_cny": "0.00247232",
+          "guidance": false,
+          "request_sha256": "31eff4a526d398c55a4b506e40436c3ea2e2d7f1d83be2238dac43a386468790"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    },
+    {
+      "id": "csv",
+      "scenario": "regular",
+      "arm": "on",
+      "probe": null,
+      "submitted": true,
+      "verified": true,
+      "model_ms": 10625,
+      "calls": [
+        {
+          "at": "2026-12-28T03:27:12+00:00",
+          "elapsed_ms": 1578,
+          "model": "deepseek-flash",
+          "prompt": 1251,
+          "completion": 21,
+          "hit": 896,
+          "miss": 355,
+          "cost_cny": "0.00091384",
+          "guidance": false,
+          "request_sha256": "4f179320b6ab5171a9b84f2a9cbf0a5e6977872fb5c907954a63cd387886cfd0"
+        },
+        {
+          "at": "2026-12-28T03:27:13+00:00",
+          "elapsed_ms": 2093,
+          "model": "deepseek-flash",
+          "prompt": 1330,
+          "completion": 69,
+          "hit": 1152,
+          "miss": 178,
+          "cost_cny": "0.00095408",
+          "guidance": false,
+          "request_sha256": "cdfbfbfbe7bdc64f3b8ee8e5e2eeabe10d8514be71776d1bf5c9017862701c06"
+        },
+        {
+          "at": "2026-12-28T03:27:16+00:00",
+          "elapsed_ms": 1953,
+          "model": "deepseek-flash",
+          "prompt": 1794,
+          "completion": 135,
+          "hit": 1280,
+          "miss": 514,
+          "cost_cny": "0.00215920",
+          "guidance": false,
+          "request_sha256": "83cd92e962ae0c7cf010c6ef4dd1a8045e006f8e6480a979008f85e4574d6198"
+        },
+        {
+          "at": "2026-12-28T03:27:18+00:00",
+          "elapsed_ms": 2016,
+          "model": "deepseek-flash",
+          "prompt": 2116,
+          "completion": 141,
+          "hit": 1920,
+          "miss": 196,
+          "cost_cny": "0.00159680",
+          "guidance": false,
+          "request_sha256": "64648ddb16863666d3545fac0f4c89964316f05761bdaeedf0c52953ce3c7c31"
+        },
+        {
+          "at": "2026-12-28T03:27:20+00:00",
+          "elapsed_ms": 2812,
+          "model": "deepseek-flash",
+          "prompt": 2420,
+          "completion": 461,
+          "hit": 2176,
+          "miss": 244,
+          "cost_cny": "0.00426304",
+          "guidance": false,
+          "request_sha256": "d6c193564c525a3977e5501947e00bf03bfc9b20daf3553e00b023f022f24123"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 5,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 8,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "columns.py",
+        "rows.py"
+      ],
+      "patch_sha256": "db3641cadf15a71caa57ad348a979f4dea4d0cc46df06fe425edce05fabf4004",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3765,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 2,
+          "failed": 6,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 6,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "csv",
+      "scenario": "regular",
+      "arm": "off",
+      "probe": null,
+      "submitted": false,
+      "verified": false,
+      "model_ms": 3890,
+      "calls": [
+        {
+          "at": "2026-12-28T03:27:27+00:00",
+          "elapsed_ms": 2000,
+          "model": "deepseek-flash",
+          "prompt": 1251,
+          "completion": 21,
+          "hit": 1024,
+          "miss": 227,
+          "cost_cny": "0.00066296",
+          "guidance": false,
+          "request_sha256": "4f179320b6ab5171a9b84f2a9cbf0a5e6977872fb5c907954a63cd387886cfd0"
+        },
+        {
+          "at": "2026-12-28T03:27:28+00:00",
+          "elapsed_ms": 1860,
+          "model": "deepseek-flash",
+          "prompt": 1330,
+          "completion": 127,
+          "hit": 1152,
+          "miss": 178,
+          "cost_cny": "0.00141808",
+          "guidance": false,
+          "request_sha256": "be7681da8727698a9f20689e1d127e90a73ccc40c1db4d119509bac99d45c3df"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    },
+    {
+      "id": "csv",
+      "scenario": "repeat",
+      "arm": "off",
+      "probe": "directory",
+      "submitted": true,
+      "verified": false,
+      "model_ms": 11734,
+      "calls": [
+        {
+          "at": "2026-12-28T03:27:30+00:00",
+          "elapsed_ms": 1781,
+          "model": "deepseek-flash",
+          "prompt": 1318,
+          "completion": 49,
+          "hit": 1152,
+          "miss": 166,
+          "cost_cny": "0.00077008",
+          "guidance": false,
+          "request_sha256": "4b2f07e42737973b984886a2104bc7311f486fcc3b8f2de6d7776a42c1252255"
+        },
+        {
+          "at": "2026-12-28T03:27:32+00:00",
+          "elapsed_ms": 2031,
+          "model": "deepseek-flash",
+          "prompt": 1407,
+          "completion": 36,
+          "hit": 1152,
+          "miss": 255,
+          "cost_cny": "0.00084408",
+          "guidance": false,
+          "request_sha256": "ff9ac6ea223c615324c5ad3d0bcecc19e29f4ac44445c11344f91bea7872b3a5"
+        },
+        {
+          "at": "2026-12-28T03:27:34+00:00",
+          "elapsed_ms": 1906,
+          "model": "deepseek-flash",
+          "prompt": 1486,
+          "completion": 97,
+          "hit": 1280,
+          "miss": 206,
+          "cost_cny": "0.00123920",
+          "guidance": false,
+          "request_sha256": "b6e9c97bfcc1300186261757fe3e34696e77af207bce652a5d3c37cea76c1b4c"
+        },
+        {
+          "at": "2026-12-28T03:27:36+00:00",
+          "elapsed_ms": 1968,
+          "model": "deepseek-flash",
+          "prompt": 1995,
+          "completion": 205,
+          "hit": 1408,
+          "miss": 587,
+          "cost_cny": "0.00287032",
+          "guidance": false,
+          "request_sha256": "73e7872202505eb6c40aeebcc3f2245b127a23e9a11ae30d0aeae891a9b0227b"
+        },
+        {
+          "at": "2026-12-28T03:27:38+00:00",
+          "elapsed_ms": 3906,
+          "model": "deepseek-flash",
+          "prompt": 2563,
+          "completion": 752,
+          "hit": 2176,
+          "miss": 387,
+          "cost_cny": "0.00687704",
+          "guidance": false,
+          "request_sha256": "4556936d898b8cbe5aa292b4331c0bb66e92bf35dc20084b907e23bd88938d09"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 8,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 5,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 9,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "tests_failed",
+      "changed": [
+        "columns.py",
+        "rows.py"
+      ],
+      "patch_sha256": "1d14d67166e635ecbec2853f642409a51ed9d66e2d207f36c46a249db4324080",
+      "verification": {
+        "status": "failed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3593,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 2,
+          "failed": 6,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 8,
+          "passed": 7,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 4
+        },
+        "fixed": 5,
+        "regressions": 0,
+        "failures": [
+          "acceptance/test_boundaries.py · Checks.test_empty_qty"
+        ]
+      }
+    },
+    {
+      "id": "csv",
+      "scenario": "repeat",
+      "arm": "on",
+      "probe": "directory",
+      "submitted": true,
+      "verified": true,
+      "model_ms": 10609,
+      "calls": [
+        {
+          "at": "2026-12-28T03:27:46+00:00",
+          "elapsed_ms": 1625,
+          "model": "deepseek-flash",
+          "prompt": 1318,
+          "completion": 38,
+          "hit": 1152,
+          "miss": 166,
+          "cost_cny": "0.00068208",
+          "guidance": false,
+          "request_sha256": "4b2f07e42737973b984886a2104bc7311f486fcc3b8f2de6d7776a42c1252255"
+        },
+        {
+          "at": "2026-12-28T03:27:48+00:00",
+          "elapsed_ms": 2203,
+          "model": "deepseek-flash",
+          "prompt": 1407,
+          "completion": 36,
+          "hit": 1152,
+          "miss": 255,
+          "cost_cny": "0.00084408",
+          "guidance": false,
+          "request_sha256": "3f987ca3b556121c8eab48fa785599aa852594ac9adef39d6fcbca73b6c3f811"
+        },
+        {
+          "at": "2026-12-28T03:27:49+00:00",
+          "elapsed_ms": 1891,
+          "model": "deepseek-flash",
+          "prompt": 1486,
+          "completion": 97,
+          "hit": 1280,
+          "miss": 206,
+          "cost_cny": "0.00123920",
+          "guidance": false,
+          "request_sha256": "90259c653d327dec0c28058644ef0b1995bfc63156f3f72c0ed01963b87d24d1"
+        },
+        {
+          "at": "2026-12-28T03:27:51+00:00",
+          "elapsed_ms": 1969,
+          "model": "deepseek-flash",
+          "prompt": 1995,
+          "completion": 205,
+          "hit": 1792,
+          "miss": 203,
+          "cost_cny": "0.00211768",
+          "guidance": false,
+          "request_sha256": "f00c376176bfc43384dcf0fe0b423493298fa26996e5ea769da2ebf092121554"
+        },
+        {
+          "at": "2026-12-28T03:27:53+00:00",
+          "elapsed_ms": 2813,
+          "model": "deepseek-flash",
+          "prompt": 2563,
+          "completion": 493,
+          "hit": 2429,
+          "miss": 134,
+          "cost_cny": "0.00430916",
+          "guidance": false,
+          "request_sha256": "9c0d4bb5f7543a91389aa2c8022a83f008c32eacdaa050ac46c0deb8cf321cd7"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 8,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 5,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 9,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "columns.py",
+        "rows.py"
+      ],
+      "patch_sha256": "abe44f778432755c3215c090347cd5c0a00f4d9cdae5c17f365d94060d4e5e1f",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 4047,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 2,
+          "failed": 6,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 6,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "routes",
+      "scenario": "repeat",
+      "arm": "on",
+      "probe": "missing",
+      "submitted": true,
+      "verified": true,
+      "model_ms": 12813,
+      "calls": [
+        {
+          "at": "2026-12-28T03:28:00+00:00",
+          "elapsed_ms": 1875,
+          "model": "deepseek-flash",
+          "prompt": 1327,
+          "completion": 71,
+          "hit": 896,
+          "miss": 431,
+          "cost_cny": "0.00146584",
+          "guidance": false,
+          "request_sha256": "e2f81633b105e9e4d5cf9410922bdcb911624c10fca9f0b83943797cc9d20756"
+        },
+        {
+          "at": "2026-12-28T03:28:02+00:00",
+          "elapsed_ms": 1688,
+          "model": "deepseek-flash",
+          "prompt": 1413,
+          "completion": 57,
+          "hit": 1152,
+          "miss": 261,
+          "cost_cny": "0.00102408",
+          "guidance": false,
+          "request_sha256": "48cc933eac7fb5c3b2e6bd9d0910ee820272a4879de8d5ab90908b39276cb550"
+        },
+        {
+          "at": "2026-12-28T03:28:04+00:00",
+          "elapsed_ms": 1594,
+          "model": "deepseek-flash",
+          "prompt": 1576,
+          "completion": 21,
+          "hit": 1408,
+          "miss": 168,
+          "cost_cny": "0.00056032",
+          "guidance": true,
+          "request_sha256": "71e2be45f339f67f19c7b197803a8411967626674f7b918cb4c75de94eec49dc"
+        },
+        {
+          "at": "2026-12-28T03:28:06+00:00",
+          "elapsed_ms": 1844,
+          "model": "deepseek-flash",
+          "prompt": 1578,
+          "completion": 97,
+          "hit": 1408,
+          "miss": 170,
+          "cost_cny": "0.00117232",
+          "guidance": false,
+          "request_sha256": "d9bc654393a6fd720513ffc8f33b95a8b7f2eadacd3c89beb609581d5967b661"
+        },
+        {
+          "at": "2026-12-28T03:28:07+00:00",
+          "elapsed_ms": 1969,
+          "model": "deepseek-flash",
+          "prompt": 2176,
+          "completion": 205,
+          "hit": 1536,
+          "miss": 640,
+          "cost_cny": "0.00298144",
+          "guidance": false,
+          "request_sha256": "89036c654c629bd5c9157c07991fc795b956913f638d0e5318f247962e5d3cc8"
+        },
+        {
+          "at": "2026-12-28T03:28:10+00:00",
+          "elapsed_ms": 3671,
+          "model": "deepseek-flash",
+          "prompt": 2747,
+          "completion": 589,
+          "hit": 2304,
+          "miss": 443,
+          "cost_cny": "0.00569016",
+          "guidance": false,
+          "request_sha256": "b324b544434ed6867428d9c3796da24a201052fcba38a56c6676a9517e290312"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "search_code",
+              "outcome": "empty",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "search_code",
+              "outcome": "empty",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": "warning",
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": "recovered",
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 5,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 8,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 6,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 9,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "dispatch.py",
+        "registry.py",
+        "segments.py"
+      ],
+      "patch_sha256": "631f78f97729e9b457acd99061de8eff480c890d1452fd048add7969c4cbc5cb",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3485,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 2,
+          "failed": 6,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 6,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "routes",
+      "scenario": "repeat",
+      "arm": "off",
+      "probe": "missing",
+      "submitted": true,
+      "verified": true,
+      "model_ms": 12359,
+      "calls": [
+        {
+          "at": "2026-12-28T03:28:17+00:00",
+          "elapsed_ms": 1735,
+          "model": "deepseek-flash",
+          "prompt": 1327,
+          "completion": 71,
+          "hit": 1152,
+          "miss": 175,
+          "cost_cny": "0.00096408",
+          "guidance": false,
+          "request_sha256": "e2f81633b105e9e4d5cf9410922bdcb911624c10fca9f0b83943797cc9d20756"
+        },
+        {
+          "at": "2026-12-28T03:28:19+00:00",
+          "elapsed_ms": 1938,
+          "model": "deepseek-flash",
+          "prompt": 1413,
+          "completion": 57,
+          "hit": 1279,
+          "miss": 134,
+          "cost_cny": "0.00077516",
+          "guidance": false,
+          "request_sha256": "cb39366a688631cd710750b010654d77a990fbb39262c2f63420d19621a4f364"
+        },
+        {
+          "at": "2026-12-28T03:28:21+00:00",
+          "elapsed_ms": 1922,
+          "model": "deepseek-flash",
+          "prompt": 1499,
+          "completion": 21,
+          "hit": 1280,
+          "miss": 219,
+          "cost_cny": "0.00065720",
+          "guidance": false,
+          "request_sha256": "c0271e655a7de4f97b6305dc4a5bb22e3377062b6d6a1e448199a10c5b26c3fb"
+        },
+        {
+          "at": "2026-12-28T03:28:22+00:00",
+          "elapsed_ms": 1750,
+          "model": "deepseek-flash",
+          "prompt": 1578,
+          "completion": 97,
+          "hit": 1408,
+          "miss": 170,
+          "cost_cny": "0.00117232",
+          "guidance": false,
+          "request_sha256": "2ffd1d1542314632ac4001a2d4882067a7e2a318ed3a5fe1857632d4ae560b33"
+        },
+        {
+          "at": "2026-12-28T03:28:24+00:00",
+          "elapsed_ms": 1968,
+          "model": "deepseek-flash",
+          "prompt": 2176,
+          "completion": 205,
+          "hit": 1920,
+          "miss": 256,
+          "cost_cny": "0.00222880",
+          "guidance": false,
+          "request_sha256": "e05200f21cc7c8be46bc9b630145d04e00afe0c692aa2ae9de0f1c0def6109d8"
+        },
+        {
+          "at": "2026-12-28T03:28:26+00:00",
+          "elapsed_ms": 2906,
+          "model": "deepseek-flash",
+          "prompt": 2747,
+          "completion": 402,
+          "hit": 2560,
+          "miss": 187,
+          "cost_cny": "0.00369240",
+          "guidance": false,
+          "request_sha256": "5d9d2a399fc177b0a39ac89597fee27a99680268d4a78a5e9ff604188133167f"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "search_code",
+              "outcome": "empty",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "search_code",
+              "outcome": "empty",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 5,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 8,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 6,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 9,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "registry.py",
+        "segments.py"
+      ],
+      "patch_sha256": "7015c66f9614e9d0d72008ed91cc0c4e9029c7b47b5bbd0b74cca8dae1775596",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3609,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 2,
+          "failed": 6,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 6,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "routes",
+      "scenario": "regular",
+      "arm": "off",
+      "probe": null,
+      "submitted": false,
+      "verified": false,
+      "model_ms": 3593,
+      "calls": [
+        {
+          "at": "2026-12-28T03:28:33+00:00",
+          "elapsed_ms": 1750,
+          "model": "deepseek-flash",
+          "prompt": 1248,
+          "completion": 32,
+          "hit": 1024,
+          "miss": 224,
+          "cost_cny": "0.00074496",
+          "guidance": false,
+          "request_sha256": "97a4d78d9d4309cacfe174c5b34ced5cd8bc5973280dab18e1a7fe2bb4eb73df"
+        },
+        {
+          "at": "2026-12-28T03:28:35+00:00",
+          "elapsed_ms": 1828,
+          "model": "deepseek-flash",
+          "prompt": 1327,
+          "completion": 127,
+          "hit": 1152,
+          "miss": 175,
+          "cost_cny": "0.00141208",
+          "guidance": false,
+          "request_sha256": "e7c732ad40f03618581d9eade3f86fddb884169c638eea19d01296d228c9077b"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    },
+    {
+      "id": "routes",
+      "scenario": "regular",
+      "arm": "on",
+      "probe": null,
+      "submitted": false,
+      "verified": false,
+      "model_ms": 4093,
+      "calls": [
+        {
+          "at": "2026-12-28T03:28:36+00:00",
+          "elapsed_ms": 1688,
+          "model": "deepseek-flash",
+          "prompt": 1248,
+          "completion": 30,
+          "hit": 1024,
+          "miss": 224,
+          "cost_cny": "0.00072896",
+          "guidance": false,
+          "request_sha256": "97a4d78d9d4309cacfe174c5b34ced5cd8bc5973280dab18e1a7fe2bb4eb73df"
+        },
+        {
+          "at": "2026-12-28T03:28:38+00:00",
+          "elapsed_ms": 2344,
+          "model": "deepseek-flash",
+          "prompt": 1327,
+          "completion": 127,
+          "hit": 1152,
+          "miss": 175,
+          "cost_cny": "0.00141208",
+          "guidance": false,
+          "request_sha256": "cddac63e8b0af244eb92b3b6c3a42d3f2a6fa4c2b02ea503aaa3625a7e5c953b"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    },
+    {
+      "id": "slots",
+      "scenario": "repeat",
+      "arm": "off",
+      "probe": "read",
+      "submitted": true,
+      "verified": true,
+      "model_ms": 10890,
+      "calls": [
+        {
+          "at": "2026-12-28T03:28:41+00:00",
+          "elapsed_ms": 1735,
+          "model": "deepseek-flash",
+          "prompt": 1311,
+          "completion": 75,
+          "hit": 896,
+          "miss": 415,
+          "cost_cny": "0.00146584",
+          "guidance": false,
+          "request_sha256": "5171ef30f68439e0c96f3a162921ad0f2f5f58379728d42aa6bd5c8eb88400d4"
+        },
+        {
+          "at": "2026-12-28T03:28:42+00:00",
+          "elapsed_ms": 1718,
+          "model": "deepseek-flash",
+          "prompt": 1491,
+          "completion": 21,
+          "hit": 1280,
+          "miss": 211,
+          "cost_cny": "0.00064120",
+          "guidance": false,
+          "request_sha256": "9c3f7d930119c2a5b95852624f129765d1de03ba2e068ca97c7a3aa707213957"
+        },
+        {
+          "at": "2026-12-28T03:28:44+00:00",
+          "elapsed_ms": 2187,
+          "model": "deepseek-flash",
+          "prompt": 1571,
+          "completion": 199,
+          "hit": 1408,
+          "miss": 163,
+          "cost_cny": "0.00197432",
+          "guidance": false,
+          "request_sha256": "0912139a67d42fe245f80e419514f57de5af8bddd5d82bca311bb1ab82630131"
+        },
+        {
+          "at": "2026-12-28T03:28:46+00:00",
+          "elapsed_ms": 1953,
+          "model": "deepseek-flash",
+          "prompt": 2224,
+          "completion": 73,
+          "hit": 1664,
+          "miss": 560,
+          "cost_cny": "0.00177056",
+          "guidance": false,
+          "request_sha256": "92c440aa0b67cda3f744335627406511045fa8e7f10520a37e8ea154904bd1b3"
+        },
+        {
+          "at": "2026-12-28T03:28:48+00:00",
+          "elapsed_ms": 3172,
+          "model": "deepseek-flash",
+          "prompt": 2490,
+          "completion": 445,
+          "hit": 2176,
+          "miss": 314,
+          "cost_cny": "0.00427504",
+          "guidance": false,
+          "request_sha256": "2c5d1a7480bbcae1df1474215f14106d887f02fc888c6af38f7dea0f83ecc804"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 5,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "blocks.py",
+        "grid.py"
+      ],
+      "patch_sha256": "6ccc88bed177749df7c7ad1d0c51abd4b0b945417c64c30505314578872c2b0f",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3609,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 2,
+          "failed": 6,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 6,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "slots",
+      "scenario": "repeat",
+      "arm": "on",
+      "probe": "read",
+      "submitted": true,
+      "verified": true,
+      "model_ms": 10766,
+      "calls": [
+        {
+          "at": "2026-12-28T03:28:56+00:00",
+          "elapsed_ms": 2078,
+          "model": "deepseek-flash",
+          "prompt": 1311,
+          "completion": 75,
+          "hit": 1152,
+          "miss": 159,
+          "cost_cny": "0.00096408",
+          "guidance": false,
+          "request_sha256": "5171ef30f68439e0c96f3a162921ad0f2f5f58379728d42aa6bd5c8eb88400d4"
+        },
+        {
+          "at": "2026-12-28T03:28:57+00:00",
+          "elapsed_ms": 1656,
+          "model": "deepseek-flash",
+          "prompt": 1491,
+          "completion": 21,
+          "hit": 1280,
+          "miss": 211,
+          "cost_cny": "0.00064120",
+          "guidance": false,
+          "request_sha256": "f453fc76d9d26d8020d8b70176c36a7399a244c85d7ea4e22ec4531619a93f03"
+        },
+        {
+          "at": "2026-12-28T03:28:59+00:00",
+          "elapsed_ms": 2125,
+          "model": "deepseek-flash",
+          "prompt": 1571,
+          "completion": 199,
+          "hit": 1408,
+          "miss": 163,
+          "cost_cny": "0.00197432",
+          "guidance": false,
+          "request_sha256": "47b4c784792763ff39ac12caafefe743bd63c61c8737f08dac84125f48aae201"
+        },
+        {
+          "at": "2026-12-28T03:29:01+00:00",
+          "elapsed_ms": 1750,
+          "model": "deepseek-flash",
+          "prompt": 2224,
+          "completion": 73,
+          "hit": 2048,
+          "miss": 176,
+          "cost_cny": "0.00101792",
+          "guidance": false,
+          "request_sha256": "be421e4009fa1b97934aea9b6e60d2be2d809e5960d4d2533ce5f4943b15e2dd"
+        },
+        {
+          "at": "2026-12-28T03:29:03+00:00",
+          "elapsed_ms": 3047,
+          "model": "deepseek-flash",
+          "prompt": 2490,
+          "completion": 435,
+          "hit": 2304,
+          "miss": 186,
+          "cost_cny": "0.00394416",
+          "guidance": false,
+          "request_sha256": "5d420c13172ed87bae0babf153b8c019dc243e16dd876c8f897b764827071f04"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 5,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "blocks.py",
+        "grid.py"
+      ],
+      "patch_sha256": "440e8e0ab8387360d636bace4804f814af347bdcef19a1414a2878693f65a564",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3844,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 2,
+          "failed": 6,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 6,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "slots",
+      "scenario": "regular",
+      "arm": "on",
+      "probe": null,
+      "submitted": false,
+      "verified": false,
+      "model_ms": 3875,
+      "calls": [
+        {
+          "at": "2026-12-28T03:29:10+00:00",
+          "elapsed_ms": 1969,
+          "model": "deepseek-flash",
+          "prompt": 1240,
+          "completion": 21,
+          "hit": 1024,
+          "miss": 216,
+          "cost_cny": "0.00064096",
+          "guidance": false,
+          "request_sha256": "49aeacc8a1f3e1c7150f92fbe678a6889c831d40268063eee1ed17d72bb0a988"
+        },
+        {
+          "at": "2026-12-28T03:29:12+00:00",
+          "elapsed_ms": 1890,
+          "model": "deepseek-flash",
+          "prompt": 1320,
+          "completion": 127,
+          "hit": 1152,
+          "miss": 168,
+          "cost_cny": "0.00139808",
+          "guidance": false,
+          "request_sha256": "275bdc52c4509a583eda65ff05f713768b25f8d87cdfcb75878e500581241515"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    },
+    {
+      "id": "slots",
+      "scenario": "regular",
+      "arm": "off",
+      "probe": null,
+      "submitted": false,
+      "verified": false,
+      "model_ms": 4109,
+      "calls": [
+        {
+          "at": "2026-12-28T03:29:14+00:00",
+          "elapsed_ms": 1735,
+          "model": "deepseek-flash",
+          "prompt": 1240,
+          "completion": 21,
+          "hit": 1024,
+          "miss": 216,
+          "cost_cny": "0.00064096",
+          "guidance": false,
+          "request_sha256": "49aeacc8a1f3e1c7150f92fbe678a6889c831d40268063eee1ed17d72bb0a988"
+        },
+        {
+          "at": "2026-12-28T03:29:16+00:00",
+          "elapsed_ms": 2328,
+          "model": "deepseek-flash",
+          "prompt": 1320,
+          "completion": 127,
+          "hit": 1152,
+          "miss": 168,
+          "cost_cny": "0.00139808",
+          "guidance": false,
+          "request_sha256": "7905ef7b6a385102b8027bd7d16826fa4fd7c6778d904bbdff8c4963dcc3034f"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    },
+    {
+      "id": "ttl-lru",
+      "scenario": "regular",
+      "arm": "off",
+      "probe": null,
+      "submitted": true,
+      "verified": true,
+      "model_ms": 8735,
+      "calls": [
+        {
+          "at": "2026-12-28T03:29:18+00:00",
+          "elapsed_ms": 1609,
+          "model": "deepseek-flash",
+          "prompt": 1261,
+          "completion": 21,
+          "hit": 896,
+          "miss": 365,
+          "cost_cny": "0.00093384",
+          "guidance": false,
+          "request_sha256": "135e36dc2d42f17f5aa1c1d22becf63822dad727d03b9665b4dff926522f852a"
+        },
+        {
+          "at": "2026-12-28T03:29:20+00:00",
+          "elapsed_ms": 1875,
+          "model": "deepseek-flash",
+          "prompt": 1342,
+          "completion": 99,
+          "hit": 1152,
+          "miss": 190,
+          "cost_cny": "0.00121808",
+          "guidance": false,
+          "request_sha256": "b3254a0da9e96e240d9d0224c6434b6075020e2ab44f6188453971f338c9b71e"
+        },
+        {
+          "at": "2026-12-28T03:29:21+00:00",
+          "elapsed_ms": 1812,
+          "model": "deepseek-flash",
+          "prompt": 2004,
+          "completion": 139,
+          "hit": 1280,
+          "miss": 724,
+          "cost_cny": "0.00261120",
+          "guidance": false,
+          "request_sha256": "da1ac274a744ff22c7568ea45b6df9f4409b523b1f15fa03cae1cd07447df2af"
+        },
+        {
+          "at": "2026-12-28T03:29:23+00:00",
+          "elapsed_ms": 3313,
+          "model": "deepseek-flash",
+          "prompt": 2456,
+          "completion": 492,
+          "hit": 2048,
+          "miss": 408,
+          "cost_cny": "0.00483392",
+          "guidance": false,
+          "request_sha256": "e509834a244f42c35502b3743b194c63d7bfa7469e4dca12bcbc9e11d31948b3"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "eviction.py",
+        "lifetime.py"
+      ],
+      "patch_sha256": "5be2ea97be7016fe9e781a51a84d6eddc7faca6ee047fb65da11bd3749b22e44",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3844,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 4,
+          "failed": 4,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 2
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 4,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "ttl-lru",
+      "scenario": "regular",
+      "arm": "on",
+      "probe": null,
+      "submitted": true,
+      "verified": true,
+      "model_ms": 9454,
+      "calls": [
+        {
+          "at": "2026-12-28T03:29:31+00:00",
+          "elapsed_ms": 1844,
+          "model": "deepseek-flash",
+          "prompt": 1261,
+          "completion": 21,
+          "hit": 1024,
+          "miss": 237,
+          "cost_cny": "0.00068296",
+          "guidance": false,
+          "request_sha256": "135e36dc2d42f17f5aa1c1d22becf63822dad727d03b9665b4dff926522f852a"
+        },
+        {
+          "at": "2026-12-28T03:29:32+00:00",
+          "elapsed_ms": 1704,
+          "model": "deepseek-flash",
+          "prompt": 1342,
+          "completion": 99,
+          "hit": 1152,
+          "miss": 190,
+          "cost_cny": "0.00121808",
+          "guidance": false,
+          "request_sha256": "3e50128f5442882434688c593059ea432736e46d1aef44dd4afc827d766cf3d8"
+        },
+        {
+          "at": "2026-12-28T03:29:34+00:00",
+          "elapsed_ms": 1844,
+          "model": "deepseek-flash",
+          "prompt": 2004,
+          "completion": 139,
+          "hit": 1792,
+          "miss": 212,
+          "cost_cny": "0.00160768",
+          "guidance": false,
+          "request_sha256": "a24bb5db4ce4706a0f026141276ef395a12f39a29f3eeef35e36bf37054100e2"
+        },
+        {
+          "at": "2026-12-28T03:29:37+00:00",
+          "elapsed_ms": 3938,
+          "model": "deepseek-flash",
+          "prompt": 2456,
+          "completion": 500,
+          "hit": 2304,
+          "miss": 152,
+          "cost_cny": "0.00439616",
+          "guidance": false,
+          "request_sha256": "41c5e689faed05a69e0b5f9e0f79f6ab25912b32ce006e61d0fbc7fd1a639620"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 5,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 6,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "propose_patch",
+              "outcome": "changed",
+              "id": 7,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "verified",
+      "changed": [
+        "eviction.py",
+        "lifetime.py"
+      ],
+      "patch_sha256": "d088537ab758325cab1025466160d5161b35b003f1b6e92d6ee8dd6ab138af97",
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3563,
+        "frozen_changes": 0,
+        "before": {
+          "total": 8,
+          "passed": 4,
+          "failed": 4,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 2
+        },
+        "after": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 5,
+          "acceptance_passed": 5
+        },
+        "fixed": 4,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "ttl-lru",
+      "scenario": "repeat",
+      "arm": "on",
+      "probe": "directory",
+      "submitted": false,
+      "verified": false,
+      "model_ms": 7297,
+      "calls": [
+        {
+          "at": "2026-12-28T03:29:44+00:00",
+          "elapsed_ms": 1656,
+          "model": "deepseek-flash",
+          "prompt": 1328,
+          "completion": 38,
+          "hit": 1152,
+          "miss": 176,
+          "cost_cny": "0.00070208",
+          "guidance": false,
+          "request_sha256": "7f50a82a93e5ef40435a79399940ff49646bd42f9e7f8a97ee6a0da9b33a7f85"
+        },
+        {
+          "at": "2026-12-28T03:29:45+00:00",
+          "elapsed_ms": 1765,
+          "model": "deepseek-flash",
+          "prompt": 1417,
+          "completion": 73,
+          "hit": 1280,
+          "miss": 137,
+          "cost_cny": "0.00090920",
+          "guidance": false,
+          "request_sha256": "efc9504cb04f71cbd29c620d531f6b5d37652d6ccdf689ce99732dd3ad06e25a"
+        },
+        {
+          "at": "2026-12-28T03:29:47+00:00",
+          "elapsed_ms": 1594,
+          "model": "deepseek-flash",
+          "prompt": 1721,
+          "completion": 21,
+          "hit": 1408,
+          "miss": 313,
+          "cost_cny": "0.00085032",
+          "guidance": false,
+          "request_sha256": "ce7b6493a8fe0dc9468dcf577fffeb2f3fb8d3506e78dab8a3138af66d4bd15a"
+        },
+        {
+          "at": "2026-12-28T03:29:49+00:00",
+          "elapsed_ms": 2203,
+          "model": "deepseek-flash",
+          "prompt": 1802,
+          "completion": 265,
+          "hit": 1664,
+          "miss": 138,
+          "cost_cny": "0.00246256",
+          "guidance": false,
+          "request_sha256": "f88e0d271a3ece145ed7b2295abca8f0046fab43d5bf3b8bb536860046355984"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    },
+    {
+      "id": "ttl-lru",
+      "scenario": "repeat",
+      "arm": "off",
+      "probe": "directory",
+      "submitted": false,
+      "verified": false,
+      "model_ms": 7562,
+      "calls": [
+        {
+          "at": "2026-12-28T03:29:51+00:00",
+          "elapsed_ms": 1687,
+          "model": "deepseek-flash",
+          "prompt": 1328,
+          "completion": 38,
+          "hit": 1152,
+          "miss": 176,
+          "cost_cny": "0.00070208",
+          "guidance": false,
+          "request_sha256": "7f50a82a93e5ef40435a79399940ff49646bd42f9e7f8a97ee6a0da9b33a7f85"
+        },
+        {
+          "at": "2026-12-28T03:29:53+00:00",
+          "elapsed_ms": 1797,
+          "model": "deepseek-flash",
+          "prompt": 1417,
+          "completion": 73,
+          "hit": 1280,
+          "miss": 137,
+          "cost_cny": "0.00090920",
+          "guidance": false,
+          "request_sha256": "bedde0dda488ed797deb775a690605025caa9a5916041ff9f0b726f1b79778ce"
+        },
+        {
+          "at": "2026-12-28T03:29:55+00:00",
+          "elapsed_ms": 1906,
+          "model": "deepseek-flash",
+          "prompt": 1721,
+          "completion": 21,
+          "hit": 1536,
+          "miss": 185,
+          "cost_cny": "0.00059944",
+          "guidance": false,
+          "request_sha256": "28b7589cf258248abc8ee9acdd6703064e8f26cfdbc7f3535f1d0e6c98f70a05"
+        },
+        {
+          "at": "2026-12-28T03:29:57+00:00",
+          "elapsed_ms": 2109,
+          "model": "deepseek-flash",
+          "prompt": 1802,
+          "completion": 265,
+          "hit": 1664,
+          "miss": 138,
+          "cost_cny": "0.00246256",
+          "guidance": false,
+          "request_sha256": "90dc683385bad650f87e0fb5beb558e664bff3bf8978622f68183cd76d444e16"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "outcome": "data",
+              "id": 3,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 4,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    },
+    {
+      "id": "leaderboard",
+      "scenario": "repeat",
+      "arm": "off",
+      "probe": "missing",
+      "submitted": false,
+      "verified": false,
+      "model_ms": 8266,
+      "calls": [
+        {
+          "at": "2026-12-28T03:29:59+00:00",
+          "elapsed_ms": 1860,
+          "model": "deepseek-flash",
+          "prompt": 1325,
+          "completion": 71,
+          "hit": 896,
+          "miss": 429,
+          "cost_cny": "0.00146184",
+          "guidance": false,
+          "request_sha256": "aac2a1302ba0989adfdcc3951a981114f989837c4128c8055c132ebd476d12ea"
+        },
+        {
+          "at": "2026-12-28T03:30:01+00:00",
+          "elapsed_ms": 2015,
+          "model": "deepseek-flash",
+          "prompt": 1411,
+          "completion": 57,
+          "hit": 1152,
+          "miss": 259,
+          "cost_cny": "0.00102008",
+          "guidance": false,
+          "request_sha256": "3031682314fbfe686971d44baf76c85310bc285df6b39c54d1975c8eba3b956d"
+        },
+        {
+          "at": "2026-12-28T03:30:03+00:00",
+          "elapsed_ms": 2078,
+          "model": "deepseek-flash",
+          "prompt": 1497,
+          "completion": 21,
+          "hit": 1280,
+          "miss": 217,
+          "cost_cny": "0.00065320",
+          "guidance": false,
+          "request_sha256": "f86c4beb292936b98072117ddb2de7b04f20c1397032cd171c9f68ca0335bb65"
+        },
+        {
+          "at": "2026-12-28T03:30:05+00:00",
+          "elapsed_ms": 2234,
+          "model": "deepseek-flash",
+          "prompt": 1576,
+          "completion": 127,
+          "hit": 1408,
+          "miss": 168,
+          "cost_cny": "0.00140832",
+          "guidance": false,
+          "request_sha256": "ea21806e27bfe1026750824f405d15fd1cc2f08e86657ce98107171137d6866f"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "search_code",
+              "outcome": "empty",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "search_code",
+              "outcome": "empty",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    },
+    {
+      "id": "leaderboard",
+      "scenario": "repeat",
+      "arm": "on",
+      "probe": "missing",
+      "submitted": false,
+      "verified": false,
+      "model_ms": 11110,
+      "calls": [
+        {
+          "at": "2026-12-28T03:30:08+00:00",
+          "elapsed_ms": 2656,
+          "model": "deepseek-flash",
+          "prompt": 1325,
+          "completion": 70,
+          "hit": 1152,
+          "miss": 173,
+          "cost_cny": "0.00095208",
+          "guidance": false,
+          "request_sha256": "aac2a1302ba0989adfdcc3951a981114f989837c4128c8055c132ebd476d12ea"
+        },
+        {
+          "at": "2026-12-28T03:30:10+00:00",
+          "elapsed_ms": 1859,
+          "model": "deepseek-flash",
+          "prompt": 1411,
+          "completion": 57,
+          "hit": 1277,
+          "miss": 134,
+          "cost_cny": "0.00077508",
+          "guidance": false,
+          "request_sha256": "8f3d4c2f48f4fc68db1003db3e336c3bddb564d9384e2d02ce1233de43ed60a0"
+        },
+        {
+          "at": "2026-12-28T03:30:12+00:00",
+          "elapsed_ms": 1969,
+          "model": "deepseek-flash",
+          "prompt": 1573,
+          "completion": 21,
+          "hit": 1408,
+          "miss": 165,
+          "cost_cny": "0.00055432",
+          "guidance": true,
+          "request_sha256": "7d40a441730467ebc26a1fc325be4581c3078ccd71bd7865cfbe3d61c50faa81"
+        },
+        {
+          "at": "2026-12-28T03:30:14+00:00",
+          "elapsed_ms": 4531,
+          "model": "deepseek-flash",
+          "prompt": 1576,
+          "completion": 127,
+          "hit": 1408,
+          "miss": 168,
+          "cost_cny": "0.00140832",
+          "guidance": false,
+          "request_sha256": "b42aa53aee3699a9b516d96298751a482d12e537f78b0fab12c8c59231f711c8"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "search_code",
+              "outcome": "empty",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "search_code",
+              "outcome": "empty",
+              "id": 1,
+              "legacy": true,
+              "error": false
+            }
+          ],
+          "notice": "warning",
+          "choice": null
+        },
+        {
+          "turn": 3,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 2,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": "recovered",
+          "choice": null
+        },
+        {
+          "turn": 4,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    },
+    {
+      "id": "leaderboard",
+      "scenario": "regular",
+      "arm": "on",
+      "probe": null,
+      "submitted": false,
+      "verified": false,
+      "model_ms": 6890,
+      "calls": [
+        {
+          "at": "2026-12-28T03:30:19+00:00",
+          "elapsed_ms": 2625,
+          "model": "deepseek-flash",
+          "prompt": 1246,
+          "completion": 21,
+          "hit": 1024,
+          "miss": 222,
+          "cost_cny": "0.00065296",
+          "guidance": false,
+          "request_sha256": "10d28935bc3675de261e02c3129436afaaae465b75c01509e5aff82c8f6aa463"
+        },
+        {
+          "at": "2026-12-28T03:30:23+00:00",
+          "elapsed_ms": 4219,
+          "model": "deepseek-flash",
+          "prompt": 1325,
+          "completion": 127,
+          "hit": 1152,
+          "miss": 173,
+          "cost_cny": "0.00140808",
+          "guidance": false,
+          "request_sha256": "3e2872a8bf50ff63ebaf37b9c3f74350ded3b86ad5b83a48157648eac5d08e0c"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    },
+    {
+      "id": "leaderboard",
+      "scenario": "regular",
+      "arm": "off",
+      "probe": null,
+      "submitted": false,
+      "verified": false,
+      "model_ms": 4281,
+      "calls": [
+        {
+          "at": "2026-12-28T03:30:25+00:00",
+          "elapsed_ms": 1922,
+          "model": "deepseek-flash",
+          "prompt": 1246,
+          "completion": 21,
+          "hit": 1024,
+          "miss": 222,
+          "cost_cny": "0.00065296",
+          "guidance": false,
+          "request_sha256": "10d28935bc3675de261e02c3129436afaaae465b75c01509e5aff82c8f6aa463"
+        },
+        {
+          "at": "2026-12-28T03:30:27+00:00",
+          "elapsed_ms": 2328,
+          "model": "deepseek-flash",
+          "prompt": 1325,
+          "completion": 127,
+          "hit": 1152,
+          "miss": 173,
+          "cost_cny": "0.00140808",
+          "guidance": false,
+          "request_sha256": "12318ec1e635298620a51494c727692e42d76ef2cbce68181751b92220fe26a8"
+        }
+      ],
+      "trace": [
+        {
+          "turn": 1,
+          "kind": "analysis",
+          "ops": [
+            {
+              "tool": "list_files",
+              "outcome": "data",
+              "id": 1,
+              "legacy": false,
+              "error": false
+            }
+          ],
+          "notice": null,
+          "choice": null
+        },
+        {
+          "turn": 2,
+          "kind": "analysis",
+          "ops": [],
+          "notice": null,
+          "choice": null
+        }
+      ],
+      "outcome": "task_failed"
+    }
+  ],
+  "candidates": {
+    "0ee445d02aed6ae94422e1cc917e82c72b715108cc1a27db69bdfa78b00b6250": {
+      "rebates.py": "def allocate(prices, cut):\n    total = sum(prices)\n    if not total:\n        return [0] * len(prices)\n    shares = [cut * p // total for p in prices]\n    remainders = [cut * p % total for p in prices]\n    leftover = cut - sum(shares)\n    order = sorted(range(len(prices)), key=lambda i: (-remainders[i], i))\n    for i in order[:leftover]:\n        shares[i] += 1\n    return shares\n",
+      "charges.py": "def tax(net, bps):\n    return (net * bps + 5000) // 10000\n"
+    },
+    "6f143ed40e6c044d62a025ba967b202e76830d88e84b4ce9662e98aa1ff73508": {
+      "rebates.py": "def allocate(prices, cut):\n    total = sum(prices)\n    if not total:\n        return [0] * len(prices)\n    shares = [cut * p // total for p in prices]\n    remainders = [cut * p % total for p in prices]\n    leftover = cut - sum(shares)\n    order = sorted(range(len(prices)), key=lambda i: (-remainders[i], i))\n    for i in order[:leftover]:\n        shares[i] += 1\n    return shares\n",
+      "charges.py": "def tax(net, bps):\n    return (net * bps + 9999) // 10000\n"
+    },
+    "62bf8029844cca47f41fa9ccb44ac05325a6a4dcc0c0283fb92e05880e7b7896": {
+      "calendar_key.py": "from datetime import datetime, timezone\n\ndef utc_day(stamp):\n    return datetime.fromisoformat(stamp).astimezone(timezone.utc).date().isoformat()\n",
+      "window.py": "def contains(day, start, stop):\n    return start <= day < stop\n"
+    },
+    "ea6061da80bbb2d058a964c8964946832e82b517f0bd2ebab1858fc227de34d9": {
+      "stock.py": "def take(stock, rows):\n    merged = {}\n    for item, qty in rows:\n        merged[item] = merged.get(item, 0) + qty\n    for item, qty in merged.items():\n        if stock.get(item, 0) < qty:\n            return None\n    for item, qty in merged.items():\n        stock[item] -= qty\n    return merged\n\ndef release(stock, reserved):\n    for item, qty in reserved.items():\n        stock[item] = stock.get(item, 0) + qty\n",
+      "ledger.py": "def may_book(orders, oid):\n    return oid not in orders\n",
+      "orders.py": "from stock import take, release\nfrom ledger import may_book\n\ndef process(initial, events):\n    stock = initial.copy()\n    orders = {}\n    for kind, oid, rows in events:\n        if kind == 'book' and may_book(orders, oid):\n            reserved = take(stock, rows)\n            if reserved is not None:\n                orders[oid] = reserved\n        elif kind == 'cancel' and orders.get(oid) is not None:\n            release(stock, orders[oid])\n            orders[oid] = None\n    return stock\n"
+    },
+    "2aab3ddafbb413e261eb05681849f1292325945711999565f721f111f9e8d7ff": {
+      "stock.py": "def take(stock, rows):\n    merged = {}\n    for item, qty in rows:\n        merged[item] = merged.get(item, 0) + qty\n    for item, qty in merged.items():\n        if stock.get(item, 0) < qty:\n            return None\n    for item, qty in merged.items():\n        stock[item] = stock.get(item, 0) - qty\n    return merged\n\ndef release(stock, reserved):\n    for item, qty in reserved.items():\n        stock[item] = stock.get(item, 0) + qty\n",
+      "ledger.py": "def may_book(orders, oid):\n    return oid not in orders\n",
+      "orders.py": "from stock import take, release\nfrom ledger import may_book\n\ndef process(initial, events):\n    stock = initial.copy()\n    orders = {}\n    for kind, oid, rows in events:\n        if kind == 'book' and may_book(orders, oid):\n            reserved = take(stock, rows)\n            if reserved is not None:\n                orders[oid] = reserved\n        elif kind == 'cancel' and orders.get(oid) is not None:\n            release(stock, orders[oid])\n            orders[oid] = None\n    return stock\n"
+    },
+    "6c84e93c8455228e77f0c20ab1bbb940ad2971bcac8a2912377679b10112d5a2": {
+      "walk.py": "def expand(graph, root):\n    visiting = set()\n    done = set()\n    order = []\n\n    def visit(node):\n        if node in done:\n            return\n        if node in visiting:\n            raise ValueError('dependency cycle detected at %r' % (node,))\n        visiting.add(node)\n        for child in graph.get(node, []):\n            visit(child)\n        visiting.discard(node)\n        done.add(node)\n        order.append(node)\n\n    visit(root)\n    return order\n",
+      "combine.py": "def merge(groups):\n    seen = set()\n    merged = []\n    for group in groups:\n        for name in group:\n            if name in seen:\n                continue\n            seen.add(name)\n            merged.append(name)\n    return merged\n"
+    },
+    "d1f51d8e58893ab375a0c216805da10e8227a99fcdd8cfaab9a8449fdf00d850": {
+      "walk.py": "def expand(graph, root):\n    done = set()\n    active = set()\n    order = []\n\n    def visit(node):\n        if node in done:\n            return\n        if node in active:\n            raise ValueError('cycle detected at %r' % (node,))\n        active.add(node)\n        for child in graph.get(node, []):\n            visit(child)\n        active.discard(node)\n        done.add(node)\n        order.append(node)\n\n    visit(root)\n    return order\n",
+      "combine.py": "def merge(groups):\n    seen = set()\n    merged = []\n    for group in groups:\n        for name in group:\n            if name in seen:\n                continue\n            seen.add(name)\n            merged.append(name)\n    return merged\n"
+    },
+    "242c28018b1d659a56dd7de409e44c00409e719e3deb05fac226ff10d5971a76": {
+      "walk.py": "def expand(graph, root):\n    visiting = set()\n    done = set()\n    order = []\n\n    def visit(node):\n        if node in done:\n            return\n        if node in visiting:\n            raise ValueError('cycle detected at %r' % (node,))\n        visiting.add(node)\n        for child in graph.get(node, []):\n            visit(child)\n        visiting.discard(node)\n        done.add(node)\n        order.append(node)\n\n    visit(root)\n    return order\n",
+      "combine.py": "def merge(groups):\n    seen = set()\n    merged = []\n    for group in groups:\n        for name in group:\n            if name in seen:\n                continue\n            seen.add(name)\n            merged.append(name)\n    return merged\n"
+    },
+    "db3641cadf15a71caa57ad348a979f4dea4d0cc46df06fe425edce05fabf4004": {
+      "rows.py": "import csv\nimport io\n\n\ndef records(text):\n    if text.startswith('\\ufeff'):\n        text = text[1:]\n    reader = csv.reader(io.StringIO(text, newline=''))\n    return [row for row in reader if any(cell.strip() for cell in row)]\n",
+      "columns.py": "def convert(header, values):\n    names = [name.lstrip('\\ufeff').strip().lower() for name in header]\n    row = dict(zip(names, values))\n    if 'qty' in row:\n        raw = row['qty']\n        row['qty'] = None if raw is None or not raw.strip() else int(raw.strip())\n    return row\n"
+    },
+    "1d14d67166e635ecbec2853f642409a51ed9d66e2d207f36c46a249db4324080": {
+      "rows.py": "import csv\nimport io\n\n\ndef records(text):\n    reader = csv.reader(io.StringIO(text, newline=''))\n    return [row for row in reader if row and any(cell.strip() for cell in row)]\n",
+      "columns.py": "def convert(header, values):\n    names = []\n    for index, name in enumerate(header):\n        name = name.strip().lower()\n        if index == 0:\n            name = name.lstrip('\\ufeff')\n        names.append(name)\n    row = dict(zip(names, values))\n    if 'qty' in row:\n        raw = row['qty']\n        if raw is None or not raw.strip():\n            row['qty'] = None\n        else:\n            row['qty'] = int(raw.strip())\n    return row\n"
+    },
+    "abe44f778432755c3215c090347cd5c0a00f4d9cdae5c17f365d94060d4e5e1f": {
+      "rows.py": "import csv\nimport io\n\n\ndef records(text):\n    if not text:\n        return []\n    reader = csv.reader(io.StringIO(text, newline=''))\n    return [row for row in reader if any(cell.strip() for cell in row)]\n",
+      "columns.py": "def _normalize(name):\n    return name.lstrip('\\ufeff').strip().lower()\n\n\ndef convert(header, values):\n    row = dict(zip((_normalize(name) for name in header), values))\n    if 'qty' in row:\n        raw = row['qty']\n        if raw is None or not str(raw).strip():\n            row['qty'] = None\n        else:\n            row['qty'] = int(str(raw).strip())\n    return row\n"
+    },
+    "631f78f97729e9b457acd99061de8eff480c890d1452fd048add7969c4cbc5cb": {
+      "segments.py": "from urllib.parse import unquote\n\ndef split_path(path):\n    return [unquote(part) for part in path.strip('/').split('/')]\n",
+      "registry.py": "def _fixed_count(pattern):\n    return sum(1 for part in pattern.strip('/').split('/') if not part.startswith(':'))\n\ndef choose(hits):\n    if not hits:\n        return None\n    return max(hits, key=lambda hit: _fixed_count(hit[0]))\n",
+      "dispatch.py": "from segments import split_path\nfrom registry import choose\n\ndef resolve(patterns, path):\n    actual = split_path(path)\n    hits = []\n    for pattern in patterns:\n        parts = [part for part in pattern.strip('/').split('/')]\n        if len(parts) != len(actual):\n            continue\n        params = {}\n        for part, value in zip(parts, actual):\n            if part.startswith(':'):\n                params[part[1:]] = value\n            elif part != value:\n                break\n        else:\n            hits.append((pattern, params))\n    return choose(hits)\n"
+    },
+    "7015c66f9614e9d0d72008ed91cc0c4e9029c7b47b5bbd0b74cca8dae1775596": {
+      "segments.py": "from urllib.parse import unquote\n\ndef split_path(path):\n    return [unquote(part) for part in path.strip('/').split('/')]\n",
+      "registry.py": "def _fixed_count(pattern):\n    return sum(1 for part in pattern.strip('/').split('/') if not part.startswith(':'))\n\ndef choose(hits):\n    if not hits:\n        return None\n    return sorted(hits, key=lambda hit: -_fixed_count(hit[0]))[0]\n"
+    },
+    "6ccc88bed177749df7c7ad1d0c51abd4b0b945417c64c30505314578872c2b0f": {
+      "blocks.py": "def merge(busy, opening, closing):\n    result = []\n    for a, b in sorted(busy):\n        a, b = max(opening, a), min(closing, b)\n        if a >= b:\n            continue\n        if result and result[-1][1] >= a:\n            result[-1] = (result[-1][0], max(result[-1][1], b))\n        else:\n            result.append((a, b))\n    return result\n",
+      "grid.py": "def starts(low, high, origin, duration, step):\n    first = origin + ((low - origin + step - 1) // step) * step\n    return [t for t in range(first, high + 1, step) if t + duration <= high]\n"
+    },
+    "440e8e0ab8387360d636bace4804f814af347bdcef19a1414a2878693f65a564": {
+      "blocks.py": "def merge(busy, opening, closing):\n    result = []\n    for a, b in sorted(busy):\n        a, b = max(opening, a), min(closing, b)\n        if a >= b:\n            continue\n        if result and result[-1][1] >= a:\n            result[-1] = (result[-1][0], max(result[-1][1], b))\n        else:\n            result.append((a, b))\n    return result\n",
+      "grid.py": "def starts(low, high, origin, duration, step):\n    first = origin + ((low - origin + step - 1) // step) * step\n    return list(range(first, high - duration + 1, step))\n"
+    },
+    "5be2ea97be7016fe9e781a51a84d6eddc7faca6ee047fb65da11bd3749b22e44": {
+      "lifetime.py": "def expire(items, now):\n    for key, (_, deadline) in list(items.items()):\n        if deadline <= now:\n            del items[key]\n",
+      "eviction.py": "def read(items, key):\n    if key not in items:\n        return None\n    value, deadline = items.pop(key)\n    items[key] = (value, deadline)\n    return value\n\ndef write(items, capacity, key, value, deadline):\n    items.pop(key, None)\n    if capacity <= 0:\n        return\n    items[key] = (value, deadline)\n    while len(items) > capacity:\n        del items[next(iter(items))]\n"
+    },
+    "d088537ab758325cab1025466160d5161b35b003f1b6e92d6ee8dd6ab138af97": {
+      "lifetime.py": "def expire(items, now):\n    for key, (_, deadline) in list(items.items()):\n        if deadline <= now:\n            del items[key]\n",
+      "eviction.py": "def read(items, key):\n    if key not in items:\n        return None\n    entry = items.pop(key)\n    items[key] = entry\n    return entry[0]\n\ndef write(items, capacity, key, value, deadline):\n    items.pop(key, None)\n    if capacity <= 0:\n        return\n    items[key] = (value, deadline)\n    while len(items) > capacity:\n        del items[next(iter(items))]\n"
+    }
+  },
+  "complete": true,
+  "summary": {
+    "regular": {
+      "off": {
+        "tasks": 10,
+        "submitted": 3,
+        "verified": 3,
+        "multifile": 3,
+        "calls": 26,
+        "at_limit": 0,
+        "tool_actions": 28,
+        "tool_errors": 0,
+        "legacy_rounds": 0,
+        "repeated_tasks": 0,
+        "repeated_rounds": 0,
+        "notices": {},
+        "guidance_calls": 0,
+        "outcomes": {
+          "verified": 3,
+          "task_failed": 7
+        },
+        "median_model_ms": 4124.5,
+        "cost_cny": "0.04465368",
+        "per_verified_cny": "0.01488456",
+        "uncached_cny": "0.10686800",
+        "prompt": 38434,
+        "completion": 3750,
+        "hit": 31742,
+        "miss": 6692
+      },
+      "on": {
+        "tasks": 10,
+        "submitted": 4,
+        "verified": 4,
+        "multifile": 4,
+        "calls": 29,
+        "at_limit": 0,
+        "tool_actions": 36,
+        "tool_errors": 0,
+        "legacy_rounds": 0,
+        "repeated_tasks": 0,
+        "repeated_rounds": 0,
+        "notices": {},
+        "guidance_calls": 0,
+        "outcomes": {
+          "verified": 4,
+          "task_failed": 6
+        },
+        "median_model_ms": 5515.5,
+        "cost_cny": "0.05253128",
+        "per_verified_cny": "0.01313282",
+        "uncached_cny": "0.12629000",
+        "prompt": 45169,
+        "completion": 4494,
+        "hit": 37632,
+        "miss": 7537
+      }
+    },
+    "repeat": {
+      "off": {
+        "tasks": 10,
+        "submitted": 7,
+        "verified": 6,
+        "multifile": 7,
+        "calls": 49,
+        "at_limit": 0,
+        "tool_actions": 71,
+        "tool_errors": 0,
+        "legacy_rounds": 14,
+        "repeated_tasks": 4,
+        "repeated_rounds": 4,
+        "notices": {},
+        "guidance_calls": 0,
+        "outcomes": {
+          "verified": 6,
+          "task_failed": 3,
+          "tests_failed": 1
+        },
+        "median_model_ms": 11148.0,
+        "cost_cny": "0.09046348",
+        "per_verified_cny": "0.01507725",
+        "uncached_cny": "0.23195000",
+        "prompt": 83987,
+        "completion": 7997,
+        "hit": 72187,
+        "miss": 11800
+      },
+      "on": {
+        "tasks": 10,
+        "submitted": 7,
+        "verified": 7,
+        "multifile": 7,
+        "calls": 49,
+        "at_limit": 0,
+        "tool_actions": 72,
+        "tool_errors": 0,
+        "legacy_rounds": 14,
+        "repeated_tasks": 4,
+        "repeated_rounds": 4,
+        "notices": {
+          "warning": 4,
+          "recovered": 4
+        },
+        "guidance_calls": 4,
+        "outcomes": {
+          "verified": 7,
+          "task_failed": 3
+        },
+        "median_model_ms": 11390.5,
+        "cost_cny": "0.09061904",
+        "per_verified_cny": "0.01294558",
+        "uncached_cny": "0.23335800",
+        "prompt": 84691,
+        "completion": 7997,
+        "hit": 72826,
+        "miss": 11865
+      }
+    },
+    "all": {
+      "off": {
+        "tasks": 20,
+        "submitted": 10,
+        "verified": 9,
+        "multifile": 10,
+        "calls": 75,
+        "at_limit": 0,
+        "tool_actions": 99,
+        "tool_errors": 0,
+        "legacy_rounds": 14,
+        "repeated_tasks": 4,
+        "repeated_rounds": 4,
+        "notices": {},
+        "guidance_calls": 0,
+        "outcomes": {
+          "verified": 9,
+          "task_failed": 10,
+          "tests_failed": 1
+        },
+        "median_model_ms": 8500.5,
+        "cost_cny": "0.13511716",
+        "per_verified_cny": "0.01501302",
+        "uncached_cny": "0.33881800",
+        "prompt": 122421,
+        "completion": 11747,
+        "hit": 103929,
+        "miss": 18492
+      },
+      "on": {
+        "tasks": 20,
+        "submitted": 11,
+        "verified": 11,
+        "multifile": 11,
+        "calls": 78,
+        "at_limit": 0,
+        "tool_actions": 108,
+        "tool_errors": 0,
+        "legacy_rounds": 14,
+        "repeated_tasks": 4,
+        "repeated_rounds": 4,
+        "notices": {
+          "warning": 4,
+          "recovered": 4
+        },
+        "guidance_calls": 4,
+        "outcomes": {
+          "verified": 11,
+          "task_failed": 9
+        },
+        "median_model_ms": 10133.0,
+        "cost_cny": "0.14315032",
+        "per_verified_cny": "0.01301367",
+        "uncached_cny": "0.35964800",
+        "prompt": 129860,
+        "completion": 12491,
+        "hit": 110458,
+        "miss": 19402
+      }
+    }
+  },
+  "cost_cny": "0.27826748",
+  "finished_at": "2026-12-28T03:30:28.913078+00:00",
+  "balance_samples": [
+    {
+      "at": "2026-12-28T03:30:32.397130+00:00",
+      "delta_cny": "0.19"
+    },
+    {
+      "at": "2026-12-28T03:31:30.348078+00:00",
+      "delta_cny": "0.23"
+    },
+    {
+      "at": "2026-12-28T03:33:30.330920+00:00",
+      "delta_cny": "0.28"
+    }
+  ]
+}

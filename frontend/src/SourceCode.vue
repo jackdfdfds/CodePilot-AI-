@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import {
   Check,
   Copy,
@@ -13,6 +13,7 @@ import {
   PanelsTopLeft,
 } from '@lucide/vue'
 import { languageName, localTarget, prettyJson, renderDocument } from './reader'
+import type { ReaderPosition } from './types'
 import CodeLines from './CodeLines.vue'
 import MonacoSurface from './MonacoSurface.vue'
 
@@ -56,11 +57,22 @@ const useEditor = computed(
     !editorFailed.value &&
     (editorChoice.value ?? (desktop && !readable.value && (props.total || 0) <= 1600)),
 )
-async function toggleEditor() {
-  const line = source.value?.topLine() || 1
+// The reader owns the requested range, including manual jumps. Either renderer
+// can be torn down (or fail to load) without losing it.
+const position = shallowRef<ReaderPosition>({})
+watch(
+  () => [props.filename, props.text, props.line, props.endLine],
+  () => {
+    position.value = { line: props.line, endLine: props.endLine }
+  },
+  { immediate: true },
+)
+function rememberPosition() {
+  position.value = { ...position.value, scrollLine: source.value?.scrollAnchor() }
+}
+function toggleEditor() {
+  rememberPosition()
   editorChoice.value = !useEditor.value
-  await nextTick()
-  await source.value?.go(line > 1 ? line : props.line, line > 1 ? line : props.endLine)
 }
 const scroll = ref<HTMLElement>()
 const feedback = ref('')
@@ -117,15 +129,14 @@ function shortcut(event: KeyboardEvent) {
     showJump()
   }
 }
-async function go(line: number, endLine?: number) {
+function go(line: number, endLine?: number) {
   if (!line || line > (props.total || 0)) {
     notify('原文件中没有这一行')
     return
   }
   if (popover.value) closePopup()
   raw.value = true
-  await nextTick()
-  await source.value?.go(line, endLine)
+  position.value = { line, endLine }
 }
 function selectHeading(line: number) {
   closePopup()
@@ -166,14 +177,24 @@ function topLine() {
   }
   return 1
 }
+let previewLine: number | undefined
 async function mode(showSource: boolean) {
   popover.value = ''
   if (raw.value === showSource) return
-  const line = md.value ? (showSource ? topLine() : source.value?.topLine() || 1) : 1
+  if (!showSource) rememberPosition()
+  else if (md.value) {
+    // A rendered paragraph may represent many source lines. Only follow
+    // a different block if the reader navigated while previewing.
+    const line = topLine()
+    if (line !== previewLine) position.value = { line: line > 1 ? line : 0 }
+  }
   raw.value = showSource
-  await nextTick()
-  if (showSource) await source.value?.go(line > 1 ? line : 0)
-  else if (md.value && line > 1) scrollToBlock(line)
+  if (!showSource && md.value) {
+    await nextTick()
+    const line = position.value.scrollLine || position.value.line
+    if (line && line > 1) scrollToBlock(line)
+    previewLine = topLine()
+  }
 }
 function imageError(event: Event) {
   const img = event.target
@@ -321,8 +342,7 @@ onBeforeUnmount(() => {
     :filename="filename"
     :text="displayed"
     :wrap="wrap"
-    :line="line"
-    :end-line="endLine"
+    :position="position"
     @failure="editorFailed = true"
   />
   <CodeLines
@@ -332,8 +352,7 @@ onBeforeUnmount(() => {
     :text="displayed"
     :wrap="wrap"
     :start="start"
-    :line="previewing ? 0 : line"
-    :end-line="previewing ? undefined : endLine"
+    :position="previewing ? undefined : position"
     :excerpt="!local"
   />
 </template>

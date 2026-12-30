@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { editor } from 'monaco-editor/editor'
+import type { ReaderPosition } from './types'
 import { LoaderCircle } from '@lucide/vue'
 
 const props = defineProps<{
@@ -9,8 +10,7 @@ const props = defineProps<{
   original?: string
   wrap: boolean
   split?: boolean
-  line?: number
-  endLine?: number
+  position?: ReaderPosition
 }>()
 const emit = defineEmits<{ ready: [count: number]; failure: [] }>()
 const host = ref<HTMLElement>()
@@ -23,22 +23,18 @@ let marks: editor.IEditorDecorationsCollection | undefined
 let models: editor.ITextModel[] = []
 let observer: MutationObserver | undefined
 let disposed = false
-let pending: { line: number; until: number } | undefined
-
-function go(line = 0, until = line) {
-  if (!surface) {
-    pending = { line, until }
-    return
-  }
+function go({ line = 0, endLine = line, scrollLine }: ReaderPosition = {}) {
+  if (!surface) return
   const model = surface.getModel()
+  const scrollTop = scrollLine && scrollLine > 1 ? surface.getTopForLineNumber(scrollLine) : 0
   if (!model || line < 1 || line > model.getLineCount()) {
     marks?.clear()
     focusLine.value = 0
-    surface.setScrollPosition({ scrollTop: 0, scrollLeft: 0 })
+    surface.setScrollPosition({ scrollTop, scrollLeft: 0 })
     return
   }
   focusLine.value = line
-  const end = Math.min(model.getLineCount(), Math.max(line, until))
+  const end = Math.min(model.getLineCount(), Math.max(line, endLine))
   marks?.set([
     {
       range: {
@@ -55,11 +51,16 @@ function go(line = 0, until = line) {
     },
   ])
   surface.setPosition({ lineNumber: line, column: 1 })
-  if (end - line > 10) surface.revealLineNearTop(line)
+  if (scrollLine) surface.setScrollPosition({ scrollTop, scrollLeft: 0 })
+  else if (end - line > 10) surface.revealLineNearTop(line)
   else surface.revealLinesInCenter(line, end)
 }
-function topLine() {
-  return surface?.getVisibleRanges()[0]?.startLineNumber || pending?.line || 1
+function scrollAnchor() {
+  if (!surface) return props.position?.scrollLine
+  const visible = surface.getVisibleRanges()
+  if (visible.some((r) => r.startLineNumber <= focusLine.value && focusLine.value <= r.endLineNumber))
+    return undefined
+  return visible[0]?.startLineNumber || props.position?.scrollLine
 }
 function move(direction: 'next' | 'previous') {
   diff?.goToDiff(direction)
@@ -150,8 +151,7 @@ onMounted(async () => {
     } else {
       surface = editor.create(host.value, { ...options, model: modified })
       marks = surface.createDecorationsCollection()
-      if (pending) go(pending.line, pending.until)
-      else go(props.line, props.endLine)
+      go(props.position)
       ready(0)
     }
     observer = new MutationObserver(() => editor.setTheme(theme()))
@@ -165,10 +165,7 @@ onMounted(async () => {
     }
   }
 })
-watch(
-  () => [props.line, props.endLine],
-  () => go(props.line, props.endLine),
-)
+watch(() => props.position, go)
 watch(
   () => [props.wrap, props.split],
   () => {
@@ -181,7 +178,7 @@ onBeforeUnmount(() => {
   disposed = true
   dispose()
 })
-defineExpose({ go, topLine, move })
+defineExpose({ scrollAnchor, move })
 </script>
 <template>
   <div class="monaco-container" :aria-busy="waiting" :data-focus-line="focusLine || undefined">

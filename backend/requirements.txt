@@ -11,19 +11,48 @@ certifi==2026.11.20
     #   httpcore
     #   httpx
 click==8.5.1
-    # via uvicorn
+    # via
+    #   huggingface-hub
+    #   uvicorn
+colorama==0.4.6
+    # via tqdm
+coloredlogs==15.0.1
+    # via onnxruntime
 exceptiongroup==1.3.2
     # via anyio
 fastapi==0.139.2
     # via -r backend/requirements.in
+filelock==4.1.0
+    # via huggingface-hub
+flatbuffers==26.12.11
+    # via onnxruntime
+fsspec==2026.9.0
+    # via huggingface-hub
+grpcio==1.86.1
+    # via qdrant-client
 h11==0.16.0
     # via
     #   httpcore
     #   uvicorn
+h2==4.4.1
+    # via httpx
+hf-xet==1.8.2
+    # via huggingface-hub
+hpack==4.2.0
+    # via h2
 httpcore==1.0.9
     # via httpx
 httpx==0.28.1
-    # via -r backend/requirements.in
+    # via
+    #   -r backend/requirements.in
+    #   huggingface-hub
+    #   qdrant-client
+huggingface-hub==1.33.0
+    # via tokenizers
+humanfriendly==10.1
+    # via coloredlogs
+hyperframe==6.1.0
+    # via h2
 idna==3.22
     # via
     #   anyio
@@ -36,27 +65,69 @@ markupsafe==3.0.4
     # via jinja2
 mdurl==0.1.2
     # via markdown-it-py
+mpmath==1.3.0
+    # via sympy
+numpy==2.2.6
+    # via
+    #   -r backend/requirements.in
+    #   onnxruntime
+    #   qdrant-client
+onnxruntime==1.23.2
+    # via -r backend/requirements.in
+packaging==26.4
+    # via
+    #   huggingface-hub
+    #   onnxruntime
 platformdirs==4.12.4
     # via -r backend/requirements.in
+portalocker==3.2.0
+    # via qdrant-client
+protobuf==7.37.1
+    # via
+    #   onnxruntime
+    #   qdrant-client
 pydantic==2.14.4
     # via
     #   -r backend/requirements.in
     #   fastapi
+    #   qdrant-client
 pydantic-core==2.50.5
     # via pydantic
 pygments==2.21.1
     # via rich
+pyreadline3==3.8.1 ; sys_platform == 'win32'
+    # via humanfriendly
 python-dotenv==1.2.4
+    # via -r backend/requirements.in
+pywin32==312 ; sys_platform == 'win32'
+    # via portalocker
+pyyaml==6.0.5
+    # via huggingface-hub
+qdrant-client==1.17.1
     # via -r backend/requirements.in
 rich==15.0.0
     # via -r backend/requirements.in
 starlette==1.7.0
     # via fastapi
+sympy==1.14.0
+    # via onnxruntime
+tokenizers==0.22.2
+    # via -r backend/requirements.in
+tomli==2.5.0
+    # via huggingface-hub
+tqdm==4.70.2
+    # via huggingface-hub
+tree-sitter==0.25.2
+    # via -r backend/requirements.in
+tree-sitter-python==0.25.0
+    # via -r backend/requirements.in
 typing-extensions==4.16.0
     # via
     #   anyio
     #   exceptiongroup
     #   fastapi
+    #   grpcio
+    #   huggingface-hub
     #   pydantic
     #   pydantic-core
     #   starlette
@@ -66,6 +137,8 @@ typing-inspection==0.4.5
     # via
     #   fastapi
     #   pydantic
+urllib3==2.8.1
+    # via qdrant-client
 uvicorn==0.43.0
     # via -r backend/requirements.in
 websockets==16.1.1

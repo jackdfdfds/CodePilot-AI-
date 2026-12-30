@@ -1,6 +1,17 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
-import type { HistorySnapshot, Decision, NewTask, Run, RunHead, Setup, Workspace } from './types'
+import type {
+  HistorySnapshot,
+  Decision,
+  NewTask,
+  ProgressChoice,
+  Run,
+  RunHead,
+  Setup,
+  Workspace,
+} from './types'
 import { isActive, missingText } from './present'
+
+const maxParents = 20
 
 export async function request<T>(path: string, body?: unknown, method = 'POST'): Promise<T> {
   const response = await fetch('/api/' + path, {
@@ -38,11 +49,14 @@ export function useWorkbench() {
   const online = ref(false)
   const error = ref('')
   const busy = ref(false)
+  // WebSocket snapshots can beat the create response. Match by run ID, never by title.
+  const pendingCreation = shallowRef<Map<string, Run>>()
   const loading = ref(false)
   const openId = ref('')
   const selectedFiles = ref<string[]>([])
   const selectionKey = () => 'cp.files.' + spaceId.value + '.' + openId.value
   const index = computed(() => new Map(heads.value.map((h) => [h.id, h])))
+  const stale = (run: Run) => (index.value.get(run.id)?.revision ?? 0) > run.revision
   const conversations = computed(() => {
     const parents = new Set(heads.value.map((h) => h.parent_id))
     return heads.value.filter((h) => !parents.has(h.id))
@@ -206,11 +220,35 @@ export function useWorkbench() {
     if (id === openId.value) current.value = run
     else if (previous.value.some((prior) => prior.id === id))
       previous.value = previous.value.map((prior) => (prior.id === id ? run : prior))
+    else pendingCreation.value?.set(id, run)
   }
   const load = (id: string) => request<Run>('runs/' + encodeURIComponent(id))
-  async function choose(id: string, snapshot?: Run) {
+  function append(created: Run) {
+    const early = pendingCreation.value?.get(created.id)
+    const run = early && early.revision > created.revision ? early : created
+    // A cancelled turn may be skipped. Keep only the visible chain up to the
+    // actual parent, or no history at all for an explicitly independent question.
+    const visible = current.value ? [...previous.value, current.value] : []
+    const end = visible.findIndex((r) => r.id === run.parent_id) + 1
+    const parents = visible.slice(Math.max(0, end - maxParents), end)
+    if (
+      (run.parent_id && !end) ||
+      parents.some((r) => r.workspace_id !== run.workspace_id || stale(r)) ||
+      stale(run)
+    ) {
+      // A reconnect can leave only a newer history header or an incomplete chain.
+      accept(run)
+      return choose(run.id)
+    }
+    ++ticket
+    setLocation(run.workspace_id, run.id)
+    previous.value = parents
+    accept(run)
+    restore(run.selected_files)
+  }
+  async function choose(id: string) {
     const n = ++ticket
-    const head = snapshot || index.value.get(id)
+    const head = index.value.get(id)
     if (!head) return
     setLocation(spaces.value.find((w) => w.id === head.workspace_id)?.id || '', id)
     error.value = ''
@@ -218,9 +256,9 @@ export function useWorkbench() {
     current.value = undefined
     previous.value = []
     try {
-      let run = snapshot || (await load(id))
+      let run = await load(id)
       if (n !== ticket) return
-      if ((index.value.get(id)?.revision ?? 0) > run.revision && !current.value) {
+      if (stale(run) && !current.value) {
         run = await load(id)
         if (n !== ticket) return
       }
@@ -228,7 +266,7 @@ export function useWorkbench() {
       restore(run.selected_files)
       const list: Run[] = []
       let parent = run.parent_id
-      while (parent && list.length < 20) {
+      while (parent && list.length < maxParents) {
         const prior = await load(parent)
         if (n !== ticket) return
         if (prior.workspace_id !== run.workspace_id) break
@@ -272,7 +310,7 @@ export function useWorkbench() {
         if (current.value?.id === target) {
           accept(await load(target))
           for (const prior of previous.value) {
-            if ((index.value.get(prior.id)?.revision ?? 0) > prior.revision) accept(await load(prior.id))
+            if (stale(prior)) accept(await load(prior.id))
           }
         } else await choose(target)
       } else if (!workspace.value && spaces.value.length) browse(saved || spaces.value[0])
@@ -329,6 +367,7 @@ export function useWorkbench() {
   async function send(path: string, body: unknown, creating = false) {
     if (busy.value) return false
     busy.value = true
+    if (creating) pendingCreation.value = new Map()
     error.value = ''
     const origin = ticket
     const previousSelection = creating && !openId.value ? selectionKey() : ''
@@ -337,9 +376,9 @@ export function useWorkbench() {
       // A late POST must not navigate away from a project the user just opened.
       if (creating && origin === ticket && !deleted.has(run.id)) {
         if (previousSelection) sessionStorage.removeItem(previousSelection)
-        await choose(run.id, run)
+        await append(run)
       } else accept(run)
-      return true
+      return run.id
     } catch (e) {
       error.value = missingText(e)
       if (current.value)
@@ -348,6 +387,7 @@ export function useWorkbench() {
           .catch(() => {})
       return false
     } finally {
+      pendingCreation.value = undefined
       busy.value = false
     }
   }
@@ -370,6 +410,7 @@ export function useWorkbench() {
     online,
     error,
     busy,
+    submitting: computed(() => !!pendingCreation.value),
     loading,
     openId,
     selectedFiles,
@@ -386,6 +427,8 @@ export function useWorkbench() {
     create: (data: NewTask) => send('runs', data, true),
     decide: (id: string, action: string, decision: Decision) =>
       send('runs/' + id + '/actions/' + action, decision),
+    decideProgress: (id: string, round_number: number, choice: ProgressChoice) =>
+      send('runs/' + id + '/progress', { round_number, choice }),
     cancel: (id: string) => send('runs/' + id + '/cancel', {}),
   }
 }

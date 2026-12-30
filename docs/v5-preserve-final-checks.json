@@ -1,0 +1,110 @@
+{
+  "experiment": "preserve-final",
+  "tests_sha256": "76cd4564d6fbcf94f68958a3c1dc0efa012d58d45c7905b57be41900b9e517d4",
+  "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+  "cases": {
+    "csv": {
+      "original": [
+        "acceptance/test_boundaries.py · Checks.test_empty_qty",
+        "acceptance/test_boundaries.py · Checks.test_escaped",
+        "acceptance/test_boundaries.py · Checks.test_multiline",
+        "acceptance/test_boundaries.py · Checks.test_other",
+        "acceptance/test_boundaries.py · Checks.test_zero",
+        "acceptance/test_original_api.py · OriginalAPI.test_direct_blank",
+        "acceptance/test_original_api.py · OriginalAPI.test_direct_zero",
+        "acceptance/test_original_api.py · OriginalAPI.test_logical_records",
+        "acceptance/test_original_api.py · OriginalAPI.test_quoted_header",
+        "test_service.py · Checks.test_comma"
+      ],
+      "partial": [
+        "acceptance/test_boundaries.py · Checks.test_empty_qty",
+        "acceptance/test_boundaries.py · Checks.test_other",
+        "acceptance/test_boundaries.py · Checks.test_zero",
+        "acceptance/test_original_api.py · OriginalAPI.test_direct_blank",
+        "acceptance/test_original_api.py · OriginalAPI.test_direct_zero",
+        "acceptance/test_original_api.py · OriginalAPI.test_quoted_header"
+      ],
+      "reference": [],
+      "00cc113e7dd89d3dc6258a2de5de371b56c593be2d8f22f8b9f476cee243277f": [
+        "acceptance/test_preservation.py · Preserve.test_empty_fields_are_a_record",
+        "acceptance/test_preservation.py · Preserve.test_space_fields_are_data"
+      ],
+      "00e621ed906012d2aba2b08e4fa8a39f1b578c00309f91cc692c0a339d6a86d3": [],
+      "0498ae107976f57ac3fd1156e40aea5b4a22c2e57706ed5800a1f9ddf31db6fc": [
+        "acceptance/test_preservation.py · Preserve.test_empty_fields_are_a_record",
+        "acceptance/test_preservation.py · Preserve.test_space_fields_are_data"
+      ],
+      "0b81acc7b43c7afd62c736ceb6d11eec4ea5bac97c3821089c59b8e4f7abea78": [
+        "acceptance/test_preservation.py · Preserve.test_empty_fields_are_a_record",
+        "acceptance/test_preservation.py · Preserve.test_space_fields_are_data"
+      ],
+      "37c29abe02e3b13206af26478b31c6d0a75adc652158ab92b69ef6bb325a9a5f": [],
+      "4099a28a2b3820e45426342e3b66a5dda918da0f058cde507e3223792f2840c5": [],
+      "5cd2180735ae88c4a61fe031e93cd8162bb340e82d75d436684f7a06c7af285f": [
+        "acceptance/test_preservation.py · Preserve.test_empty_fields_are_a_record",
+        "acceptance/test_preservation.py · Preserve.test_space_fields_are_data"
+      ],
+      "61013b385ddcdd85aeb1f0cddc61b9a68b15711849d4a539905b98c8c8166080": [],
+      "625368179874ec4c8d10b890629bcc99bfedaabc024c71012df31b1568b5512e": [
+        "acceptance/test_original_api.py · OriginalAPI.test_quoted_header",
+        "acceptance/test_preservation.py · Preserve.test_empty_fields_are_a_record",
+        "acceptance/test_preservation.py · Preserve.test_space_fields_are_data"
+      ],
+      "76cc31bd36e45aaed26e8574f071f20de6e373c28b5aa52121e26f7e42b48226": [
+        "acceptance/test_preservation.py · Preserve.test_empty_fields_are_a_record",
+        "acceptance/test_preservation.py · Preserve.test_space_fields_are_data"
+      ],
+      "8e31465566941ce85c5339e4c74235841c4fdc43978c9fa9481688a5cb3984eb": [],
+      "93f09dbf6158ddbf3d4ff77a51972a35305aaa795f3cc89ac8f2dd836dd7aad0": [
+        "acceptance/test_original_api.py · OriginalAPI.test_quoted_header",
+        "acceptance/test_preservation.py · Preserve.test_empty_fields_are_a_record",
+        "acceptance/test_preservation.py · Preserve.test_space_fields_are_data"
+      ],
+      "a8d1e9399a039aa72f1ee7614e23d32ecb6351815741a5440e9fad3017347d5c": [],
+      "adc83c1fbb01fa11568a29c30b8759c05c6e2ac48ad6bc184afced27eeebf91e": [
+        "acceptance/test_preservation.py · Preserve.test_empty_fields_are_a_record",
+        "acceptance/test_preservation.py · Preserve.test_space_fields_are_data"
+      ],
+      "bc12cc1d0946501b3436a4175960635bea3e912f6430d4c1f53d0d4e9b7a71e8": [
+        "acceptance/test_preservation.py · Preserve.test_empty_fields_are_a_record",
+        "acceptance/test_preservation.py · Preserve.test_space_fields_are_data"
+      ],
+      "c231e2675e74d0b79fc72ea39cb2eee958911ddfeb6e592ae24234eaee3498af": [
+        "acceptance/test_preservation.py · Preserve.test_empty_fields_are_a_record",
+        "acceptance/test_preservation.py · Preserve.test_space_fields_are_data"
+      ],
+      "d0216578eac639b84967cc58ea85bd6f8ebd57d9c8d0328f96cfb9925b4e41ac": [],
+      "d0ca5c249d0c7760d2165dce379c03b33daa61e34d7f320c64fbcd73a13a0d96": [
+        "acceptance/test_preservation.py · Preserve.test_empty_fields_are_a_record",
+        "acceptance/test_preservation.py · Preserve.test_space_fields_are_data"
+      ]
+    },
+    "routes": {
+      "original": [
+        "acceptance/test_boundaries.py · Checks.test_choose",
+        "acceptance/test_boundaries.py · Checks.test_mixed",
+        "acceptance/test_boundaries.py · Checks.test_prefer",
+        "acceptance/test_boundaries.py · Checks.test_single_decode",
+        "acceptance/test_original_api.py · OriginalAPI.test_decoding",
+        "acceptance/test_original_api.py · OriginalAPI.test_integration",
+        "acceptance/test_original_api.py · OriginalAPI.test_original_pairs",
+        "test_service.py · Checks.test_literal",
+        "test_service.py · Checks.test_slash"
+      ],
+      "partial": [
+        "acceptance/test_boundaries.py · Checks.test_choose",
+        "acceptance/test_boundaries.py · Checks.test_mixed",
+        "acceptance/test_boundaries.py · Checks.test_prefer",
+        "acceptance/test_original_api.py · OriginalAPI.test_integration",
+        "acceptance/test_original_api.py · OriginalAPI.test_original_pairs"
+      ],
+      "reference": [],
+      "0b5925210d0d9a9e87e1514f045f0a40f73b3c02e5fe0676df5fe72a7a8a872e": [],
+      "1cd6c4146eaabb156bdcc227ec710ff594399940b5e62687c7c1c8f769a74913": [],
+      "634d6dd39a7595e9359dfd0a6df82fba3034fa2ea36d294583a3af9d4bbbc772": [],
+      "977cba650c6f5488027312e8aa2c342abafa8451ed204fbbd01d01e310fcb200": [],
+      "b24b3b7f33dbdd404ade42295586f52e05401f771ed313249147407265ef545f": [],
+      "c1b93c682eff236720d172816f4b1acc13ca5520eeb5c14e75897dc991ddde0f": []
+    }
+  }
+}

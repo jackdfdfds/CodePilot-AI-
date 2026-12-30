@@ -1,0 +1,538 @@
+{
+  "version": "5.0.0-dev.1",
+  "mode": "offline-presets",
+  "fixture_sha256": "fc27796459d7c892f84a2cb8b6d48811e52a47f56e906757f08a530b63a71bd4",
+  "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+  "results": [
+    {
+      "id": "closed-range",
+      "partial": {
+        "status": "failed",
+        "elapsed_ms": 4766,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "fixed": 1,
+        "regressions": 0,
+        "failures": [
+          "acceptance/test_edge.py · Checks.test_acceptance"
+        ]
+      },
+      "correct": {
+        "status": "passed",
+        "elapsed_ms": 3937,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "pages",
+      "partial": {
+        "status": "failed",
+        "elapsed_ms": 3891,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 1,
+        "failures": [
+          "test_solution.py · Checks.test_guard"
+        ]
+      },
+      "correct": {
+        "status": "passed",
+        "elapsed_ms": 3703,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "prefix",
+      "partial": {
+        "status": "failed",
+        "elapsed_ms": 4453,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "fixed": 1,
+        "regressions": 0,
+        "failures": [
+          "acceptance/test_edge.py · Checks.test_acceptance"
+        ]
+      },
+      "correct": {
+        "status": "passed",
+        "elapsed_ms": 4485,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "dedup",
+      "partial": {
+        "status": "failed",
+        "elapsed_ms": 4562,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "fixed": 1,
+        "regressions": 0,
+        "failures": [
+          "acceptance/test_edge.py · Checks.test_acceptance"
+        ]
+      },
+      "correct": {
+        "status": "passed",
+        "elapsed_ms": 4640,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "clamp",
+      "partial": {
+        "status": "failed",
+        "elapsed_ms": 4297,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "fixed": 1,
+        "regressions": 0,
+        "failures": [
+          "acceptance/test_edge.py · Checks.test_acceptance"
+        ]
+      },
+      "correct": {
+        "status": "passed",
+        "elapsed_ms": 3719,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "contains",
+      "partial": {
+        "status": "failed",
+        "elapsed_ms": 4031,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 1,
+        "regressions": 1,
+        "failures": [
+          "test_solution.py · Checks.test_guard"
+        ]
+      },
+      "correct": {
+        "status": "passed",
+        "elapsed_ms": 4391,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 1,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "whitespace",
+      "partial": {
+        "status": "failed",
+        "elapsed_ms": 4203,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "fixed": 1,
+        "regressions": 0,
+        "failures": [
+          "acceptance/test_edge.py · Checks.test_acceptance"
+        ]
+      },
+      "correct": {
+        "status": "passed",
+        "elapsed_ms": 3828,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "chunk",
+      "partial": {
+        "status": "failed",
+        "elapsed_ms": 4187,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "fixed": 1,
+        "regressions": 0,
+        "failures": [
+          "acceptance/test_edge.py · Checks.test_acceptance"
+        ]
+      },
+      "correct": {
+        "status": "passed",
+        "elapsed_ms": 4984,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "extension",
+      "partial": {
+        "status": "failed",
+        "elapsed_ms": 4546,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "fixed": 1,
+        "regressions": 0,
+        "failures": [
+          "acceptance/test_edge.py · Checks.test_acceptance"
+        ]
+      },
+      "correct": {
+        "status": "passed",
+        "elapsed_ms": 3766,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "maximum",
+      "partial": {
+        "status": "failed",
+        "elapsed_ms": 3859,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "fixed": 1,
+        "regressions": 1,
+        "failures": [
+          "acceptance/test_edge.py · Checks.test_acceptance"
+        ]
+      },
+      "correct": {
+        "status": "passed",
+        "elapsed_ms": 3578,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 1,
+        "regressions": 0,
+        "failures": []
+      }
+    }
+  ]
+}

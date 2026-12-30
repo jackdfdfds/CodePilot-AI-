@@ -13,6 +13,7 @@ from typing import Literal
 from pydantic import Field, ValidationError
 
 from .catalog import Secrets, sensitive
+from .progress import fingerprint, report
 from .schema import Action, Data, PatchInfo
 from .tools import TaskFailure, ToolHint
 from .workspaces import (
@@ -101,6 +102,7 @@ class FileChange(Data):
 class Patch(Data):
     root_id: tuple[int, int]
     files: list[FileChange]
+    version: str = ""
     # Populated on apply only. Never remove an existing directory when undoing an addition.
     created_dirs: dict[str, tuple[int, int]] = Field(default_factory=dict)
 
@@ -138,6 +140,10 @@ def valid_path(path: str, secrets: Secrets) -> bool:
             for p in parts
         )
     )
+
+
+def is_acceptance(path: str) -> bool:
+    return "acceptance" in path.casefold().split("/")[:-1]
 
 
 def describe(path: str, before: str | None, after: str | None, mode: int) -> FileChange:
@@ -183,33 +189,75 @@ def describe(path: str, before: str | None, after: str | None, mode: int) -> Fil
     )
 
 
-def replace_seen(before: str, edits: list[Edit], seen: set[int]) -> str:
+def _match_advice(text: str, old: str, seen: set[int]) -> str:
+    """Locate a copying error using only complete, approved lines. Never echo either string."""
+    if re.search(r"(?m)^L\d+\|", old):
+        return "请去掉 read_file 添加的 L数字| 行号，保留竖线后的缩进。"
+    lines = text.split("\n")
+    expected = old.split("\n")
+    head = expected[0].strip()
+    # An approximate location is a diagnostic only. Matching remains byte-exact
+    # apart from the existing line-ending and BOM normalization.
+    if head:
+        starts = [i for i in seen if 1 <= i <= len(lines) and lines[i - 1].strip() == head]
+        if len(starts) == 1:
+            for n, fragment in enumerate(expected, starts[0]):
+                if n not in seen or n > len(lines):
+                    break
+                if lines[n - 1] != fragment:
+                    return f"请核对已读第 {n} 行附近的缩进、空行和原文，缩短为唯一片段。"
+    return "请从已读内容逐字复制最短的唯一片段，核对缩进和空行，省略不必要的末尾换行。"
+
+
+def replace_seen(before: str, edits: list[Edit], seen: set[int], *, explain: bool = True) -> str:
     """Match against the same base for all edits. Preserve BOM and untouched line endings byte for byte."""
     text = before.removeprefix("\ufeff")
     normalized = text.replace("\r\n", "\n").replace("\r", "\n")
     eol = re.search(r"\r\n|\r|\n", text)
     crlfs = [m.start() - i for i, m in enumerate(re.finditer("\r\n", text))]
-    spans: list[tuple[int, int, str]] = []
-    for edit in edits:
+    spans: list[tuple[int, int, str, int]] = []
+    complete = len(seen) == normalized.count("\n") + int(bool(normalized) and not normalized.endswith("\n"))
+
+    def problem(index: int, original: str, advice: str = "") -> ToolHint:
+        if not explain:
+            return ToolHint(original)
+        return ToolHint(f"该文件第 {index} 处替换未生效。{advice or original}", edits[index - 1].file)
+
+    def partial_error(index: int, original: str, old: str) -> ToolHint:
+        # Do not distinguish a missing match from a duplicate or hit in an unread region.
+        advice = "仅可修改已完整读取且唯一定位的原文。" + _match_advice(normalized, old, seen)
+        return problem(index, original, advice)
+
+    for index, edit in enumerate(edits, 1):
         old = edit.old_text.replace("\r\n", "\n").replace("\r", "\n")
         new = edit.new_text.replace("\r\n", "\n").replace("\r", "\n")
         if edit.operation != "replace" or not old.strip() or old == new:
-            raise ToolHint("替换需要非空且有变化的 old_text，不能和新增或删除混用。")
+            reason = "替换需要非空且有变化的 old_text，不能和新增或删除混用。"
+            raise problem(index, reason, "新旧内容相同，请移除这项无变化的替换。" if old == new else reason)
         first = normalized.find(old)
         if first < 0 or normalized.find(old, first + 1) >= 0:
-            raise ToolHint("替换原文未匹配或不唯一。请核实已读取的内容，保留缩进并增加上下文。")
+            reason = "替换原文未匹配或不唯一。请核实已读取的内容，保留缩进并增加上下文。"
+            if not explain:
+                raise ToolHint(reason)
+            if not complete:
+                raise partial_error(index, reason, old)
+            if first >= 0:
+                raise problem(index, reason, "原文不唯一，请在两侧补上已读的相邻原文以唯一定位。")
+            raise problem(index, reason, "未匹配原文。" + _match_advice(normalized, old, seen))
         start_line = normalized.count("\n", 0, first) + 1
         last_line = start_line + old[:-1].count("\n")
         if not all(i in seen for i in range(start_line, last_line + 1)):
-            raise ToolHint("仅可修改已完整读取的行。请先按行读取目标片段。")
+            reason = "仅可修改已完整读取的行。请先按行读取目标片段。"
+            raise partial_error(index, reason, old)
         # Each CRLF occupies one extra character compared with a read_file result.
         start = first + bisect_left(crlfs, first)
         stop = first + len(old) + bisect_left(crlfs, first + len(old))
-        spans.append((start, stop, new.replace("\n", eol.group() if eol else "\n")))
+        spans.append((start, stop, new.replace("\n", eol.group() if eol else "\n"), index))
     right = len(text)
-    for start, stop, new in sorted(spans, reverse=True):
+    for start, stop, new, index in sorted(spans, reverse=True):
         if stop > right:
-            raise ToolHint("同一文件中的替换范围重叠，请合并后再提交。")
+            reason = "同一文件中的替换范围重叠，请合并后再提交。"
+            raise problem(index, reason)
         text = text[:start] + new + text[stop:]
         right = start
     if not text and before:
@@ -221,6 +269,7 @@ class EditProject(LocalProject):
     """Read permissions still flow through ReviewEnvironment. The only extra tool is a terminal proposal."""
 
     editing = True
+    completion_guidance = True
     specs = [*WORKSPACE_TOOLS, PATCH_TOOL]
 
     def __init__(self, root: Path, name: str, key: Secrets, *, selected: list[str] | None = None):
@@ -236,6 +285,7 @@ class EditProject(LocalProject):
             raise TaskFailure("缺少文件或行号。")
         raw = self._read(op.file)
         text = source_text(raw, self._key)
+        self.verify_location(op.file, text)
         page = self._page(text, op.start_line, op.end_line)
         try:
             mode = stat.S_IMODE((self.root / op.file).lstat().st_mode)
@@ -247,6 +297,15 @@ class EditProject(LocalProject):
             raise TaskFailure("文件在两次读取之间发生了变化，请重新发起修改。")
         self.seen[op.file].update(range(page["start"], page["end"] + 1 - int(page["clipped"])))
         return page
+
+    def _fully_read(self, path: str) -> bool:
+        if path not in self.originals:
+            return False
+        original, _ = self.originals[path]
+        return len(self.seen[path]) == len(original.removeprefix("\ufeff").splitlines())
+
+    def has_unread_sources(self) -> bool:
+        return any(not self._fully_read(path) for path in self._within(None))
 
     def plan(self, name: str, args: object) -> Action:
         if name != "propose_patch":
@@ -265,16 +324,32 @@ class EditProject(LocalProject):
             raise TaskFailure("修改说明不可用，未生成变更。")
         try:
             self.patch = self._stage(proposal.changes)
+        except ToolHint as exc:
+            # Only use a specific path after _stage has validated the entire batch.
+            if exc.path:
+                raise
+            paths = sorted({item.file for item in proposal.changes})
+            raise ToolHint(str(exc), ", ".join(paths)) from exc
         except (OSError, ValueError, RuntimeError) as exc:
             raise TaskFailure("无法在独立副本中生成变更。请检查文件名与磁盘权限。") from exc
         self.summary = proposal.summary.strip()
         info = self.patch.info()
+        targets = sorted(f.path for f in self.patch.files)
+        self.patch.version = fingerprint((self.version, {f.path: f.after for f in self.patch.files}))
         return Action(
             tool="propose_patch",
             label="生成待审查的修改",
             command="propose_patch()",
             status="done",
             returncode=0,
+            report=report(
+                "propose_patch",
+                ", ".join(targets),
+                self.patch.version,
+                "changed",
+                f"{info.files} 个文件，+{info.additions} / −{info.deletions}",
+                self.patch.version,
+            ),
             result=f"已生成 {info.files} 个文件的修改，新增 {info.additions} 行，删除 {info.deletions} 行。未写入项目。",
         )
 
@@ -290,6 +365,8 @@ class EditProject(LocalProject):
             ):
                 raise TaskFailure("目标文件超出本次授权范围或路径受限，未生成修改。")
             grouped[path].append(edit)
+        if any(is_acceptance(path) for path in grouped):
+            raise ToolHint("acceptance/ 是独立验收目录，不能通过补丁修改。")
         names = {path.casefold() for path in grouped}
         if len(names) != len(grouped) or any(
             parent.as_posix().casefold() in names for path in grouped for parent in Path(path).parents
@@ -314,7 +391,10 @@ class EditProject(LocalProject):
                     after = operation.new_text
                 else:
                     if path not in self.originals or path not in self.files:
-                        raise ToolHint("只能修改本次提问中已经获准读取的文件，请先 read_file。")
+                        raise ToolHint(
+                            "只能修改本次提问中已经获准读取的文件，请先 read_file。",
+                            path if self.completion_guidance else None,
+                        )
                     before, mode = self.originals[path]
                     if mode & 0o7000 or not mode & stat.S_IWUSR:
                         raise ToolHint("文件为只读或具有特殊权限，不能生成修改。")
@@ -322,14 +402,16 @@ class EditProject(LocalProject):
                     if operation.operation == "delete":
                         if len(operations) != 1 or operation.old_text or operation.new_text:
                             raise ToolHint("删除文件需单独指定 delete，old_text 和 new_text 均留空。")
-                        if len(self.seen[path]) != len(before.removeprefix("\ufeff").splitlines()):
+                        if not self._fully_read(path):
                             raise ToolHint("删除前必须完整读取该文件。")
                         after = None
                     else:
                         base = target.read_bytes().decode("utf-8")
                         if any(c in base for c in "\v\f\x1c\x1d\x1e\x85\u2028\u2029"):
                             raise ToolHint("文件包含非常规行分隔符，无法准确定位。")
-                        after = replace_seen(base, operations, self.seen[path])
+                        after = replace_seen(
+                            base, operations, self.seen[path], explain=self.completion_guidance
+                        )
                 if after == before:
                     raise ToolHint("没有产生实际变化，请检查替换内容。")
                 if after is None:

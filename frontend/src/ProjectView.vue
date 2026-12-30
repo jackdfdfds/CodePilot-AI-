@@ -16,7 +16,7 @@ import {
   Minimize2,
   LoaderCircle,
 } from '@lucide/vue'
-import type { Workspace, Catalog, FileTarget, Preview, SearchResult } from './types'
+import type { Workspace, Catalog, FileTarget, Preview, SearchResult, SearchMode } from './types'
 import { addPath, includesPath } from './scope'
 import { request } from './useWorkbench'
 import { actionName, missingText, fmt, readingRange, sizeText, shortName, sourceLines } from './present'
@@ -24,7 +24,9 @@ import FileIcon from './FileIcon.vue'
 const SourceCode = defineAsyncComponent(() => import('./SourceCode.vue'))
 const props = defineProps<{
   space?: Workspace
+  smartEnabled: boolean
   selected: string[]
+  selectionLocked: boolean
   catalog?: Catalog
   loading: boolean
   error: string
@@ -53,6 +55,7 @@ const missingLine = computed(
 const excerptStatus = computed(() => {
   if (!props.space) return '项目已归档'
   if (!preview.value) return '当前文件暂不可用'
+  if (view.value.preferSnapshot && changed.value) return '文件已变更，显示回答时的原文'
   return missingLine.value ? '当前文件缺少引用行' : '回答时读取的内容'
 })
 const changed = computed(() => {
@@ -69,12 +72,19 @@ const listing = ref<HTMLElement>()
 let treeTop = 0
 const parentPath = computed(() => filename.value.split('/').slice(0, -1).join(' / '))
 const highlight = computed(() =>
-  (view.value.line || 0) <= (preview.value?.total || 0) ? view.value.line : 0,
+  view.value.preferSnapshot && changed.value
+    ? 0
+    : (view.value.line || 0) <= (preview.value?.total || 0)
+      ? view.value.line
+      : 0,
 )
 const term = ref('')
 const input = ref<HTMLInputElement>()
 const results = ref<SearchResult>()
 const finding = ref(false)
+const searchMode = ref<SearchMode>('exact')
+const modes = computed<SearchMode[]>(() => (props.smartEnabled ? ['exact', 'smart'] : ['exact']))
+const smart = computed(() => results.value?.engine === 'hybrid' || results.value?.engine === 'bm25')
 const selectedOnly = ref(false)
 const collapsed = ref(new Set<string>())
 let searchID = 0
@@ -123,6 +133,13 @@ function fold(path: string) {
 }
 function inherited(path: string) {
   return includesPath(props.selected, path) && !props.selected.includes(path)
+}
+function selectionDisabled(path: string) {
+  return (
+    props.selectionLocked ||
+    inherited(path) ||
+    (props.selected.length >= 12 && addPath(props.selected, path).length > 12)
+  )
 }
 function toggle(path: string) {
   const has = props.selected.includes(path)
@@ -178,9 +195,14 @@ async function open(file: FileTarget) {
   warning.value = ''
   if (!path || !props.space) return
   try {
-    const result = await request<Preview>(base + '/preview', { file: path, whole: true })
+    const result = await request<Preview>(base + '/preview', {
+      file: path,
+      whole: true,
+      version: file.version,
+    })
     if (tag !== ticket) return
     preview.value = result
+    if (file.preferSnapshot && changed.value) saved.value = true
     if (missingLine.value) {
       if (op) saved.value = true
       else warning.value = '此行已不存在，已打开当前文件。'
@@ -193,13 +215,19 @@ async function open(file: FileTarget) {
     } else warning.value = missingText(e)
   }
 }
-async function search() {
-  if (!props.space || finding.value || term.value.trim().length < 2) return
+async function search(mode: SearchMode) {
+  if (!props.space || (finding.value && searchMode.value === mode) || term.value.trim().length < 2) return
   const tag = ++searchID
+  results.value = undefined
+  searchMode.value = mode
   finding.value = true
   warning.value = ''
   try {
-    const data = await request<SearchResult>(base + '/search', { query: term.value.trim() })
+    const data = await request<SearchResult>(base + '/search', {
+      query: term.value.trim(),
+      mode: mode === 'smart' ? mode : undefined,
+      selected_files: props.smartEnabled && selectedOnly.value ? props.selected : undefined,
+    })
     if (tag === searchID) results.value = data
   } catch (e) {
     if (tag === searchID) warning.value = missingText(e)
@@ -208,12 +236,14 @@ async function search() {
   }
 }
 function showFiles() {
+  warning.value = ''
   searchID++
   results.value = undefined
   finding.value = false
 }
 function restrict() {
   term.value = ''
+  showFiles()
   selectedOnly.value = !selectedOnly.value
   collapsed.value.clear()
 }
@@ -222,9 +252,12 @@ watch(term, () => {
   collapsed.value.clear()
 })
 watch(
-  () => props.selected.length,
-  (n) => {
-    if (!n) selectedOnly.value = false
+  () => props.selected,
+  (selected, prior) => {
+    // Creating a turn restores a new array even when the selected paths haven't changed.
+    if (selected.length === prior.length && selected.every((path, i) => path === prior[i])) return
+    if (selectedOnly.value) showFiles()
+    if (!selected.length) selectedOnly.value = false
   },
 )
 watch(
@@ -356,7 +389,7 @@ watch(
           <button
             class="secondary"
             :aria-pressed="includesPath(selected, filename)"
-            :disabled="inherited(filename) || (!selected.includes(filename) && selected.length >= 12)"
+            :disabled="selectionDisabled(filename)"
             @click="toggle(filename)"
           >
             <Check v-if="includesPath(selected, filename)" /><Plus v-else />{{
@@ -371,12 +404,12 @@ watch(
       source.result || '没有返回内容'
     }}</pre>
     <template v-else>
-      <form class="search-field" @submit.prevent="search">
+      <form class="search-field" @submit.prevent="search('exact')">
         <Search /><input
           ref="input"
           v-model="term"
           aria-label="搜索文件或代码"
-          placeholder="查找文件，按回车搜索代码"
+          :placeholder="smartEnabled ? '文件名或问题，回车精确搜索' : '查找文件，按回车搜索代码'"
           maxlength="80"
         />
         <button type="button" class="icon" v-if="term" aria-label="清空搜索" @click="term = ''">
@@ -384,26 +417,63 @@ watch(
         </button>
       </form>
       <div class="search-options" v-if="term.trim()">
-        <button :aria-pressed="!results" @click="showFiles">文件名 {{ filtered.length }}</button>
-        <button :aria-pressed="!!results" :disabled="finding || term.trim().length < 2" @click="search">
-          {{ finding ? '搜索中…' : '项目代码' }}
+        <button :aria-pressed="!results && !finding" @click="showFiles">
+          文件名 {{ filtered.length }}
+        </button>
+        <button
+          v-for="mode in modes"
+          :key="mode"
+          :aria-pressed="(!!results || finding) && searchMode === mode"
+          :disabled="(finding && searchMode === mode) || term.trim().length < 2"
+          @click="search(mode)"
+        >
+          {{ mode === 'smart' ? '智能检索' : '精确搜索' }}
         </button>
       </div>
       <div class="empty" v-if="loading"><LoaderCircle class="spin" />正在读取目录…</div>
+      <div class="empty" role="status" v-else-if="finding">
+        <LoaderCircle class="spin" />{{ searchMode === 'smart' ? '正在更新本地索引并检索…' : '搜索中…' }}
+      </div>
       <div ref="listing" class="tree matches" v-else-if="results">
-        <small
-          >命中 {{ results.matches.length }} 个文件，已检查 {{ results.scanned }} 个，跳过
-          {{ results.skipped }} 个{{ results.limited ? '，仅展示部分结果' : '' }}</small
+        <small role="status">
+          {{
+            smart ? '相关片段 ' + results.matches.length : '命中 ' + results.matches.length + ' 个文件'
+          }}，已检查 {{ results.scanned }} 个，跳过 {{ results.skipped }} 个{{
+            results.limited ? '，仅展示部分结果' : ''
+          }}</small
         >
-        <section v-for="hit in results.matches" :key="hit.path">
-          <button class="match" :title="hit.path" @click="open({ path: hit.path, line: hit.lines[0] })">
-            <FileIcon :path="hit.path" />{{ hit.path }}
-          </button>
-          <div class="hits">
-            <button v-for="line in hit.lines" :key="line" @click="open({ path: hit.path, line })">
-              第 {{ line }} 行
+        <small v-if="results.warning" class="search-warning">{{ results.warning }}</small>
+        <section v-for="hit in results.matches" :key="hit.path + ('start' in hit ? ':' + hit.start : '')">
+          <template v-if="'lines' in hit">
+            <button
+              class="match"
+              :title="hit.path"
+              @click="open({ path: hit.path, line: hit.lines[0], version: hit.version })"
+            >
+              <FileIcon :path="hit.path" />{{ hit.path }}
             </button>
-          </div>
+            <div class="hits">
+              <button
+                v-for="line in hit.lines"
+                :key="line"
+                @click="open({ path: hit.path, line, version: hit.version })"
+              >
+                第 {{ line }} 行
+              </button>
+            </div>
+          </template>
+          <button
+            v-else
+            class="located"
+            :title="hit.path"
+            @click="open({ path: hit.path, line: hit.start, endLine: hit.end, version: hit.version })"
+          >
+            <span class="match"><FileIcon :path="hit.path" />{{ hit.path }}</span>
+            <span class="location"
+              ><code>{{ hit.symbol || '模块 / 文本' }}</code
+              ><span>第 {{ hit.start }}{{ hit.end === hit.start ? '' : '–' + hit.end }} 行</span></span
+            >
+          </button>
         </section>
         <div class="empty" v-if="!results.matches.length">未找到匹配的代码</div>
       </div>
@@ -432,7 +502,7 @@ watch(
             :aria-label="'选取目录 ' + row.path"
             :title="inherited(row.path + '/') ? '已包含在上级目录中' : '引用整个目录（包含子目录）'"
             :checked="includesPath(selected, row.path + '/')"
-            :disabled="inherited(row.path + '/') || addPath(selected, row.path + '/').length > 12"
+            :disabled="selectionDisabled(row.path + '/')"
             @change="toggle(row.path + '/')"
           />
           <template v-else>
@@ -445,7 +515,7 @@ watch(
               :aria-label="'选取 ' + row.path"
               :checked="includesPath(selected, row.path)"
               :title="inherited(row.path) ? '已包含在所选目录中' : '选择此文件'"
-              :disabled="inherited(row.path) || (!selected.includes(row.path) && selected.length >= 12)"
+              :disabled="selectionDisabled(row.path)"
               @change="toggle(row.path)"
             />
           </template>

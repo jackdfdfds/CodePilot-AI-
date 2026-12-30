@@ -1,0 +1,158 @@
+{
+  "corpus_sha256": "364dae5e75720c2e6065f2d2a2e06540f89655fc5b956b7f5172bd3de0c218c5",
+  "tokens": "未测",
+  "cost": "未测",
+  "modes": {
+    "literal": {
+      "any": 0,
+      "all": 0,
+      "cold_ms": {
+        "sample": 9.59,
+        "v3": 165.59
+      },
+      "warm_ms": {
+        "p50": 51.93,
+        "p95": 58.24
+      },
+      "queries": 30,
+      "index_bytes": 0,
+      "records": [
+        {
+          "id": 1,
+          "elapsed_ms": 9.59,
+          "scanned": 2,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 2,
+          "elapsed_ms": 165.59,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 3,
+          "elapsed_ms": 47.39,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 4,
+          "elapsed_ms": 49.2,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 5,
+          "elapsed_ms": 53.74,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 6,
+          "elapsed_ms": 48.83,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 7,
+          "elapsed_ms": 48.19,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 8,
+          "elapsed_ms": 48.3,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false,
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 9,
+          "elapsed_ms": 47.18,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false,
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 10,
+          "elapsed_ms": 47.68,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false,
+            false
+          ],
+          "any": false,
+          "all": false
+        }
+      ]
+    }
+  }
+}

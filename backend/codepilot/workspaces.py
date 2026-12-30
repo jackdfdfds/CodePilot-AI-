@@ -1,12 +1,19 @@
 """Local, read-only project views. A model can address only a frozen collection of relative paths."""
 
+import hashlib
 import os
 import re
 import stat
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from functools import cached_property
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .retrieval import SearchIndex
 
 from .catalog import Secrets, sensitive
+from .progress import fingerprint, lookup_target, report
 from .schema import Action, ServiceError
 from .tools import TaskFailure, ToolHint
 
@@ -41,14 +48,18 @@ MAX_CHARS = 8000
 MAX_SEARCH_BYTES = 8 * 1024 * 1024
 MAX_SEARCH_FILES = 500
 LINE_RANGE = {"type": "integer", "minimum": 1}
-FOLDER = {"type": "string", "description": "可选项目相对目录，例如 src/api/，省略时查询已选范围。"}
+FOLDER = {"type": "string", "description": "项目相对目录，默认已选范围。"}
 
 SPECS = [
     ("list_files", "递归列出指定目录内的相对文件名，不含文件内容。", {"path": FOLDER}, []),
     (
         "search_code",
-        "在可用文本中按字面量查找，返回相对路径与行号，不返回源码。",
-        {"query": {"type": "string", "minLength": 2, "maxLength": 80}, "path": FOLDER},
+        "默认精确搜索，smart 按语义定位。仅返回路径、符号及行号。",
+        {
+            "query": {"type": "string", "minLength": 2, "maxLength": 80},
+            "path": FOLDER,
+            "mode": {"type": "string", "enum": ["exact", "smart"]},
+        },
         ["query"],
     ),
     (
@@ -201,11 +212,22 @@ class LocalProject:
     specs = WORKSPACE_TOOLS
     editing = False
 
-    def __init__(self, root: Path, name: str, key: Secrets, *, selected: list[str] | None = None):
+    def __init__(
+        self,
+        root: Path,
+        name: str,
+        key: Secrets,
+        *,
+        selected: list[str] | None = None,
+        allow_empty: bool = False,
+    ):
         self.root = check_root(str(root))
         self.name = name
         self._key = key
         self.excluded: set[str] = set()
+        self.search_index: SearchIndex | None = None
+        self.check_search: Callable[[], None] = lambda: None
+        self._located: dict[str, str] = {}
         self.limited = False
         files: dict[str, tuple[int, ...]] = {}
         for rel, info in sources(self.root):
@@ -214,7 +236,7 @@ class LocalProject:
                 break
             if not sensitive(rel, key):
                 files[rel] = stamp(info)
-        if not files:
+        if not files and not allow_empty:
             raise ServiceError("未找到可分析的源码或文档。请检查权限、文件类型及大小。", 422)
         self.selection = tuple(selected or ())
         ordered = sorted(files, key=lambda p: (p.count("/"), p.casefold()))
@@ -237,6 +259,12 @@ class LocalProject:
         else:
             self.files = {rel: files[rel] for rel in ordered}
         self.directories = {rel[:i] for rel in self.files for i, ch in enumerate(rel) if ch == "/"}
+
+    @cached_property
+    def version(self) -> str:
+        # This is the frozen selection, not an authorization token. The actual
+        # read still verifies stamps and links, including after a pause.
+        return fingerprint(self.files)
 
     def prioritize(self, goal: str) -> None:
         # A directory at the start of a question should appear even in a capped root listing.
@@ -300,7 +328,10 @@ class LocalProject:
             path = self._model_path(args.pop("path", None))
             if name == "list_files" and not args:
                 return self._list_action(path)
-            if name == "search_code" and set(args) == {"query"}:
+            if name == "search_code" and "query" in args and set(args) <= {"query", "mode"}:
+                mode = args.get("mode", "exact")
+                if mode not in ("exact", "smart"):
+                    raise ToolHint("搜索模式 mode 仅支持 exact 或 smart。")
                 q = args["query"]
                 if (
                     isinstance(q, str)
@@ -312,10 +343,11 @@ class LocalProject:
                         tool="search_code",
                         path=path or None,
                         query=q.strip(),
-                        label="搜索代码",
-                        command=f"search_code({q.strip()!r}, path={path!r})"
-                        if path
-                        else f"search_code({q.strip()!r})",
+                        mode=mode,
+                        label="智能检索" if mode == "smart" else "搜索代码",
+                        command=f"search_code({q.strip()!r}"
+                        + (f", path={path!r}" if path else "")
+                        + (", mode='smart')" if mode == "smart" else ")"),
                     )
                 raise ToolHint("请使用 2 到 80 个普通字符搜索，或改用 list_files 查找文件。")
             raise ToolHint("请按工具说明传入相对路径 path，搜索时还需提供 query。")
@@ -377,7 +409,7 @@ class LocalProject:
     def _text(self, rel: str) -> str:
         return source_text(self._read(rel), self._key)
 
-    def find(self, query: str, path: str | None = None) -> dict:
+    def find(self, query: str, path: str | None = None, *, with_version=False) -> dict:
         needle = query.casefold()
         matches = []
         used = skipped = scanned = 0
@@ -390,7 +422,8 @@ class LocalProject:
             scanned += 1
             used += metadata[2]
             try:
-                lines = self._text(rel).splitlines()
+                text = self._text(rel)
+                lines = text.splitlines()
             except TaskFailure:
                 skipped += 1
                 continue
@@ -401,13 +434,32 @@ class LocalProject:
                     if len(numbers) == 6:
                         break
             if numbers:
-                matches.append({"path": rel, "lines": numbers})
+                hit = {"path": rel, "lines": numbers}
+                if with_version:
+                    hit["version"] = text_version(text)
+                matches.append(hit)
         return {
             "matches": matches,
             "scanned": scanned,
             "skipped": skipped,
             "limited": limited or self.limited,
         }
+
+    def search(self, op: Action) -> dict:
+        if op.mode == "smart" and self.search_index is not None:
+            result = self.search_index.search(self, op.query, op.path, check=self.check_search)
+            for item in result["matches"]:
+                if "version" in item:
+                    self._located[item["path"]] = item["version"]
+            return result
+        result = self.find(op.query, op.path)
+        if op.mode == "smart":
+            result.update(engine="exact", warning="本地索引不可用，已改用精确搜索。")
+        return result
+
+    def verify_location(self, file: str, text: str):
+        if file in self._located and self._located[file] != text_version(text):
+            raise TaskFailure("文件在检索后发生变化，请重新搜索后读取。")
 
     def document(self, file: str) -> dict:
         """The local reader can render a complete document without crossing model page limits."""
@@ -418,7 +470,9 @@ class LocalProject:
     def preview(self, op: Action) -> dict:
         if not op.file or not op.start_line or not op.end_line:
             raise TaskFailure("缺少文件或行号。")
-        return self._page(self._text(op.file), op.start_line, op.end_line)
+        text = self._text(op.file)
+        self.verify_location(op.file, text)
+        return self._page(text, op.start_line, op.end_line)
 
     @staticmethod
     def _page(text: str, start: int, end: int) -> dict:
@@ -445,18 +499,45 @@ class LocalProject:
         if op.tool == "list_files":
             result = []
             size = 0
+            clipped = False
             for rel in self._within(op.path):
                 if len(result) >= 180 or size + len(rel) > MAX_CHARS:
-                    result.append("… 文件列表已截取，可使用 search_code 按关键词定位。")
+                    clipped = True
                     break
                 result.append(rel)
                 size += len(rel) + 1
+            op.report = report(
+                op.tool,
+                lookup_target(op),
+                self.version,
+                "data" if result else "empty",
+                f"列出 {len(result)} 个文件",
+                result,
+            )
+            if clipped:
+                result.append("… 文件列表已截取，可使用 search_code 按关键词定位。")
             return "\n".join(result) or "当前范围内没有其他可用文件。"
         if op.tool == "search_code" and op.query:
-            found = self.find(op.query, op.path)
-            lines = [
-                f"{item['path']} 第 {', '.join(map(str, item['lines']))} 行" for item in found["matches"]
-            ]
+            found = self.search(op)
+            matches = found["matches"]
+            op.warning = found.get("warning")
+            smart = found.get("engine") in ("hybrid", "bm25")
+            op.report = report(
+                op.tool,
+                lookup_target(op),
+                self.version,
+                "data" if matches else "empty",
+                f"定位 {len(matches)} 个片段" if smart else f"匹配 {len(matches)} 个文件",
+                matches,
+            )
+            if smart:
+                lines = [
+                    f"{item['path']} 第 {item['start']}-{item['end']} 行 · {item['symbol'] or '模块/文本'}"
+                    for item in matches
+                ]
+                lines.append("仅供定位。请用 read_file 读取原文后再引用或修改。")
+            else:
+                lines = [f"{item['path']} 第 {', '.join(map(str, item['lines']))} 行" for item in matches]
             lines.append(
                 f"已检查 {found['scanned']} 个文件，跳过 {found['skipped']} 个。"
                 + ("搜索范围或结果已截取。" if found["limited"] else "")
@@ -464,6 +545,16 @@ class LocalProject:
             return "\n".join(lines)[:MAX_CHARS]
         if op.tool == "read_file" and op.file and op.start_line and op.end_line:
             page = self.preview(op)
+            start, end = page["start"], page["end"]
+            count = end - start + 1
+            op.report = report(
+                op.tool,
+                f"{op.file}:{start}-{end}" if count else f"{op.file}:{start}",
+                self.version,
+                "data" if count else "empty",
+                f"返回 {count} 行",
+                page["text"],
+            )
             if op.warning and page["end"] == page["total"]:
                 op.warning = None
             if page["start"] > page["total"]:
@@ -474,6 +565,10 @@ class LocalProject:
                 op.warning = f"本段返回至第 {page['end']} 行，可从第 {page['end'] + 1} 行继续。"
             return page["text"]
         raise TaskFailure("只允许在本次授权范围内进行只读操作。")
+
+
+def text_version(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def source_text(raw: bytes, key: Secrets) -> str:

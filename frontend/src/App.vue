@@ -36,7 +36,6 @@ import type {
   Catalog,
   FileTarget,
   HistoryChoice,
-  Intent,
   ModelChoice,
   NewTask,
   Policy,
@@ -74,6 +73,7 @@ const {
   active,
   error,
   busy,
+  submitting,
   loading,
   selectedFiles,
   selectFiles,
@@ -82,6 +82,7 @@ const {
   accept,
   create,
   decide,
+  decideProgress,
   cancel,
   openId,
 } = useWorkbench()
@@ -163,9 +164,8 @@ const catalogError = ref('')
 const reading = ref(false)
 let catalogId = 0
 const drafts = reactive<Record<string, string>>({})
-const modes = reactive<Record<string, Intent>>({})
 const draftKey = computed(() => openId.value || workspace.value?.id || '')
-const intent = computed(() => (workspace.value?.kind === 'local' ? modes[draftKey.value] || 'ask' : 'ask'))
+const canPropose = computed(() => workspace.value?.kind === 'local' && !!setup.value?.unified_tasks)
 const { choice, service, defaultModel, providers, pickModel, setDefault, applyCatalog, clearChoice } =
   useModels(setup, draftKey, current)
 const accessKey = computed(() =>
@@ -234,7 +234,6 @@ watch(heads, (next, old) => {
   for (const h of old)
     if (!kept.has(h.id)) {
       delete drafts[h.id]
-      delete modes[h.id]
       clearChoice(h.id)
       if (usageTask.value?.id === h.id) usageTask.value = undefined
     }
@@ -256,7 +255,11 @@ const results = computed(() => {
   })
 })
 const turns = computed(() => (current.value ? [...previous.value, current.value] : []))
-const reviewRun = computed(() => turns.value.find((run) => run.id === reviewId.value))
+const reviewRun = computed<Run | undefined>((last) => {
+  // Keep the diff mounted and locked if a stale thread needs to be reloaded.
+  if (loading.value && last?.id === reviewId.value && last.workspace_id === workspace.value?.id) return last
+  return turns.value.find((run) => run.id === reviewId.value)
+})
 const parent = computed(() =>
   current.value?.answer && current.value.status !== 'cancelled' ? current.value : previous.value.at(-1),
 )
@@ -264,6 +267,8 @@ const runLabel = computed(() => {
   const run = current.value
   if (!run || !isActive(run)) return ''
   if (streamingText.value) return '正在生成回答'
+  if (run.status === 'waiting' && run.rounds.at(-1)?.progress?.kind === 'pause')
+    return small.value ? '已暂停' : '已暂停 · 等待选择'
   if (run.status === 'running' && (run.read_grant_id || run.allow_selected || run.allow_project))
     return '分析中 · 已允许本次读取'
   return statusText[run.status]
@@ -295,8 +300,7 @@ const boxProps = computed(() => ({
   paths: pickerPaths.value,
   selectedCount: catalog.value?.files.filter((f) => includesPath(selectedFiles.value, f.path)).length || 0,
   project: workspace.value?.name || '',
-  local: workspace.value?.kind === 'local',
-  intent: intent.value,
+  canPropose: canPropose.value,
   automatic: automatic.value,
   online: online.value,
   busy: busy.value,
@@ -330,7 +334,7 @@ const retryFolder = computed(() => {
 function useRetryFolder() {
   if (!current.value || !retryFolder.value) return
   selectFiles([retryFolder.value])
-  edit(current.value.goal, current.value.intent)
+  edit(current.value.goal)
 }
 const starters = [
   {
@@ -420,18 +424,16 @@ function showReview(run: Run, button?: HTMLElement) {
   if (!canSplit.value || button?.matches(':focus-visible'))
     nextTick(() => document.querySelector<HTMLElement>('.patch-pane')?.focus({ preventScroll: true }))
 }
-watch(current, (run, prior) => {
-  if (
-    run?.patch?.status === 'pending' &&
-    prior?.id === run.id &&
-    isActive(prior) &&
-    canSplit.value &&
-    !panel.value
-  )
+function autoReview(run: Run) {
+  // Follow new proposals in an automatically opened pane, without taking over a reader's choice.
+  if (canSplit.value && !target.value && !expanded.value && !sourceButton && reviewId.value !== run.id)
     showReview(run)
+}
+watch(current, (run, prior) => {
+  if (run?.patch?.status === 'pending' && prior?.id === run.id && isActive(prior)) autoReview(run)
 })
-watch(openId, () => {
-  if (reviewId.value) closeFiles()
+watch([loading, reviewRun], ([pending, run]) => {
+  if (!pending && reviewId.value && !run) closeFiles()
 })
 function files() {
   if (!workspace.value) return
@@ -507,10 +509,10 @@ watch(
   ([isLoading, id, , draft], [wasLoading, oldId, , previousDraft]) => {
     const v = viewport.value
     if (isLoading || !v || !current.value) return
-    if (!wasLoading && id === oldId && current.value.patch && current.value.patch.status !== 'pending')
-      return
-    // Do not drag a reader back to the end, including on the final REST snapshot.
-    if (!wasLoading && id === oldId && (draft || previousDraft)) {
+    const sameRun = !wasLoading && id === oldId
+    if (sameRun && current.value.patch && current.value.patch.status !== 'pending') return
+    // Preserve a reader's position on both streamed and one-shot results.
+    if (sameRun && (draft || previousDraft || (!stickToEnd && current.value.answer))) {
       if (stickToEnd) latest()
       else trackPosition()
       return
@@ -519,15 +521,16 @@ watch(
     if (isActive(current.value) || !response || response.offsetHeight < v.clientHeight - 32) {
       v.scrollTop = v.scrollHeight
     } else {
-      // Reopening a long answer should show its first paragraph, including after a reload.
-      response.scrollIntoView({ block: 'start' })
+      // Only scroll the conversation. An expanded trace can be taller than the whole viewport.
+      const start = response.querySelector<HTMLElement>('.trace ~ .answer') ?? response
+      const inset = parseFloat(getComputedStyle(response).scrollMarginTop)
+      v.scrollTop += start.getBoundingClientRect().top - v.getBoundingClientRect().top - inset
     }
     trackPosition()
   },
   { flush: 'post' },
 )
-function edit(value: string, mode?: Intent) {
-  if (mode) modes[draftKey.value] = mode
+function edit(value: string) {
   text.value = value
   askBox.value?.focus()
 }
@@ -560,7 +563,7 @@ async function submit(allowSelected: boolean, history: HistoryChoice) {
   if (cross && history === 'same-provider') return
   if (!cross && history !== 'same-provider') return
   const data: NewTask = {
-    intent: intent.value,
+    intent: canPropose.value ? 'auto' : 'ask',
     provider: selected.provider,
     model: selected.model,
     share_history: history === 'share',
@@ -579,20 +582,14 @@ async function submit(allowSelected: boolean, history: HistoryChoice) {
   if (fingerprint !== details || !requestKey) requestKey = crypto.randomUUID()
   fingerprint = details
   const key = draftKey.value
-  if (await create({ ...data, request_id: requestKey })) {
+  const submittedId = await create({ ...data, request_id: requestKey })
+  if (submittedId) {
     requestKey = ''
     if (drafts[key] === draft) drafts[key] = ''
-    delete modes[key]
-    if (
-      data.intent === 'edit' &&
-      current.value?.patch?.status === 'pending' &&
-      current.value.goal === data.goal &&
-      canSplit.value &&
-      !panel.value
-    )
-      showReview(current.value)
+    // A late response for an identical prompt may belong to a different conversation.
+    if (current.value?.id === submittedId && current.value.patch?.status === 'pending')
+      autoReview(current.value)
     clearChoice(key)
-    if (!canSplit.value && w.id === workspace.value?.id) closeFiles()
   }
 }
 function key(e: KeyboardEvent) {
@@ -759,7 +756,7 @@ onUnmounted(() => {
             ><button class="icon" aria-label="关闭提示" @click="error = ''"><X /></button>
           </div>
           <button
-            v-if="active && active.id !== current?.id"
+            v-if="active && active.id !== current?.id && !submitting"
             class="return-running"
             @click="open(active.id)"
           >
@@ -798,7 +795,6 @@ onUnmounted(() => {
                   ref="askBox"
                   v-model="text"
                   v-bind="boxProps"
-                  @intent="modes[draftKey] = $event"
                   @scope="selectFiles"
                   @access="changeAccess"
                   @files="files"
@@ -834,6 +830,8 @@ onUnmounted(() => {
               :editable="!!workspace"
               :busy="busy || !online"
               @decide="decide"
+              @progress="decideProgress"
+              @cancel="cancel"
               @context="showContext"
               @source="showSource"
               @review="showReview"
@@ -875,7 +873,6 @@ onUnmounted(() => {
               ref="askBox"
               v-model="text"
               v-bind="boxProps"
-              @intent="modes[draftKey] = $event"
               :running-label="runLabel"
               @stop="cancel(current.id)"
               @scope="selectFiles"
@@ -893,13 +890,14 @@ onUnmounted(() => {
           :key="reviewRun.id"
           :run="reviewRun"
           :expanded="expanded"
-          :blocked="!!active || busy || !online"
+          :blocked="!!active || busy || loading || !online"
           @updated="accept"
           @close="closeFiles"
           @expand="expanded = !expanded"
         />
         <ProjectView
           v-if="target"
+          :smart-enabled="!!setup?.smart_search"
           :key="workspace?.id"
           :space="workspace"
           :selected="selectedFiles"
@@ -908,7 +906,7 @@ onUnmounted(() => {
           :error="catalogError"
           :expanded="expanded"
           :target="target"
-          :inert="busy"
+          :selection-locked="busy"
           @reading="readingSource = $event"
           @choose="selectFiles"
           @close="closeFiles"

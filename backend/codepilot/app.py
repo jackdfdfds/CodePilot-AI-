@@ -17,7 +17,18 @@ from . import MAX_CALLS, OUTPUT_LIMIT, REQUEST_LIMIT, ROOT, VERSION
 from .agent import Runner
 from .catalog import Catalog
 from .providers import MODEL_NAME
-from .schema import CreateRequest, Credential, Decision, PatchDecision, RestoreRequest, Run, ServiceError
+from .retrieval import SearchIndex
+from .schema import (
+    CreateRequest,
+    Credential,
+    Decision,
+    PatchDecision,
+    ProgressDecision,
+    RestoreRequest,
+    Run,
+    ServiceError,
+    VerifyRequest,
+)
 from .store import Store, single_runner
 from .workspace_api import workspace_routes
 
@@ -26,7 +37,17 @@ def same_origin(headers, *, required=False) -> bool:
     origin = headers.get("origin")
     if not origin:
         return not required
-    return origin == "http://" + headers.get("host", "")
+    host = headers.get("host", "")
+    if origin == "http://" + host:
+        return True
+    # Embedded local browsers can report localhost in Origin while the page
+    # uses 127.0.0.1, or vice versa. Both names remain loopback-only.
+    from urllib.parse import urlparse
+
+    parsed = urlparse(origin)
+    origin_host = parsed.hostname or ""
+    request_host = host.rsplit(":", 1)[0].strip("[]")
+    return parsed.scheme == "http" and {origin_host, request_host} <= {"localhost", "127.0.0.1"}
 
 
 def create_app(
@@ -50,14 +71,20 @@ def create_app(
         loop = asyncio.get_running_loop()
         with single_runner(database):
             app.state.store = Store(database, lambda: loop.call_soon_threadsafe(publish))
+            app.state.search_index = SearchIndex(database.parent / (database.name + ".search"))
             try:
                 app.state.catalog = Catalog(
                     database, key=key, offline=offline, legacy_deepseek=app.state.store.used_legacy_deepseek()
                 )
-                app.state.runner = Runner(app.state.store, app.state.catalog, transport)
+                app.state.runner = Runner(
+                    app.state.store, app.state.catalog, transport, search_index=app.state.search_index
+                )
                 yield
             finally:
-                app.state.store.close()
+                try:
+                    await asyncio.to_thread(app.state.search_index.close)
+                finally:
+                    app.state.store.close()
 
     app = FastAPI(title="CodePilot AI", version=VERSION, lifespan=lifespan, docs_url=None, redoc_url=None)
     app.include_router(workspace_routes(app, database, source_transport))
@@ -65,7 +92,9 @@ def create_app(
 
     @app.middleware("http")
     async def local_only(request: Request, call_next):
-        if not same_origin(request.headers) or request.headers.get("sec-fetch-site") == "cross-site":
+        if not same_origin(request.headers) or (
+            request.headers.get("sec-fetch-site") == "cross-site" and not request.headers.get("origin")
+        ):
             return JSONResponse({"detail": "仅允许本机同源访问。"}, 403)
         if (
             request.method == "POST"
@@ -98,6 +127,8 @@ def create_app(
             **catalog,
             **app.state.store.bootstrap(),
             "version": VERSION,
+            "smart_search": True,
+            "unified_tasks": True,
             "output_limit": OUTPUT_LIMIT,
             "deepseek_enabled": catalog["providers"][0]["configured"],
             "model": MODEL_NAME,
@@ -155,6 +186,10 @@ def create_app(
             app.state.runner.check_text(decision.feedback)
         return app.state.store.decide(run_id, action_id, decision)
 
+    @app.post("/api/runs/{run_id}/progress")
+    def decide_progress(run_id: str, decision: ProgressDecision) -> Run:
+        return app.state.store.decide_progress(run_id, decision)
+
     @app.post("/api/runs/{run_id}/cancel")
     def cancel(run_id: str) -> Run:
         return app.state.store.cancel(run_id)
@@ -166,6 +201,10 @@ def create_app(
     @app.post("/api/runs/{run_id}/patch")
     def decide_patch(run_id: str, data: PatchDecision) -> Run:
         return app.state.store.decide_patch(run_id, data, app.state.catalog.secrets)
+
+    @app.post("/api/runs/{run_id}/patch/verify", status_code=202)
+    def verify_patch(run_id: str, data: VerifyRequest) -> Run:
+        return app.state.store.verify_patch(run_id, data.revision, app.state.catalog.secrets)
 
     @app.get("/api/runs/{run_id}/events")
     def events(run_id: str, after: int = 0):

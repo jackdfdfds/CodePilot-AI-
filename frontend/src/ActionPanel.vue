@@ -12,6 +12,7 @@ const feedback = ref('')
 const field = ref<HTMLTextAreaElement>()
 const hint = computed(() => {
   if (props.op.tool === 'read_file') return readingRange(props.op) + '，最多 8,000 字符'
+  if (props.op.mode === 'smart') return '在本机检索，仅返回路径、符号和行号'
   return props.op.tool === 'list_files' ? '仅返回相对文件名' : '仅返回命中的路径和行号'
 })
 function toggleFeedback() {

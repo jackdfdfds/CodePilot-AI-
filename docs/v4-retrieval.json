@@ -1,0 +1,1899 @@
+{
+  "corpus_sha256": "364dae5e75720c2e6065f2d2a2e06540f89655fc5b956b7f5172bd3de0c218c5",
+  "tokens": "未测",
+  "cost": "未测",
+  "modes": {
+    "literal": {
+      "any": 0,
+      "all": 0,
+      "cold_ms": {
+        "sample": 10.45,
+        "v3": 147.07
+      },
+      "warm_ms": {
+        "p50": 52.25,
+        "p95": 73.04
+      },
+      "queries": 30,
+      "index_bytes": 0,
+      "updates": {
+        "blank": {
+          "elapsed_ms": 51.23,
+          "updated": 0,
+          "embedded": 0,
+          "scanned": 19
+        },
+        "rename": {
+          "elapsed_ms": 49.55,
+          "updated": 0,
+          "embedded": 0,
+          "scanned": 19
+        },
+        "delete": {
+          "elapsed_ms": 47.03,
+          "updated": 0,
+          "embedded": 0,
+          "scanned": 18
+        }
+      },
+      "model": null,
+      "records": [
+        {
+          "id": 1,
+          "elapsed_ms": 10.45,
+          "scanned": 2,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 2,
+          "elapsed_ms": 147.07,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 3,
+          "elapsed_ms": 49.13,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 4,
+          "elapsed_ms": 62.65,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 5,
+          "elapsed_ms": 75.39,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 6,
+          "elapsed_ms": 75.17,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 7,
+          "elapsed_ms": 70.44,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 8,
+          "elapsed_ms": 68.51,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false,
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 9,
+          "elapsed_ms": 61.49,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false,
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 10,
+          "elapsed_ms": 65.42,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "top5": [],
+          "hits": [
+            false,
+            false
+          ],
+          "any": false,
+          "all": false
+        }
+      ]
+    },
+    "bm25": {
+      "any": 4,
+      "all": 4,
+      "cold_ms": {
+        "sample": 52.2,
+        "v3": 292.7
+      },
+      "warm_ms": {
+        "p50": 66.41,
+        "p95": 95.84
+      },
+      "queries": 30,
+      "index_bytes": 458752,
+      "updates": {
+        "blank": {
+          "elapsed_ms": 68.88,
+          "updated": 1,
+          "embedded": 0,
+          "scanned": 19
+        },
+        "rename": {
+          "elapsed_ms": 72.89,
+          "updated": 2,
+          "embedded": 0,
+          "scanned": 19
+        },
+        "delete": {
+          "elapsed_ms": 81.97,
+          "updated": 1,
+          "embedded": 0,
+          "scanned": 18
+        }
+      },
+      "model": null,
+      "records": [
+        {
+          "id": 1,
+          "elapsed_ms": 52.2,
+          "engine": "bm25",
+          "warning": null,
+          "scanned": 2,
+          "skipped": 0,
+          "limited": false,
+          "updated": 2,
+          "embedded": 0,
+          "chunks": 9,
+          "top5": [],
+          "hits": [
+            false,
+            false,
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 2,
+          "elapsed_ms": 292.7,
+          "engine": "bm25",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 19,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "citations.py",
+              "symbol": "check_citations",
+              "start": 129,
+              "end": 134,
+              "version": "e0f54e9a5c28f08e975125677f7a64ca4cf9ae46089b3b2b01234181062662c4"
+            },
+            {
+              "path": "citations.py",
+              "symbol": "check_citations",
+              "start": 165,
+              "end": 177,
+              "version": "e0f54e9a5c28f08e975125677f7a64ca4cf9ae46089b3b2b01234181062662c4"
+            },
+            {
+              "path": "citations.py",
+              "symbol": "check_citations.replace",
+              "start": 136,
+              "end": 163,
+              "version": "e0f54e9a5c28f08e975125677f7a64ca4cf9ae46089b3b2b01234181062662c4"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store._check_answer",
+              "start": 136,
+              "end": 145,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "store.py",
+              "symbol": "",
+              "start": 1,
+              "end": 33,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            }
+          ],
+          "hits": [
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 3,
+          "elapsed_ms": 58.55,
+          "engine": "bm25",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "workspaces.py",
+              "symbol": "LocalProject.find",
+              "start": 388,
+              "end": 418,
+              "version": "a6a7deff1746a1dff9df838d64589d3ee45511a682ff5568ddc9b865c02b04bd"
+            },
+            {
+              "path": "workspaces.py",
+              "symbol": "LocalProject",
+              "start": 202,
+              "end": 204,
+              "version": "a6a7deff1746a1dff9df838d64589d3ee45511a682ff5568ddc9b865c02b04bd"
+            },
+            {
+              "path": "workspaces.py",
+              "symbol": "LocalProject.exclude",
+              "start": 262,
+              "end": 264,
+              "version": "a6a7deff1746a1dff9df838d64589d3ee45511a682ff5568ddc9b865c02b04bd"
+            },
+            {
+              "path": "workspaces.py",
+              "symbol": "LocalProject._text",
+              "start": 385,
+              "end": 386,
+              "version": "a6a7deff1746a1dff9df838d64589d3ee45511a682ff5568ddc9b865c02b04bd"
+            },
+            {
+              "path": "workspaces.py",
+              "symbol": "LocalProject.catalog",
+              "start": 256,
+              "end": 260,
+              "version": "a6a7deff1746a1dff9df838d64589d3ee45511a682ff5568ddc9b865c02b04bd"
+            }
+          ],
+          "hits": [
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 4,
+          "elapsed_ms": 69.47,
+          "engine": "bm25",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "context.py",
+              "symbol": "selector_config",
+              "start": 24,
+              "end": 32,
+              "version": "0b8066fff4d9cf9eb47ec1e04568383027092cb7413c3cd8f832b42c0cf833ca"
+            },
+            {
+              "path": "agent.py",
+              "symbol": "WorkbenchAgent.__init__",
+              "start": 95,
+              "end": 108,
+              "version": "e33bee5d1eb2fe4b2123af4563a74b7c796e0f713661099db1abe189d15f7920"
+            },
+            {
+              "path": "context.py",
+              "symbol": "ObservedContext.__call__",
+              "start": 59,
+              "end": 97,
+              "version": "0b8066fff4d9cf9eb47ec1e04568383027092cb7413c3cd8f832b42c0cf833ca"
+            },
+            {
+              "path": "agent.py",
+              "symbol": "",
+              "start": 1,
+              "end": 21,
+              "version": "e33bee5d1eb2fe4b2123af4563a74b7c796e0f713661099db1abe189d15f7920"
+            },
+            {
+              "path": "context.py",
+              "symbol": "ObservedContext.__init__",
+              "start": 44,
+              "end": 46,
+              "version": "0b8066fff4d9cf9eb47ec1e04568383027092cb7413c3cd8f832b42c0cf833ca"
+            }
+          ],
+          "hits": [
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 5,
+          "elapsed_ms": 78.18,
+          "engine": "bm25",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "app.py",
+              "symbol": "create_app.local_only",
+              "start": 85,
+              "end": 105,
+              "version": "f8a2b45ca7932ff50ac0be460806ab250bda4fb7488ea7cec72c336fca6b26e0"
+            },
+            {
+              "path": "workspaces.py",
+              "symbol": "LocalProject._list_action",
+              "start": 367,
+              "end": 373,
+              "version": "a6a7deff1746a1dff9df838d64589d3ee45511a682ff5568ddc9b865c02b04bd"
+            },
+            {
+              "path": "workspaces.py",
+              "symbol": "check_root",
+              "start": 109,
+              "end": 126,
+              "version": "a6a7deff1746a1dff9df838d64589d3ee45511a682ff5568ddc9b865c02b04bd"
+            },
+            {
+              "path": "providers.py",
+              "symbol": "BaseModelAdapter.reserve_call",
+              "start": 88,
+              "end": 91,
+              "version": "12b23055d729ec3e9d354c7db1741219e75db391232f1ea8fcf50cb7d98d90b3"
+            },
+            {
+              "path": "app.py",
+              "symbol": "create_app.validation_error",
+              "start": 111,
+              "end": 113,
+              "version": "f8a2b45ca7932ff50ac0be460806ab250bda4fb7488ea7cec72c336fca6b26e0"
+            }
+          ],
+          "hits": [
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 6,
+          "elapsed_ms": 89.43,
+          "engine": "bm25",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "store.py",
+              "symbol": "Store.restore_conversation",
+              "start": 290,
+              "end": 307,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store.remove_conversation",
+              "start": 260,
+              "end": 288,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "agent.py",
+              "symbol": "Runner.build_prompt",
+              "start": 232,
+              "end": 261,
+              "version": "e33bee5d1eb2fe4b2123af4563a74b7c796e0f713661099db1abe189d15f7920"
+            },
+            {
+              "path": "patch_io.py",
+              "symbol": "_check",
+              "start": 48,
+              "end": 71,
+              "version": "b6703db95eb72f13307f792d0349472ab9fa3f5be3740b1b4d230385b9e77424"
+            },
+            {
+              "path": "patches.py",
+              "symbol": "replace_seen",
+              "start": 188,
+              "end": 219,
+              "version": "70de3ab3475c612ba59f578bb7f7882ff1549b35ca4244a565f920045ec7a255"
+            }
+          ],
+          "hits": [
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 7,
+          "elapsed_ms": 92.41,
+          "engine": "bm25",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "patch_io.py",
+              "symbol": "_check",
+              "start": 48,
+              "end": 71,
+              "version": "b6703db95eb72f13307f792d0349472ab9fa3f5be3740b1b4d230385b9e77424"
+            },
+            {
+              "path": "patches.py",
+              "symbol": "",
+              "start": 1,
+              "end": 64,
+              "version": "70de3ab3475c612ba59f578bb7f7882ff1549b35ca4244a565f920045ec7a255"
+            },
+            {
+              "path": "agent.py",
+              "symbol": "WorkbenchAgent._check_progress",
+              "start": 148,
+              "end": 186,
+              "version": "e33bee5d1eb2fe4b2123af4563a74b7c796e0f713661099db1abe189d15f7920"
+            },
+            {
+              "path": "providers.py",
+              "symbol": "",
+              "start": 1,
+              "end": 45,
+              "version": "12b23055d729ec3e9d354c7db1741219e75db391232f1ea8fcf50cb7d98d90b3"
+            },
+            {
+              "path": "progress.py",
+              "symbol": "_reason",
+              "start": 59,
+              "end": 78,
+              "version": "17985c2a2d10db3350d732863c70c27eae2c87146750904bc825d854b1e77e44"
+            }
+          ],
+          "hits": [
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 8,
+          "elapsed_ms": 73.42,
+          "engine": "bm25",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "progress.py",
+              "symbol": "_reason",
+              "start": 59,
+              "end": 78,
+              "version": "17985c2a2d10db3350d732863c70c27eae2c87146750904bc825d854b1e77e44"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store.decide_progress",
+              "start": 509,
+              "end": 527,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store._patch",
+              "start": 432,
+              "end": 439,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "providers.py",
+              "symbol": "ProviderModel._parse",
+              "start": 237,
+              "end": 259,
+              "version": "12b23055d729ec3e9d354c7db1741219e75db391232f1ea8fcf50cb7d98d90b3"
+            },
+            {
+              "path": "context.py",
+              "symbol": "ObservedContext.__call__",
+              "start": 98,
+              "end": 143,
+              "version": "0b8066fff4d9cf9eb47ec1e04568383027092cb7413c3cd8f832b42c0cf833ca"
+            }
+          ],
+          "hits": [
+            false,
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 9,
+          "elapsed_ms": 93.47,
+          "engine": "bm25",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "providers.py",
+              "symbol": "",
+              "start": 1,
+              "end": 45,
+              "version": "12b23055d729ec3e9d354c7db1741219e75db391232f1ea8fcf50cb7d98d90b3"
+            },
+            {
+              "path": "context.py",
+              "symbol": "ObservedContext.__call__",
+              "start": 98,
+              "end": 143,
+              "version": "0b8066fff4d9cf9eb47ec1e04568383027092cb7413c3cd8f832b42c0cf833ca"
+            },
+            {
+              "path": "workspaces.py",
+              "symbol": "LocalProject.preview",
+              "start": 426,
+              "end": 429,
+              "version": "a6a7deff1746a1dff9df838d64589d3ee45511a682ff5568ddc9b865c02b04bd"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store.keep_interrupted_answer",
+              "start": 203,
+              "end": 213,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store.cancel",
+              "start": 535,
+              "end": 547,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            }
+          ],
+          "hits": [
+            false,
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 10,
+          "elapsed_ms": 93.13,
+          "engine": "bm25",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "providers.py",
+              "symbol": "",
+              "start": 1,
+              "end": 45,
+              "version": "12b23055d729ec3e9d354c7db1741219e75db391232f1ea8fcf50cb7d98d90b3"
+            },
+            {
+              "path": "agent.py",
+              "symbol": "WorkbenchAgent._check_progress",
+              "start": 148,
+              "end": 186,
+              "version": "e33bee5d1eb2fe4b2123af4563a74b7c796e0f713661099db1abe189d15f7920"
+            },
+            {
+              "path": "context.py",
+              "symbol": "",
+              "start": 1,
+              "end": 21,
+              "version": "0b8066fff4d9cf9eb47ec1e04568383027092cb7413c3cd8f832b42c0cf833ca"
+            },
+            {
+              "path": "patches.py",
+              "symbol": "",
+              "start": 1,
+              "end": 64,
+              "version": "70de3ab3475c612ba59f578bb7f7882ff1549b35ca4244a565f920045ec7a255"
+            },
+            {
+              "path": "workspaces.py",
+              "symbol": "check_root",
+              "start": 109,
+              "end": 126,
+              "version": "a6a7deff1746a1dff9df838d64589d3ee45511a682ff5568ddc9b865c02b04bd"
+            }
+          ],
+          "hits": [
+            false,
+            false
+          ],
+          "any": false,
+          "all": false
+        }
+      ]
+    },
+    "vector": {
+      "any": 7,
+      "all": 6,
+      "cold_ms": {
+        "sample": 2341.23,
+        "v3": 9325.51
+      },
+      "warm_ms": {
+        "p50": 76.75,
+        "p95": 99.57
+      },
+      "queries": 30,
+      "index_bytes": 2004033,
+      "updates": {
+        "blank": {
+          "elapsed_ms": 90.89,
+          "updated": 1,
+          "embedded": 0,
+          "scanned": 19
+        },
+        "rename": {
+          "elapsed_ms": 565.62,
+          "updated": 2,
+          "embedded": 11,
+          "scanned": 19
+        },
+        "delete": {
+          "elapsed_ms": 156.25,
+          "updated": 1,
+          "embedded": 0,
+          "scanned": 18
+        }
+      },
+      "model": "bge-cls-256-v1:9d5c68273b913d5965bffd3b9f41c6c557e2683ec2bd3794fbd881166e3fca6d48cea5d44424912a6fd1ea647bf4fe50b55ab8b1e5879c3275f80e339e8fae26",
+      "records": [
+        {
+          "id": 1,
+          "elapsed_ms": 2341.23,
+          "engine": "vector",
+          "warning": null,
+          "scanned": 2,
+          "skipped": 0,
+          "limited": false,
+          "updated": 2,
+          "embedded": 9,
+          "chunks": 9,
+          "top5": [
+            {
+              "path": "test_range_parser.py",
+              "symbol": "TestRangeParser.test_invalid_reverse_range",
+              "start": 16,
+              "end": 18,
+              "version": "7bd748dd9d05e01ce31cc20f2eabc97c2e585aae229417794a4e72d919e55c38"
+            },
+            {
+              "path": "test_range_parser.py",
+              "symbol": "TestRangeParser.test_inclusive_range",
+              "start": 10,
+              "end": 11,
+              "version": "7bd748dd9d05e01ce31cc20f2eabc97c2e585aae229417794a4e72d919e55c38"
+            },
+            {
+              "path": "range_parser.py",
+              "symbol": "parse_ranges",
+              "start": 4,
+              "end": 18,
+              "version": "5f0889ab7daf590360a3c776628d42d34118f4ba6074ad267ea98095bf1e8a4f"
+            },
+            {
+              "path": "test_range_parser.py",
+              "symbol": "TestRangeParser.test_single_element_range",
+              "start": 13,
+              "end": 14,
+              "version": "7bd748dd9d05e01ce31cc20f2eabc97c2e585aae229417794a4e72d919e55c38"
+            },
+            {
+              "path": "test_range_parser.py",
+              "symbol": "TestRangeParser.test_single_numbers",
+              "start": 7,
+              "end": 8,
+              "version": "7bd748dd9d05e01ce31cc20f2eabc97c2e585aae229417794a4e72d919e55c38"
+            }
+          ],
+          "hits": [
+            true,
+            true,
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 2,
+          "elapsed_ms": 9325.51,
+          "engine": "vector",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 19,
+          "embedded": 282,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "citations.py",
+              "symbol": "check_citations",
+              "start": 129,
+              "end": 134,
+              "version": "e0f54e9a5c28f08e975125677f7a64ca4cf9ae46089b3b2b01234181062662c4"
+            },
+            {
+              "path": "citations.py",
+              "symbol": "check_citations",
+              "start": 165,
+              "end": 177,
+              "version": "e0f54e9a5c28f08e975125677f7a64ca4cf9ae46089b3b2b01234181062662c4"
+            },
+            {
+              "path": "citations.py",
+              "symbol": "check_citations.replace",
+              "start": 136,
+              "end": 163,
+              "version": "e0f54e9a5c28f08e975125677f7a64ca4cf9ae46089b3b2b01234181062662c4"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store._check_answer",
+              "start": 136,
+              "end": 145,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "citations.py",
+              "symbol": "",
+              "start": 1,
+              "end": 25,
+              "version": "e0f54e9a5c28f08e975125677f7a64ca4cf9ae46089b3b2b01234181062662c4"
+            }
+          ],
+          "hits": [
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 3,
+          "elapsed_ms": 129.47,
+          "engine": "vector",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "store.py",
+              "symbol": "Store._check_answer",
+              "start": 136,
+              "end": 145,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "citations.py",
+              "symbol": "check_citations",
+              "start": 129,
+              "end": 134,
+              "version": "e0f54e9a5c28f08e975125677f7a64ca4cf9ae46089b3b2b01234181062662c4"
+            },
+            {
+              "path": "providers.py",
+              "symbol": "BaseModelAdapter.reserve_call",
+              "start": 88,
+              "end": 91,
+              "version": "12b23055d729ec3e9d354c7db1741219e75db391232f1ea8fcf50cb7d98d90b3"
+            },
+            {
+              "path": "citations.py",
+              "symbol": "sources",
+              "start": 96,
+              "end": 126,
+              "version": "e0f54e9a5c28f08e975125677f7a64ca4cf9ae46089b3b2b01234181062662c4"
+            },
+            {
+              "path": "workspaces.py",
+              "symbol": "LocalProject.find",
+              "start": 388,
+              "end": 418,
+              "version": "a6a7deff1746a1dff9df838d64589d3ee45511a682ff5568ddc9b865c02b04bd"
+            }
+          ],
+          "hits": [
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 4,
+          "elapsed_ms": 121.1,
+          "engine": "vector",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "context.py",
+              "symbol": "selector_config",
+              "start": 24,
+              "end": 32,
+              "version": "0b8066fff4d9cf9eb47ec1e04568383027092cb7413c3cd8f832b42c0cf833ca"
+            },
+            {
+              "path": "agent.py",
+              "symbol": "Runner.build_prompt",
+              "start": 232,
+              "end": 261,
+              "version": "e33bee5d1eb2fe4b2123af4563a74b7c796e0f713661099db1abe189d15f7920"
+            },
+            {
+              "path": "workspaces.py",
+              "symbol": "LocalProject.__init__",
+              "start": 206,
+              "end": 241,
+              "version": "a6a7deff1746a1dff9df838d64589d3ee45511a682ff5568ddc9b865c02b04bd"
+            },
+            {
+              "path": "tools.py",
+              "symbol": "tool_result",
+              "start": 20,
+              "end": 39,
+              "version": "c0c72ff081e83a8361cdd9766d02f9bb9f6b5675224f2d71dd26943677c7558e"
+            },
+            {
+              "path": "context.py",
+              "symbol": "ObservedContext.__init__",
+              "start": 44,
+              "end": 46,
+              "version": "0b8066fff4d9cf9eb47ec1e04568383027092cb7413c3cd8f832b42c0cf833ca"
+            }
+          ],
+          "hits": [
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 5,
+          "elapsed_ms": 96.46,
+          "engine": "vector",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "app.py",
+              "symbol": "create_app.local_only",
+              "start": 85,
+              "end": 105,
+              "version": "f8a2b45ca7932ff50ac0be460806ab250bda4fb7488ea7cec72c336fca6b26e0"
+            },
+            {
+              "path": "providers.py",
+              "symbol": "ProviderModel._request",
+              "start": 184,
+              "end": 189,
+              "version": "12b23055d729ec3e9d354c7db1741219e75db391232f1ea8fcf50cb7d98d90b3"
+            },
+            {
+              "path": "app.py",
+              "symbol": "same_origin",
+              "start": 34,
+              "end": 48,
+              "version": "f8a2b45ca7932ff50ac0be460806ab250bda4fb7488ea7cec72c336fca6b26e0"
+            },
+            {
+              "path": "catalog.py",
+              "symbol": "Catalog.public",
+              "start": 157,
+              "end": 176,
+              "version": "3c9e08b0f5f36f1f31808f0b3cfc2a61e0e86cfc1d6e1ca50a03813550090d5d"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store._patch",
+              "start": 432,
+              "end": 439,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            }
+          ],
+          "hits": [
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 6,
+          "elapsed_ms": 109.94,
+          "engine": "vector",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "store.py",
+              "symbol": "Store.remove_conversation",
+              "start": 260,
+              "end": 288,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store.restore_conversation",
+              "start": 290,
+              "end": 307,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "patches.py",
+              "symbol": "replace_seen",
+              "start": 188,
+              "end": 219,
+              "version": "70de3ab3475c612ba59f578bb7f7882ff1549b35ca4244a565f920045ec7a255"
+            },
+            {
+              "path": "app.py",
+              "symbol": "create_app.remove_conversation",
+              "start": 157,
+              "end": 159,
+              "version": "f8a2b45ca7932ff50ac0be460806ab250bda4fb7488ea7cec72c336fca6b26e0"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store.decide",
+              "start": 476,
+              "end": 507,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            }
+          ],
+          "hits": [
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 7,
+          "elapsed_ms": 109.92,
+          "engine": "vector",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "patches.py",
+              "symbol": "EditProject.preview",
+              "start": 236,
+              "end": 251,
+              "version": "70de3ab3475c612ba59f578bb7f7882ff1549b35ca4244a565f920045ec7a255"
+            },
+            {
+              "path": "patches.py",
+              "symbol": "replace_seen",
+              "start": 188,
+              "end": 219,
+              "version": "70de3ab3475c612ba59f578bb7f7882ff1549b35ca4244a565f920045ec7a255"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store._patch",
+              "start": 432,
+              "end": 439,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store._check_answer",
+              "start": 136,
+              "end": 145,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "agent.py",
+              "symbol": "Runner.build_prompt",
+              "start": 232,
+              "end": 261,
+              "version": "e33bee5d1eb2fe4b2123af4563a74b7c796e0f713661099db1abe189d15f7920"
+            }
+          ],
+          "hits": [
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 8,
+          "elapsed_ms": 97.46,
+          "engine": "vector",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "store.py",
+              "symbol": "Store.decide_progress",
+              "start": 509,
+              "end": 527,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store.__init__",
+              "start": 128,
+              "end": 134,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "providers.py",
+              "symbol": "ProviderModel._request",
+              "start": 184,
+              "end": 189,
+              "version": "12b23055d729ec3e9d354c7db1741219e75db391232f1ea8fcf50cb7d98d90b3"
+            },
+            {
+              "path": "streaming.py",
+              "symbol": "StreamInterrupted.__init__",
+              "start": 18,
+              "end": 19,
+              "version": "eb9f80cca1860957b5baee729410958b702f9808a3eb6391af31264d35c56385"
+            },
+            {
+              "path": "streaming.py",
+              "symbol": "_Preview.push",
+              "start": 53,
+              "end": 78,
+              "version": "eb9f80cca1860957b5baee729410958b702f9808a3eb6391af31264d35c56385"
+            }
+          ],
+          "hits": [
+            false,
+            false
+          ],
+          "any": false,
+          "all": false
+        },
+        {
+          "id": 9,
+          "elapsed_ms": 116.46,
+          "engine": "vector",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "providers.py",
+              "symbol": "",
+              "start": 1,
+              "end": 45,
+              "version": "12b23055d729ec3e9d354c7db1741219e75db391232f1ea8fcf50cb7d98d90b3"
+            },
+            {
+              "path": "citations.py",
+              "symbol": "check_citations",
+              "start": 129,
+              "end": 134,
+              "version": "e0f54e9a5c28f08e975125677f7a64ca4cf9ae46089b3b2b01234181062662c4"
+            },
+            {
+              "path": "patch_io.py",
+              "symbol": "review",
+              "start": 74,
+              "end": 92,
+              "version": "b6703db95eb72f13307f792d0349472ab9fa3f5be3740b1b4d230385b9e77424"
+            },
+            {
+              "path": "workspace_api.py",
+              "symbol": "workspace_routes.search",
+              "start": 115,
+              "end": 119,
+              "version": "4fb4dceeea69472abc133da899cdf5fd6a740f4badd512bd97adbc061bf6e349"
+            },
+            {
+              "path": "patches.py",
+              "symbol": "EditProject.__init__",
+              "start": 228,
+              "end": 234,
+              "version": "70de3ab3475c612ba59f578bb7f7882ff1549b35ca4244a565f920045ec7a255"
+            }
+          ],
+          "hits": [
+            false,
+            true
+          ],
+          "any": true,
+          "all": false
+        },
+        {
+          "id": 10,
+          "elapsed_ms": 125.83,
+          "engine": "vector",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "agent.py",
+              "symbol": "Runner.build_prompt",
+              "start": 232,
+              "end": 261,
+              "version": "e33bee5d1eb2fe4b2123af4563a74b7c796e0f713661099db1abe189d15f7920"
+            },
+            {
+              "path": "providers.py",
+              "symbol": "ProviderModel._request",
+              "start": 184,
+              "end": 189,
+              "version": "12b23055d729ec3e9d354c7db1741219e75db391232f1ea8fcf50cb7d98d90b3"
+            },
+            {
+              "path": "workspaces.py",
+              "symbol": "LocalProject.document",
+              "start": 420,
+              "end": 424,
+              "version": "a6a7deff1746a1dff9df838d64589d3ee45511a682ff5568ddc9b865c02b04bd"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store.__init__",
+              "start": 128,
+              "end": 134,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "workspace_api.py",
+              "symbol": "workspace_routes.preview",
+              "start": 150,
+              "end": 161,
+              "version": "4fb4dceeea69472abc133da899cdf5fd6a740f4badd512bd97adbc061bf6e349"
+            }
+          ],
+          "hits": [
+            false,
+            false
+          ],
+          "any": false,
+          "all": false
+        }
+      ]
+    },
+    "hybrid": {
+      "any": 9,
+      "all": 9,
+      "cold_ms": {
+        "sample": 2651.48,
+        "v3": 9967.31
+      },
+      "warm_ms": {
+        "p50": 86.41,
+        "p95": 128.32
+      },
+      "queries": 30,
+      "index_bytes": 2004033,
+      "updates": {
+        "blank": {
+          "elapsed_ms": 83.88,
+          "updated": 1,
+          "embedded": 0,
+          "scanned": 19
+        },
+        "rename": {
+          "elapsed_ms": 552.22,
+          "updated": 2,
+          "embedded": 11,
+          "scanned": 19
+        },
+        "delete": {
+          "elapsed_ms": 165.26,
+          "updated": 1,
+          "embedded": 0,
+          "scanned": 18
+        }
+      },
+      "model": "bge-cls-256-v1:9d5c68273b913d5965bffd3b9f41c6c557e2683ec2bd3794fbd881166e3fca6d48cea5d44424912a6fd1ea647bf4fe50b55ab8b1e5879c3275f80e339e8fae26",
+      "records": [
+        {
+          "id": 1,
+          "elapsed_ms": 2651.48,
+          "engine": "hybrid",
+          "warning": null,
+          "scanned": 2,
+          "skipped": 0,
+          "limited": false,
+          "updated": 2,
+          "embedded": 9,
+          "chunks": 9,
+          "top5": [
+            {
+              "path": "range_parser.py",
+              "symbol": "parse_ranges",
+              "start": 4,
+              "end": 18,
+              "version": "5f0889ab7daf590360a3c776628d42d34118f4ba6074ad267ea98095bf1e8a4f"
+            },
+            {
+              "path": "test_range_parser.py",
+              "symbol": "TestRangeParser.test_invalid_reverse_range",
+              "start": 16,
+              "end": 18,
+              "version": "7bd748dd9d05e01ce31cc20f2eabc97c2e585aae229417794a4e72d919e55c38"
+            },
+            {
+              "path": "test_range_parser.py",
+              "symbol": "TestRangeParser.test_inclusive_range",
+              "start": 10,
+              "end": 11,
+              "version": "7bd748dd9d05e01ce31cc20f2eabc97c2e585aae229417794a4e72d919e55c38"
+            },
+            {
+              "path": "test_range_parser.py",
+              "symbol": "TestRangeParser.test_single_element_range",
+              "start": 13,
+              "end": 14,
+              "version": "7bd748dd9d05e01ce31cc20f2eabc97c2e585aae229417794a4e72d919e55c38"
+            },
+            {
+              "path": "test_range_parser.py",
+              "symbol": "TestRangeParser.test_single_numbers",
+              "start": 7,
+              "end": 8,
+              "version": "7bd748dd9d05e01ce31cc20f2eabc97c2e585aae229417794a4e72d919e55c38"
+            }
+          ],
+          "hits": [
+            true,
+            true,
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 2,
+          "elapsed_ms": 9967.31,
+          "engine": "hybrid",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 19,
+          "embedded": 282,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "citations.py",
+              "symbol": "check_citations",
+              "start": 129,
+              "end": 134,
+              "version": "e0f54e9a5c28f08e975125677f7a64ca4cf9ae46089b3b2b01234181062662c4"
+            },
+            {
+              "path": "citations.py",
+              "symbol": "check_citations",
+              "start": 165,
+              "end": 177,
+              "version": "e0f54e9a5c28f08e975125677f7a64ca4cf9ae46089b3b2b01234181062662c4"
+            },
+            {
+              "path": "citations.py",
+              "symbol": "check_citations.replace",
+              "start": 136,
+              "end": 163,
+              "version": "e0f54e9a5c28f08e975125677f7a64ca4cf9ae46089b3b2b01234181062662c4"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store._check_answer",
+              "start": 136,
+              "end": 145,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store.get",
+              "start": 336,
+              "end": 348,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            }
+          ],
+          "hits": [
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 3,
+          "elapsed_ms": 114.57,
+          "engine": "hybrid",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "workspaces.py",
+              "symbol": "LocalProject.find",
+              "start": 388,
+              "end": 418,
+              "version": "a6a7deff1746a1dff9df838d64589d3ee45511a682ff5568ddc9b865c02b04bd"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store._check_answer",
+              "start": 136,
+              "end": 145,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "workspaces.py",
+              "symbol": "LocalProject",
+              "start": 202,
+              "end": 204,
+              "version": "a6a7deff1746a1dff9df838d64589d3ee45511a682ff5568ddc9b865c02b04bd"
+            },
+            {
+              "path": "workspaces.py",
+              "symbol": "LocalProject._text",
+              "start": 385,
+              "end": 386,
+              "version": "a6a7deff1746a1dff9df838d64589d3ee45511a682ff5568ddc9b865c02b04bd"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store.get",
+              "start": 336,
+              "end": 348,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            }
+          ],
+          "hits": [
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 4,
+          "elapsed_ms": 106.29,
+          "engine": "hybrid",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "context.py",
+              "symbol": "selector_config",
+              "start": 24,
+              "end": 32,
+              "version": "0b8066fff4d9cf9eb47ec1e04568383027092cb7413c3cd8f832b42c0cf833ca"
+            },
+            {
+              "path": "context.py",
+              "symbol": "ObservedContext.__init__",
+              "start": 44,
+              "end": 46,
+              "version": "0b8066fff4d9cf9eb47ec1e04568383027092cb7413c3cd8f832b42c0cf833ca"
+            },
+            {
+              "path": "agent.py",
+              "symbol": "Runner.build_prompt",
+              "start": 232,
+              "end": 261,
+              "version": "e33bee5d1eb2fe4b2123af4563a74b7c796e0f713661099db1abe189d15f7920"
+            },
+            {
+              "path": "agent.py",
+              "symbol": "WorkbenchAgent.__init__",
+              "start": 95,
+              "end": 108,
+              "version": "e33bee5d1eb2fe4b2123af4563a74b7c796e0f713661099db1abe189d15f7920"
+            },
+            {
+              "path": "agent.py",
+              "symbol": "Runner._start",
+              "start": 204,
+              "end": 230,
+              "version": "e33bee5d1eb2fe4b2123af4563a74b7c796e0f713661099db1abe189d15f7920"
+            }
+          ],
+          "hits": [
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 5,
+          "elapsed_ms": 94.11,
+          "engine": "hybrid",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "app.py",
+              "symbol": "create_app.local_only",
+              "start": 85,
+              "end": 105,
+              "version": "f8a2b45ca7932ff50ac0be460806ab250bda4fb7488ea7cec72c336fca6b26e0"
+            },
+            {
+              "path": "providers.py",
+              "symbol": "ProviderModel._request",
+              "start": 184,
+              "end": 189,
+              "version": "12b23055d729ec3e9d354c7db1741219e75db391232f1ea8fcf50cb7d98d90b3"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store._patch",
+              "start": 432,
+              "end": 439,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "app.py",
+              "symbol": "same_origin",
+              "start": 34,
+              "end": 48,
+              "version": "f8a2b45ca7932ff50ac0be460806ab250bda4fb7488ea7cec72c336fca6b26e0"
+            },
+            {
+              "path": "providers.py",
+              "symbol": "ProviderModel.query",
+              "start": 127,
+              "end": 128,
+              "version": "12b23055d729ec3e9d354c7db1741219e75db391232f1ea8fcf50cb7d98d90b3"
+            }
+          ],
+          "hits": [
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 6,
+          "elapsed_ms": 98.02,
+          "engine": "hybrid",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "store.py",
+              "symbol": "Store.restore_conversation",
+              "start": 290,
+              "end": 307,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store.remove_conversation",
+              "start": 260,
+              "end": 288,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "patches.py",
+              "symbol": "replace_seen",
+              "start": 188,
+              "end": 219,
+              "version": "70de3ab3475c612ba59f578bb7f7882ff1549b35ca4244a565f920045ec7a255"
+            },
+            {
+              "path": "agent.py",
+              "symbol": "Runner.start",
+              "start": 199,
+              "end": 202,
+              "version": "e33bee5d1eb2fe4b2123af4563a74b7c796e0f713661099db1abe189d15f7920"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store.history",
+              "start": 241,
+              "end": 247,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            }
+          ],
+          "hits": [
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 7,
+          "elapsed_ms": 109.32,
+          "engine": "hybrid",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "patch_io.py",
+              "symbol": "_check",
+              "start": 48,
+              "end": 71,
+              "version": "b6703db95eb72f13307f792d0349472ab9fa3f5be3740b1b4d230385b9e77424"
+            },
+            {
+              "path": "patches.py",
+              "symbol": "replace_seen",
+              "start": 188,
+              "end": 219,
+              "version": "70de3ab3475c612ba59f578bb7f7882ff1549b35ca4244a565f920045ec7a255"
+            },
+            {
+              "path": "patches.py",
+              "symbol": "EditProject.preview",
+              "start": 236,
+              "end": 251,
+              "version": "70de3ab3475c612ba59f578bb7f7882ff1549b35ca4244a565f920045ec7a255"
+            },
+            {
+              "path": "workspaces.py",
+              "symbol": "source_text",
+              "start": 517,
+              "end": 524,
+              "version": "a6a7deff1746a1dff9df838d64589d3ee45511a682ff5568ddc9b865c02b04bd"
+            },
+            {
+              "path": "workspaces.py",
+              "symbol": "checked_bytes",
+              "start": 133,
+              "end": 161,
+              "version": "a6a7deff1746a1dff9df838d64589d3ee45511a682ff5568ddc9b865c02b04bd"
+            }
+          ],
+          "hits": [
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 8,
+          "elapsed_ms": 115.23,
+          "engine": "hybrid",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "store.py",
+              "symbol": "Store.decide_progress",
+              "start": 509,
+              "end": 527,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "progress.py",
+              "symbol": "_reason",
+              "start": 59,
+              "end": 78,
+              "version": "17985c2a2d10db3350d732863c70c27eae2c87146750904bc825d854b1e77e44"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store.__init__",
+              "start": 128,
+              "end": 134,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "progress.py",
+              "symbol": "ProgressTracker.check",
+              "start": 88,
+              "end": 115,
+              "version": "17985c2a2d10db3350d732863c70c27eae2c87146750904bc825d854b1e77e44"
+            },
+            {
+              "path": "agent.py",
+              "symbol": "WorkbenchAgent._check_progress",
+              "start": 148,
+              "end": 186,
+              "version": "e33bee5d1eb2fe4b2123af4563a74b7c796e0f713661099db1abe189d15f7920"
+            }
+          ],
+          "hits": [
+            true,
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 9,
+          "elapsed_ms": 119.58,
+          "engine": "hybrid",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "providers.py",
+              "symbol": "",
+              "start": 1,
+              "end": 45,
+              "version": "12b23055d729ec3e9d354c7db1741219e75db391232f1ea8fcf50cb7d98d90b3"
+            },
+            {
+              "path": "context.py",
+              "symbol": "ObservedContext.__call__",
+              "start": 98,
+              "end": 143,
+              "version": "0b8066fff4d9cf9eb47ec1e04568383027092cb7413c3cd8f832b42c0cf833ca"
+            },
+            {
+              "path": "citations.py",
+              "symbol": "check_citations",
+              "start": 129,
+              "end": 134,
+              "version": "e0f54e9a5c28f08e975125677f7a64ca4cf9ae46089b3b2b01234181062662c4"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store._check_answer",
+              "start": 136,
+              "end": 145,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            },
+            {
+              "path": "store.py",
+              "symbol": "Store._save",
+              "start": 147,
+              "end": 187,
+              "version": "6de5a9b3c72d0da391218182ba0f9127d1d88c42104534137706d2a37ec727cc"
+            }
+          ],
+          "hits": [
+            true,
+            true
+          ],
+          "any": true,
+          "all": true
+        },
+        {
+          "id": 10,
+          "elapsed_ms": 113.99,
+          "engine": "hybrid",
+          "warning": null,
+          "scanned": 19,
+          "skipped": 0,
+          "limited": false,
+          "updated": 0,
+          "embedded": 0,
+          "chunks": 282,
+          "top5": [
+            {
+              "path": "agent.py",
+              "symbol": "Runner.build_prompt",
+              "start": 232,
+              "end": 261,
+              "version": "e33bee5d1eb2fe4b2123af4563a74b7c796e0f713661099db1abe189d15f7920"
+            },
+            {
+              "path": "providers.py",
+              "symbol": "",
+              "start": 1,
+              "end": 45,
+              "version": "12b23055d729ec3e9d354c7db1741219e75db391232f1ea8fcf50cb7d98d90b3"
+            },
+            {
+              "path": "agent.py",
+              "symbol": "WorkbenchAgent._check_progress",
+              "start": 148,
+              "end": 186,
+              "version": "e33bee5d1eb2fe4b2123af4563a74b7c796e0f713661099db1abe189d15f7920"
+            },
+            {
+              "path": "agent.py",
+              "symbol": "Runner._start",
+              "start": 204,
+              "end": 230,
+              "version": "e33bee5d1eb2fe4b2123af4563a74b7c796e0f713661099db1abe189d15f7920"
+            },
+            {
+              "path": "agent.py",
+              "symbol": "WorkbenchAgent.execute_actions",
+              "start": 110,
+              "end": 146,
+              "version": "e33bee5d1eb2fe4b2123af4563a74b7c796e0f713661099db1abe189d15f7920"
+            }
+          ],
+          "hits": [
+            false,
+            false
+          ],
+          "any": false,
+          "all": false
+        }
+      ]
+    }
+  },
+  "python": "3.10.0",
+  "sqlite": "3.35.5",
+  "packages": {
+    "tree-sitter": "0.25.2",
+    "tree-sitter-python": "0.25.0",
+    "numpy": "2.2.6",
+    "qdrant-client": "1.17.1",
+    "onnxruntime": "1.23.2",
+    "tokenizers": "0.22.2"
+  }
+}

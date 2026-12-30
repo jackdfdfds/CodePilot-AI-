@@ -1,0 +1,137 @@
+{
+  "provider": "deepseek-flash",
+  "estimate_basis": "bench.deepseek_usage peak",
+  "cost_cny": "0.02488448",
+  "calls": 6,
+  "turns": [
+    {
+      "case": "explain",
+      "status": "completed",
+      "exit": "Answered",
+      "requested": "Answered",
+      "calls": 2,
+      "tools": [
+        "read_file"
+      ],
+      "patch": null,
+      "unchanged": true,
+      "text_present": true
+    },
+    {
+      "case": "implement",
+      "status": "completed",
+      "exit": "Proposed",
+      "requested": "Proposed",
+      "calls": 2,
+      "tools": [
+        "read_file",
+        "propose_patch"
+      ],
+      "patch": "pending",
+      "unchanged": true,
+      "text_present": true,
+      "expected_ast": true
+    },
+    {
+      "case": "explain_again",
+      "status": "completed",
+      "exit": "Answered",
+      "requested": "Answered",
+      "calls": 2,
+      "tools": [
+        "read_file"
+      ],
+      "patch": null,
+      "unchanged": true,
+      "text_present": true
+    }
+  ],
+  "usage": [
+    {
+      "at": "2026-12-29T07:38:45+00:00",
+      "elapsed_ms": 3688,
+      "model": "deepseek-flash",
+      "prompt": 1306,
+      "completion": 39,
+      "hit": 0,
+      "miss": 1306,
+      "cost_cny": "0.00292400",
+      "streamed": true,
+      "finish": "tool_calls",
+      "returned_tools": [
+        "read_file"
+      ]
+    },
+    {
+      "at": "2026-12-29T07:38:48+00:00",
+      "elapsed_ms": 4125,
+      "model": "deepseek-flash",
+      "prompt": 1572,
+      "completion": 305,
+      "hit": 0,
+      "miss": 1572,
+      "cost_cny": "0.00558400",
+      "streamed": true,
+      "finish": "stop",
+      "returned_tools": []
+    },
+    {
+      "at": "2026-12-29T07:38:53+00:00",
+      "elapsed_ms": 3937,
+      "model": "deepseek-flash",
+      "prompt": 1652,
+      "completion": 39,
+      "hit": 128,
+      "miss": 1524,
+      "cost_cny": "0.00336512",
+      "streamed": true,
+      "finish": "tool_calls",
+      "returned_tools": [
+        "read_file"
+      ]
+    },
+    {
+      "at": "2026-12-29T07:38:57+00:00",
+      "elapsed_ms": 3640,
+      "model": "deepseek-flash",
+      "prompt": 1918,
+      "completion": 172,
+      "hit": 128,
+      "miss": 1790,
+      "cost_cny": "0.00496112",
+      "streamed": true,
+      "finish": "tool_calls",
+      "returned_tools": [
+        "propose_patch"
+      ]
+    },
+    {
+      "at": "2026-12-29T07:39:00+00:00",
+      "elapsed_ms": 3281,
+      "model": "deepseek-flash",
+      "prompt": 1389,
+      "completion": 39,
+      "hit": 128,
+      "miss": 1261,
+      "cost_cny": "0.00283912",
+      "streamed": true,
+      "finish": "tool_calls",
+      "returned_tools": [
+        "read_file"
+      ]
+    },
+    {
+      "at": "2026-12-29T07:39:03+00:00",
+      "elapsed_ms": 4328,
+      "model": "deepseek-flash",
+      "prompt": 1655,
+      "completion": 269,
+      "hit": 128,
+      "miss": 1527,
+      "cost_cny": "0.00521112",
+      "streamed": true,
+      "finish": "stop",
+      "returned_tools": []
+    }
+  ]
+}

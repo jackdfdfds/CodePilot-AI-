@@ -1,0 +1,136 @@
+{
+  "analysis": [
+    [
+      {
+        "operation": "list_files",
+        "target": ".",
+        "version": "base",
+        "outcome": "data",
+        "summary": "有清单",
+        "fingerprint": "6b86b273ff34fce19d6b804e"
+      }
+    ],
+    [
+      {
+        "operation": "read_file",
+        "target": "range_parser.py",
+        "version": "base",
+        "outcome": "data",
+        "summary": "已读取文件",
+        "fingerprint": "d4735e3a265e16eee03f5971"
+      },
+      {
+        "operation": "read_file",
+        "target": "test_range_parser.py",
+        "version": "base",
+        "outcome": "data",
+        "summary": "已读取文件",
+        "fingerprint": "4e07408562bedb8b60ce05c1"
+      }
+    ],
+    [
+      {
+        "operation": "run_tests",
+        "target": "unittest",
+        "version": "base",
+        "outcome": "error",
+        "summary": "测试退出码 1",
+        "fingerprint": "8e47f0a182d4ecfb0f376784"
+      }
+    ],
+    [
+      {
+        "operation": "list_files",
+        "target": ".",
+        "version": "base",
+        "outcome": "empty",
+        "summary": "无输出",
+        "fingerprint": "5feceb66ffc86f38d952786c"
+      }
+    ],
+    [
+      {
+        "operation": "list_files",
+        "target": ".",
+        "version": "base",
+        "outcome": "data",
+        "summary": "有清单",
+        "fingerprint": "ef2d127de37b942baad06145"
+      }
+    ],
+    [
+      {
+        "operation": "list_files",
+        "target": ".",
+        "version": "base",
+        "outcome": "empty",
+        "summary": "无输出",
+        "fingerprint": "5feceb66ffc86f38d952786c"
+      }
+    ],
+    [
+      {
+        "operation": "list_files",
+        "target": ".",
+        "version": "base",
+        "outcome": "empty",
+        "summary": "无输出",
+        "fingerprint": "5feceb66ffc86f38d952786c"
+      }
+    ],
+    [
+      {
+        "operation": "list_files",
+        "target": ".",
+        "version": "base",
+        "outcome": "data",
+        "summary": "有清单",
+        "fingerprint": "e7f6c011776e8db7cd330b54"
+      }
+    ]
+  ],
+  "repair": [
+    [
+      {
+        "operation": "run_tests",
+        "target": "test_range_parser.py",
+        "version": "base",
+        "outcome": "error",
+        "summary": "测试退出码 1",
+        "fingerprint": "066e97f072ac2734f3c947d1"
+      }
+    ],
+    [
+      {
+        "operation": "read_file",
+        "target": "range_parser.py",
+        "version": "base",
+        "outcome": "data",
+        "summary": "已读取文件",
+        "fingerprint": "d4735e3a265e16eee03f5971"
+      }
+    ],
+    [],
+    [
+      {
+        "operation": "propose_patch",
+        "target": "range_parser.py",
+        "version": "edited",
+        "outcome": "changed",
+        "summary": "已修改工作副本",
+        "fingerprint": "12ae32cb1ec02d01eda3581b"
+      }
+    ],
+    [
+      {
+        "operation": "run_tests",
+        "target": "test_range_parser.py",
+        "version": "edited",
+        "outcome": "data",
+        "summary": "测试退出码 0",
+        "fingerprint": "42aa1951c73d97b15e7bc6b4"
+      }
+    ],
+    []
+  ]
+}

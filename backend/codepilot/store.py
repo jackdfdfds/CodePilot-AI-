@@ -12,20 +12,25 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .catalog import Secrets
+from .citations import check_citations
 from .patch_io import review, write_patch
-from .patches import Patch
+from .patches import Patch, is_acceptance
+from .progress import unsuccessful
 from .schema import (
     ACTIVE,
     CreateRequest,
     Decision,
     PatchDecision,
+    ProgressDecision,
     Run,
     RunHead,
     ServiceError,
+    Verification,
     Workspace,
     uid,
     utcnow,
 )
+from .verification import CHANGED, stale, verify
 
 UNDO_SECONDS = 12
 
@@ -60,6 +65,9 @@ def interrupt(run: Run, *, failure: str | None = None) -> None:
     for step in run.rounds:
         for action in step.actions:
             if action.status in {"queued", "waiting", "approved"}:
+                if failure and action.status == "approved":
+                    action.warning = failure
+                    action.report = unsuccessful(action, run.snapshot_version)
                 action.status = "skipped" if failure else "cancelled"
 
 
@@ -69,6 +77,7 @@ class Store:
         self._publish = publish
         self.history_version = 0
         self._closed = False
+        self._verifying: str | None = None
         self._live: LiveAnswer | None = None
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path, check_same_thread=False, timeout=5)
@@ -126,6 +135,24 @@ class Store:
                 run = Run.model_validate_json(row[0])
                 interrupt(run, failure="上次服务已退出，未完成的动作不会自动重试。请新建任务。")
                 self._save(run, "run.interrupted")
+            for row in self.db.execute(
+                """SELECT document FROM runs WHERE json_extract(document,'$.verification.status')='running'"""
+            ).fetchall():
+                run = Run.model_validate_json(row[0])
+                run.verification.status = "unverified"
+                run.verification.message = "验证期间服务退出，请重新验证。"
+                self._save(run, "verification.interrupted")
+
+    def _check_answer(self, run: Run, patch: Patch | None = None):
+        if not run.answer or run.unverified_citations is not None:
+            return
+        # A legacy answer may have a saved patch but no citation metadata.
+        # Project it using the original snapshots, without opening today's files.
+        if run.patch and not patch:
+            saved = self.db.execute("SELECT document FROM patches WHERE run_id=?", (run.id,)).fetchone()
+            if saved:
+                patch = Patch.model_validate_json(saved[0])
+        run.answer, run.unverified_citations = check_citations(run.answer, run.rounds, patch)
 
     def _save(
         self,
@@ -137,6 +164,7 @@ class Store:
         patch: Patch | None = None,
     ):
         """Caller holds the condition lock. No database transaction spans user input or an API request."""
+        self._check_answer(run, patch)
         run.revision += 1
         with self.db:
             self.db.execute(
@@ -252,7 +280,7 @@ class Store:
             # Walk up only the branch that disappears from the sidebar. Other leaves
             # still refer to their common ancestors, including the original question.
             while True:
-                if turn.status in ACTIVE:
+                if turn.status in ACTIVE or self._verifying == turn.id:
                     raise ServiceError("请先停止正在进行的对话。")
                 ids.append(turn.id)
                 parent = heads.get(turn.parent_id)
@@ -325,7 +353,9 @@ class Store:
             ).fetchone()
             if row is None:
                 raise ServiceError("未找到这条任务记录。", 404)
-            return Run.model_validate_json(row[0])
+            run = Run.model_validate_json(row[0])
+            self._check_answer(run)
+            return run
 
     def used_legacy_deepseek(self) -> bool:
         with self.changed:
@@ -338,7 +368,7 @@ class Store:
 
     def active(self) -> bool:
         with self.changed:
-            return bool(
+            return self._verifying is not None or bool(
                 self.db.execute("SELECT 1 FROM runs WHERE status IN ('running','waiting')").fetchone()
             )
 
@@ -411,7 +441,7 @@ class Store:
 
     def _patch(self, run: Run) -> tuple[Patch, Path]:
         row = self.db.execute("SELECT document FROM patches WHERE run_id=?", (run.id,)).fetchone()
-        if not row or not run.patch or run.intent != "edit" or run.status != "completed":
+        if not row or not run.patch or run.intent not in ("edit", "auto") or run.status != "completed":
             raise ServiceError("这条任务没有可审查的变更。", 404)
         workspace, root = self.workspace(run.workspace_id)
         if workspace.kind != "local":
@@ -422,7 +452,80 @@ class Store:
         with self.changed:
             run = self.get(run_id)
             patch, root = self._patch(run)
-            return review(run, patch, root, secrets)
+        detail = review(run, patch, root, secrets)
+        detail["can_verify"] = True
+        detail["verification_stale"] = bool(
+            run.patch.status == "pending"
+            and run.verification
+            and run.verification.status in {"passed", "failed"}
+            and stale(run, patch, root, secrets)
+        )
+        return detail
+
+    def verify_patch(self, run_id: str, revision: int, secrets: Secrets) -> Run:
+        with self.changed:
+            run = self.get(run_id)
+            patch, root = self._patch(run)
+            if run.revision != revision or run.patch.status != "pending":
+                raise ServiceError("只能验证当前版本的待审查补丁，请重新比较。")
+            if self.active():
+                raise ServiceError("已有任务或验证在运行，请等待结束。")
+            if any(f["conflict"] for f in review(run, patch, root, secrets)["files"]):
+                raise ServiceError(CHANGED)
+            run.verification = Verification()
+            self._save(run, "verification.started")
+            self._verifying = run.id
+            worker = threading.Thread(
+                target=self._verify,
+                args=(run.model_copy(deep=True), patch, root, secrets),
+                name=f"verify-{run.id[:8]}",
+                daemon=True,
+            )
+            try:
+                worker.start()
+            except RuntimeError:
+                self._verifying = None
+                run.verification = Verification(status="unverified", message="无法启动验证任务。")
+                self._save(run, "verification.interrupted")
+            return run
+
+    def _verify(self, run: Run, patch: Patch, root: Path, secrets: Secrets):
+        # Never hold the database lock while Docker runs. Progress uses the regular
+        # revision/event stream so a refresh or a second tab cannot start another check.
+        def publish(result: Verification):
+            with self.changed:
+                if self._closed:
+                    raise Stopped
+                current = self.get(run.id)
+                if self._verifying != run.id or current.revision != run.revision:
+                    raise Stopped
+                current.verification = result
+                self._save(
+                    current, "verification." + ("progress" if result.status == "running" else result.status)
+                )
+                run.revision = current.revision
+
+        try:
+            try:
+                result = verify(run, patch, root, secrets, publish)
+            except Stopped:
+                return
+            except Exception as exc:
+                logging.error("Verification %s: %s", run.id, type(exc).__name__)
+                result = Verification(status="unverified", message="验证未完成，请检查本机环境后重试。")
+            try:
+                publish(result)
+            except sqlite3.Error:
+                # If a transient commit failed, never advertise an unsaved pass.
+                publish(Verification(status="unverified", message="保存验证结果失败，请重新验证。"))
+        except Stopped:
+            return
+        except sqlite3.Error:
+            logging.error("Could not persist verification for %s", run.id)
+        finally:
+            with self.changed:
+                if self._verifying == run.id:
+                    self._verifying = None
 
     def decide_patch(self, run_id: str, decision: PatchDecision, secrets: Secrets) -> Run:
         # Serialise approval with other tabs, task creation and conversation removal.
@@ -441,6 +544,18 @@ class Store:
                 raise ServiceError("变更已处理或版本已更新，请重新比较。")
             if self.active():
                 raise ServiceError("请等待当前任务结束再处理变更。")
+            if decision.action == "apply" and any(is_acceptance(f.path) for f in patch.files):
+                raise ServiceError("旧补丁包含独立验收目录，无法应用。请丢弃后重新生成。")
+            if (
+                decision.action == "apply"
+                and run.verification
+                and run.verification.status in {"passed", "failed"}
+                and stale(run, patch, root, secrets)
+            ):
+                run.verification.status = "unverified"
+                run.verification.message = CHANGED
+                self._save(run, "verification.stale")
+                raise ServiceError(CHANGED)
             run.patch.status = new
             run.patch.updated_at = utcnow()
             try:
@@ -476,12 +591,34 @@ class Store:
             run.status = "running"
             op.status = "approved" if decision.allow else "rejected"
             op.feedback = None if decision.allow else decision.feedback.strip()
+            if not decision.allow:
+                op.report = unsuccessful(op, run.snapshot_version)
             if decision.allow_for_run:
                 run.read_grant_id = action_id
                 op.scoped = True
                 self._save(run, "action.granted_for_run", action_id)
             else:
                 self._save(run, "action." + op.status, action_id)
+            return run
+
+    def decide_progress(self, run_id: str, decision: ProgressDecision) -> Run:
+        """Bind each choice to one specific pause, never to a file approval."""
+        with self.changed:
+            run = self.get(run_id)
+            step = next((s for s in run.rounds if s.number == decision.round_number), None)
+            if not step or not step.progress or step.progress.kind != "pause":
+                raise ServiceError("当前没有这次暂停，请查看最新进度。")
+            notice = step.progress
+            if notice.choice == decision.choice:
+                return run
+            if notice.choice or run.status != "waiting" or step is not run.rounds[-1] or run.pending():
+                raise ServiceError("这次暂停已处理或任务已停止。")
+            left = run.max_calls - step.number
+            if left <= 0 or (decision.choice == "continue" and left == 1 and run.intent == "ask"):
+                raise ServiceError("剩余请求仅够直接回答，不能继续查找。")
+            notice.choice = decision.choice
+            run.status = "running"
+            self._save(run, "progress.answered" if decision.choice == "answer" else "progress.continued")
             return run
 
     def wait_for_decision(self, run_id: str) -> None:

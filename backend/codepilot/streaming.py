@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterator
 import httpx
 
 from .catalog import Target, sensitive
-from .tools import TaskFailure
+from .tools import LOOKUP_LIMIT, TaskFailure
 
 # Only public text is sent. An empty string checks for cancellation, None withdraws
 # an introductory sentence if the model subsequently decides to use a tool.
@@ -78,10 +78,10 @@ class _Preview:
         self.publish(buf[:end])
 
 
-def _tool_fragments(calls: dict, parts: list):
+def _tool_fragments(calls: dict, parts: list, limit: int):
     for ordinal, part in enumerate(parts):
         index = part.get("index", ordinal)
-        if type(index) is not int or not 0 <= index < 3 or part.get("type") not in (None, "function"):
+        if type(index) is not int or not 0 <= index < limit or part.get("type") not in (None, "function"):
             raise TaskFailure("工具调用格式无效。")
         call = calls.setdefault(
             index, {"id": "", "type": "function", "function": {"name": "", "arguments": ""}}
@@ -96,7 +96,7 @@ def _tool_fragments(calls: dict, parts: list):
                 call["function"][key] += fn[key]
 
 
-def _chat(events: Iterator[dict], preview: _Preview, *, kimi: bool) -> dict:
+def _chat(events: Iterator[dict], preview: _Preview, *, kimi: bool, limit: int) -> dict:
     texts, reasoning = [], []
     calls = {}
     usage = {}
@@ -117,13 +117,15 @@ def _chat(events: Iterator[dict], preview: _Preview, *, kimi: bool) -> dict:
             raise TaskFailure("模型服务未返回可展示的内容，请调整问题后重试。")
         parts = delta.get("tool_calls") or []
         if parts:
-            _tool_fragments(calls, parts)
+            _tool_fragments(calls, parts, limit)
         if kimi and delta.get("reasoning_content"):
             # Kimi requires this on the next API call for tool turns only.
             reasoning.append(delta["reasoning_content"])
         text = delta.get("content") or ""
         texts.append(text)
         preview.push(text, tool=bool(calls))
+    if calls and max(calls) + 1 != len(calls):
+        raise TaskFailure("工具调用格式无效。")
     if not reason:
         raise StreamInterrupted
     reply = {"role": "assistant", "content": "".join(texts)}
@@ -182,12 +184,14 @@ def _claude(events: Iterator[dict], preview: _Preview) -> dict:
     raise StreamInterrupted
 
 
-def read_stream(response: httpx.Response, target: Target, publish: Publish | None) -> dict:
+def read_stream(
+    response: httpx.Response, target: Target, publish: Publish | None, *, limit: int = LOOKUP_LIMIT
+) -> dict:
     events = _events(response)
     preview = _Preview(target, publish)
     try:
         if target.provider.id == "anthropic":
             return _claude(events, preview)
-        return _chat(events, preview, kimi=target.provider.id == "kimi")
+        return _chat(events, preview, kimi=target.provider.id == "kimi", limit=limit)
     except httpx.HTTPError as exc:
         raise StreamInterrupted from exc

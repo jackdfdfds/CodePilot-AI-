@@ -1,0 +1,266 @@
+{
+  "corpus_sha256": "92ba175f0ec2bebbbede2b729b146ddb05679beecfe4855f8c0dad9e1e2141d8",
+  "cases": {
+    "invoice": {
+      "original": {
+        "total": 8,
+        "passed": 2,
+        "failed": 6,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 1
+      },
+      "partial": {
+        "total": 8,
+        "passed": 5,
+        "failed": 3,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 2
+      },
+      "reference": {
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 5
+      }
+    },
+    "utc-days": {
+      "original": {
+        "total": 8,
+        "passed": 1,
+        "failed": 7,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 0
+      },
+      "partial": {
+        "total": 8,
+        "passed": 5,
+        "failed": 3,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 2
+      },
+      "reference": {
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 5
+      }
+    },
+    "orders": {
+      "original": {
+        "total": 8,
+        "passed": 1,
+        "failed": 7,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 0
+      },
+      "partial": {
+        "total": 8,
+        "passed": 6,
+        "failed": 2,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 3
+      },
+      "reference": {
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 5
+      }
+    },
+    "build-plan": {
+      "original": {
+        "total": 8,
+        "passed": 3,
+        "failed": 5,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 1
+      },
+      "partial": {
+        "total": 8,
+        "passed": 5,
+        "failed": 3,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 2
+      },
+      "reference": {
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 5
+      }
+    },
+    "cursor": {
+      "original": {
+        "total": 8,
+        "passed": 3,
+        "failed": 5,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 1
+      },
+      "partial": {
+        "total": 8,
+        "passed": 5,
+        "failed": 3,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 2
+      },
+      "reference": {
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 5
+      }
+    },
+    "csv": {
+      "original": {
+        "total": 8,
+        "passed": 2,
+        "failed": 6,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 0
+      },
+      "partial": {
+        "total": 8,
+        "passed": 5,
+        "failed": 3,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 2
+      },
+      "reference": {
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 5
+      }
+    },
+    "routes": {
+      "original": {
+        "total": 8,
+        "passed": 2,
+        "failed": 6,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 1
+      },
+      "partial": {
+        "total": 8,
+        "passed": 5,
+        "failed": 3,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 2
+      },
+      "reference": {
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 5
+      }
+    },
+    "slots": {
+      "original": {
+        "total": 8,
+        "passed": 2,
+        "failed": 6,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 0
+      },
+      "partial": {
+        "total": 8,
+        "passed": 4,
+        "failed": 4,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 1
+      },
+      "reference": {
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 5
+      }
+    },
+    "ttl-lru": {
+      "original": {
+        "total": 8,
+        "passed": 4,
+        "failed": 4,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 2
+      },
+      "partial": {
+        "total": 8,
+        "passed": 6,
+        "failed": 2,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 3
+      },
+      "reference": {
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 5
+      }
+    },
+    "leaderboard": {
+      "original": {
+        "total": 8,
+        "passed": 1,
+        "failed": 7,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 0
+      },
+      "partial": {
+        "total": 8,
+        "passed": 4,
+        "failed": 4,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 1
+      },
+      "reference": {
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "skipped": 0,
+        "acceptance": 5,
+        "acceptance_passed": 5
+      }
+    }
+  },
+  "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76"
+}

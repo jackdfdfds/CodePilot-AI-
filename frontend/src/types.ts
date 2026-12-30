@@ -1,6 +1,21 @@
 export type Status = 'running' | 'waiting' | 'completed' | 'cancelled' | 'failed' | 'incomplete'
 export type Tool = 'list_files' | 'read_file' | 'search_code' | 'propose_patch'
-export type Intent = 'ask' | 'edit'
+export type ProgressChoice = 'answer' | 'continue'
+export interface ToolReport {
+  operation: Tool | 'view_diff' | 'run_tests'
+  target: string
+  version: string
+  outcome: 'data' | 'empty' | 'error' | 'denied' | 'changed'
+  summary: string
+  fingerprint: string
+}
+export interface ProgressNotice {
+  kind: 'warning' | 'pause' | 'recovered'
+  count: number
+  message: string
+  choice: ProgressChoice | null
+}
+export type Intent = 'ask' | 'edit' | 'auto'
 export type PatchAction = 'apply' | 'discard' | 'revert'
 export interface PatchInfo {
   status: 'pending' | 'applied' | 'discarded' | 'reverted'
@@ -19,7 +34,32 @@ export interface PatchFile {
   risks: string[]
   conflict: { reason: string; current?: string | null } | null
 }
+export interface TestCounts {
+  total: number
+  passed: number
+  failed: number
+  skipped: number
+  acceptance: number
+  acceptance_passed: number
+}
+export interface Verification {
+  status: 'running' | 'passed' | 'failed' | 'unverified'
+  message: string
+  started_at: string
+  elapsed_ms: number
+  image: string
+  snapshot: string
+  frozen_changes: number
+  before: TestCounts | null
+  after: TestCounts | null
+  fixed: number
+  regressions: number
+  failures: string[]
+}
 export interface PatchDetail {
+  can_verify?: boolean
+  verification_stale?: boolean
+  report?: ToolReport
   run_id: string
   revision: number
   patch: PatchInfo
@@ -52,8 +92,19 @@ export interface Catalog {
   files: { path: string; size: number }[]
   limited: boolean
 }
+export type SearchMode = 'exact' | 'smart'
+export interface LocatedChunk {
+  path: string
+  symbol: string
+  start: number
+  end: number
+  version: string
+}
+type Match = { path: string; lines: number[]; version?: string } | LocatedChunk
 export interface SearchResult {
-  matches: { path: string; lines: number[] }[]
+  matches: Match[]
+  engine?: 'exact' | 'bm25' | 'hybrid'
+  warning?: string
   limited: boolean
   skipped: number
   scanned: number
@@ -67,13 +118,23 @@ export interface Preview {
 }
 export interface FileTarget {
   path: string
+  version?: string
+  preferSnapshot?: boolean
   line?: number
   endLine?: number
   op?: Action
   anchor?: string
   scroll?: number
 }
+export interface ReaderPosition {
+  line?: number
+  endLine?: number
+  // Only used for free scrolling. It must never become a new highlight.
+  scrollLine?: number
+}
 export interface Action {
+  mode?: SearchMode
+  report?: ToolReport | null
   scoped: boolean
   path: string | null
   query: string | null
@@ -91,6 +152,7 @@ export interface Action {
   warning: string | null
 }
 export interface Round {
+  progress?: ProgressNotice | null
   kind: 'analysis' | 'summary'
   context: ContextStats | null
   summary: string | null
@@ -137,6 +199,7 @@ export interface RunHead extends ModelChoice {
   revision: number
 }
 export interface Run extends RunHead {
+  verification?: Verification | null
   read_grant_id: string | null
   allow_selected: boolean
   allow_project: boolean
@@ -148,6 +211,7 @@ export interface Run extends RunHead {
   share_history: boolean
   rounds: Round[]
   answer: string | null
+  unverified_citations: number | null
   error: string | null
   exit_status: string | null
 }
@@ -157,6 +221,8 @@ export interface HistorySnapshot {
 }
 export interface Setup extends ModelCatalog, HistorySnapshot {
   version: string
+  smart_search?: boolean
+  unified_tasks?: boolean
   max_calls: number
   request_limit: number
   workspaces: Workspace[]

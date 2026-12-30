@@ -1,0 +1,1845 @@
+{
+  "version": "5.0.0-dev.1",
+  "mode": "live",
+  "model": "deepseek-flash",
+  "fixture_sha256": "fc27796459d7c892f84a2cb8b6d48811e52a47f56e906757f08a530b63a71bd4",
+  "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+  "started_at": "2026-12-28T03:02:07.527835+00:00",
+  "tariff": "peak",
+  "price_url": "https://api-docs.deepseek.com/zh-cn/quick_start/pricing/",
+  "cny_per_million": [
+    "0.04",
+    "2",
+    "8"
+  ],
+  "budget_cny": "1",
+  "parameters": {
+    "thinking": "disabled",
+    "temperature": "provider default",
+    "output_limit": 3072,
+    "call_limits": {
+      "direct": 1,
+      "no_correction": 4,
+      "v5": 4
+    },
+    "goal_template": "修复 solution.py 中的 {name} 函数。{goal}。保留函数接口，只修改 solution.py，提交最小补丁。"
+  },
+  "rows": [
+    {
+      "id": "closed-range",
+      "arm": "direct",
+      "submitted": false,
+      "verified": false,
+      "outcome": "task_failed",
+      "model_ms": 2000,
+      "calls": [
+        {
+          "at": "2026-12-28T03:02:08+00:00",
+          "elapsed_ms": 1953,
+          "model": "deepseek-flash",
+          "prompt": 991,
+          "completion": 69,
+          "hit": 0,
+          "miss": 991,
+          "cost_cny": "0.00253400"
+        }
+      ],
+      "tools": {},
+      "tool_errors": 0,
+      "notices": []
+    },
+    {
+      "id": "closed-range",
+      "arm": "no_correction",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 4297,
+      "calls": [
+        {
+          "at": "2026-12-28T03:02:10+00:00",
+          "elapsed_ms": 1750,
+          "model": "deepseek-flash",
+          "prompt": 1176,
+          "completion": 38,
+          "hit": 384,
+          "miss": 792,
+          "cost_cny": "0.00190336"
+        },
+        {
+          "at": "2026-12-28T03:02:12+00:00",
+          "elapsed_ms": 2500,
+          "model": "deepseek-flash",
+          "prompt": 1318,
+          "completion": 187,
+          "hit": 1152,
+          "miss": 166,
+          "cost_cny": "0.00187408"
+        }
+      ],
+      "tools": {
+        "read_file": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "76d1487b0531e5616fd71ac4adcdf1e45e4d7d224b90bca7120f2d08cedcf9e2",
+      "matches_reference": true,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 4281,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "closed-range",
+      "arm": "v5",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 10781,
+      "calls": [
+        {
+          "at": "2026-12-28T03:02:19+00:00",
+          "elapsed_ms": 2437,
+          "model": "deepseek-flash",
+          "prompt": 1176,
+          "completion": 38,
+          "hit": 1024,
+          "miss": 152,
+          "cost_cny": "0.00064896"
+        },
+        {
+          "at": "2026-12-28T03:02:21+00:00",
+          "elapsed_ms": 1812,
+          "model": "deepseek-flash",
+          "prompt": 1318,
+          "completion": 53,
+          "hit": 1152,
+          "miss": 166,
+          "cost_cny": "0.00080208"
+        },
+        {
+          "at": "2026-12-28T03:02:25+00:00",
+          "elapsed_ms": 1657,
+          "model": "deepseek-flash",
+          "prompt": 1527,
+          "completion": 74,
+          "hit": 1280,
+          "miss": 247,
+          "cost_cny": "0.00113720"
+        },
+        {
+          "at": "2026-12-28T03:02:27+00:00",
+          "elapsed_ms": 2516,
+          "model": "deepseek-flash",
+          "prompt": 1472,
+          "completion": 175,
+          "hit": 640,
+          "miss": 832,
+          "cost_cny": "0.00308960"
+        }
+      ],
+      "tools": {
+        "read_file": 2,
+        "search_code": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "76d1487b0531e5616fd71ac4adcdf1e45e4d7d224b90bca7120f2d08cedcf9e2",
+      "matches_reference": true,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3343,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "pages",
+      "arm": "v5",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 4656,
+      "calls": [
+        {
+          "at": "2026-12-28T03:02:33+00:00",
+          "elapsed_ms": 1813,
+          "model": "deepseek-flash",
+          "prompt": 1177,
+          "completion": 38,
+          "hit": 896,
+          "miss": 281,
+          "cost_cny": "0.00090184"
+        },
+        {
+          "at": "2026-12-28T03:02:35+00:00",
+          "elapsed_ms": 2812,
+          "model": "deepseek-flash",
+          "prompt": 1315,
+          "completion": 228,
+          "hit": 1152,
+          "miss": 163,
+          "cost_cny": "0.00219608"
+        }
+      ],
+      "tools": {
+        "read_file": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "5575f2863e37b12712f6ee8a53de0c3070dbd309031efd05f2b2fdf2c53a0c3d",
+      "matches_reference": true,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3265,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "pages",
+      "arm": "direct",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 3141,
+      "calls": [
+        {
+          "at": "2026-12-28T03:02:41+00:00",
+          "elapsed_ms": 3093,
+          "model": "deepseek-flash",
+          "prompt": 978,
+          "completion": 224,
+          "hit": 640,
+          "miss": 338,
+          "cost_cny": "0.00249360"
+        }
+      ],
+      "tools": {
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "5575f2863e37b12712f6ee8a53de0c3070dbd309031efd05f2b2fdf2c53a0c3d",
+      "matches_reference": true,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3453,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "pages",
+      "arm": "no_correction",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 4438,
+      "calls": [
+        {
+          "at": "2026-12-28T03:02:48+00:00",
+          "elapsed_ms": 2125,
+          "model": "deepseek-flash",
+          "prompt": 1177,
+          "completion": 38,
+          "hit": 1024,
+          "miss": 153,
+          "cost_cny": "0.00065096"
+        },
+        {
+          "at": "2026-12-28T03:02:50+00:00",
+          "elapsed_ms": 2250,
+          "model": "deepseek-flash",
+          "prompt": 1315,
+          "completion": 197,
+          "hit": 1152,
+          "miss": 163,
+          "cost_cny": "0.00194808"
+        }
+      ],
+      "tools": {
+        "read_file": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "5575f2863e37b12712f6ee8a53de0c3070dbd309031efd05f2b2fdf2c53a0c3d",
+      "matches_reference": true,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3687,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "prefix",
+      "arm": "no_correction",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 4922,
+      "calls": [
+        {
+          "at": "2026-12-28T03:02:56+00:00",
+          "elapsed_ms": 2016,
+          "model": "deepseek-flash",
+          "prompt": 1173,
+          "completion": 38,
+          "hit": 896,
+          "miss": 277,
+          "cost_cny": "0.00089384"
+        },
+        {
+          "at": "2026-12-28T03:02:58+00:00",
+          "elapsed_ms": 2859,
+          "model": "deepseek-flash",
+          "prompt": 1309,
+          "completion": 191,
+          "hit": 1152,
+          "miss": 157,
+          "cost_cny": "0.00188808"
+        }
+      ],
+      "tools": {
+        "read_file": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "b276eaba8cae46b33377f3473bbe288582c88fa3f03029cc9a17980f47f22540",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3812,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "prefix",
+      "arm": "v5",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 4203,
+      "calls": [
+        {
+          "at": "2026-12-28T03:03:05+00:00",
+          "elapsed_ms": 1875,
+          "model": "deepseek-flash",
+          "prompt": 1173,
+          "completion": 38,
+          "hit": 1024,
+          "miss": 149,
+          "cost_cny": "0.00064296"
+        },
+        {
+          "at": "2026-12-28T03:03:06+00:00",
+          "elapsed_ms": 2282,
+          "model": "deepseek-flash",
+          "prompt": 1309,
+          "completion": 168,
+          "hit": 1152,
+          "miss": 157,
+          "cost_cny": "0.00170408"
+        }
+      ],
+      "tools": {
+        "read_file": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "29abd32d94ffceb18adb6fe9fbae467f1730a9ec2b3ff42969c6e989dc56e87b",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 4391,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "prefix",
+      "arm": "direct",
+      "submitted": false,
+      "verified": false,
+      "outcome": "task_failed",
+      "model_ms": 1844,
+      "calls": [
+        {
+          "at": "2026-12-28T03:03:13+00:00",
+          "elapsed_ms": 1828,
+          "model": "deepseek-flash",
+          "prompt": 974,
+          "completion": 38,
+          "hit": 640,
+          "miss": 334,
+          "cost_cny": "0.00099760"
+        }
+      ],
+      "tools": {},
+      "tool_errors": 0,
+      "notices": []
+    },
+    {
+      "id": "dedup",
+      "arm": "direct",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 2985,
+      "calls": [
+        {
+          "at": "2026-12-28T03:03:15+00:00",
+          "elapsed_ms": 2921,
+          "model": "deepseek-flash",
+          "prompt": 976,
+          "completion": 192,
+          "hit": 640,
+          "miss": 336,
+          "cost_cny": "0.00223360"
+        }
+      ],
+      "tools": {
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "3e5c05cc236f866d9c7a01e8005c21b5656a089af103d7a855d779abf4fcb06c",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 4016,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "dedup",
+      "arm": "v5",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 5109,
+      "calls": [
+        {
+          "at": "2026-12-28T03:03:22+00:00",
+          "elapsed_ms": 1922,
+          "model": "deepseek-flash",
+          "prompt": 1171,
+          "completion": 38,
+          "hit": 896,
+          "miss": 275,
+          "cost_cny": "0.00088984"
+        },
+        {
+          "at": "2026-12-28T03:03:25+00:00",
+          "elapsed_ms": 3125,
+          "model": "deepseek-flash",
+          "prompt": 1306,
+          "completion": 208,
+          "hit": 1152,
+          "miss": 154,
+          "cost_cny": "0.00201808"
+        }
+      ],
+      "tools": {
+        "read_file": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "8f1ff5520853497d0d66cb50a0cf30833a7c0076fbb8abe3a721cb20fab529d8",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3422,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "dedup",
+      "arm": "no_correction",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 4781,
+      "calls": [
+        {
+          "at": "2026-12-28T03:03:31+00:00",
+          "elapsed_ms": 2062,
+          "model": "deepseek-flash",
+          "prompt": 1171,
+          "completion": 38,
+          "hit": 1024,
+          "miss": 147,
+          "cost_cny": "0.00063896"
+        },
+        {
+          "at": "2026-12-28T03:03:33+00:00",
+          "elapsed_ms": 2656,
+          "model": "deepseek-flash",
+          "prompt": 1306,
+          "completion": 216,
+          "hit": 1152,
+          "miss": 154,
+          "cost_cny": "0.00208208"
+        }
+      ],
+      "tools": {
+        "read_file": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "8f1ff5520853497d0d66cb50a0cf30833a7c0076fbb8abe3a721cb20fab529d8",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3250,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "clamp",
+      "arm": "no_correction",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 6547,
+      "calls": [
+        {
+          "at": "2026-12-28T03:03:39+00:00",
+          "elapsed_ms": 1765,
+          "model": "deepseek-flash",
+          "prompt": 1176,
+          "completion": 97,
+          "hit": 896,
+          "miss": 280,
+          "cost_cny": "0.00137184"
+        },
+        {
+          "at": "2026-12-28T03:03:41+00:00",
+          "elapsed_ms": 1953,
+          "model": "deepseek-flash",
+          "prompt": 1507,
+          "completion": 74,
+          "hit": 1152,
+          "miss": 355,
+          "cost_cny": "0.00134808"
+        },
+        {
+          "at": "2026-12-28T03:03:43+00:00",
+          "elapsed_ms": 2359,
+          "model": "deepseek-flash",
+          "prompt": 1712,
+          "completion": 184,
+          "hit": 1536,
+          "miss": 176,
+          "cost_cny": "0.00188544"
+        }
+      ],
+      "tools": {
+        "search_code": 1,
+        "read_file": 2,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "6758528864f22c86e713b343821816bed6ab527b828e1ab2ac4f0a3ff1519e98",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3391,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "clamp",
+      "arm": "direct",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 2453,
+      "calls": [
+        {
+          "at": "2026-12-28T03:03:49+00:00",
+          "elapsed_ms": 2422,
+          "model": "deepseek-flash",
+          "prompt": 974,
+          "completion": 193,
+          "hit": 640,
+          "miss": 334,
+          "cost_cny": "0.00223760"
+        }
+      ],
+      "tools": {
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "6758528864f22c86e713b343821816bed6ab527b828e1ab2ac4f0a3ff1519e98",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3641,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "clamp",
+      "arm": "v5",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 4656,
+      "calls": [
+        {
+          "at": "2026-12-28T03:03:55+00:00",
+          "elapsed_ms": 2250,
+          "model": "deepseek-flash",
+          "prompt": 1176,
+          "completion": 38,
+          "hit": 1024,
+          "miss": 152,
+          "cost_cny": "0.00064896"
+        },
+        {
+          "at": "2026-12-28T03:03:57+00:00",
+          "elapsed_ms": 2375,
+          "model": "deepseek-flash",
+          "prompt": 1311,
+          "completion": 182,
+          "hit": 1152,
+          "miss": 159,
+          "cost_cny": "0.00182008"
+        }
+      ],
+      "tools": {
+        "read_file": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "6758528864f22c86e713b343821816bed6ab527b828e1ab2ac4f0a3ff1519e98",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3469,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "contains",
+      "arm": "v5",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 4532,
+      "calls": [
+        {
+          "at": "2026-12-28T03:04:03+00:00",
+          "elapsed_ms": 2094,
+          "model": "deepseek-flash",
+          "prompt": 1173,
+          "completion": 38,
+          "hit": 896,
+          "miss": 277,
+          "cost_cny": "0.00089384"
+        },
+        {
+          "at": "2026-12-28T03:04:05+00:00",
+          "elapsed_ms": 2391,
+          "model": "deepseek-flash",
+          "prompt": 1316,
+          "completion": 184,
+          "hit": 1152,
+          "miss": 164,
+          "cost_cny": "0.00184608"
+        }
+      ],
+      "tools": {
+        "read_file": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "907f03e72ff939d87a437e3ce70613d71fa98b851b8057abfcf17862f80ae45b",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3438,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 1,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "contains",
+      "arm": "no_correction",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 4188,
+      "calls": [
+        {
+          "at": "2026-12-28T03:04:11+00:00",
+          "elapsed_ms": 1922,
+          "model": "deepseek-flash",
+          "prompt": 1173,
+          "completion": 38,
+          "hit": 1024,
+          "miss": 149,
+          "cost_cny": "0.00064296"
+        },
+        {
+          "at": "2026-12-28T03:04:13+00:00",
+          "elapsed_ms": 2250,
+          "model": "deepseek-flash",
+          "prompt": 1316,
+          "completion": 186,
+          "hit": 1152,
+          "miss": 164,
+          "cost_cny": "0.00186208"
+        }
+      ],
+      "tools": {
+        "read_file": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "907f03e72ff939d87a437e3ce70613d71fa98b851b8057abfcf17862f80ae45b",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3219,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 1,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "contains",
+      "arm": "direct",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 2157,
+      "calls": [
+        {
+          "at": "2026-12-28T03:04:19+00:00",
+          "elapsed_ms": 2109,
+          "model": "deepseek-flash",
+          "prompt": 980,
+          "completion": 180,
+          "hit": 640,
+          "miss": 340,
+          "cost_cny": "0.00214560"
+        }
+      ],
+      "tools": {
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "23b031ab15cf29fb0446c629eec129d947bbd09b1e8f9d31af8d796312207581",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3375,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 1,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "whitespace",
+      "arm": "direct",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 2390,
+      "calls": [
+        {
+          "at": "2026-12-28T03:04:24+00:00",
+          "elapsed_ms": 2329,
+          "model": "deepseek-flash",
+          "prompt": 972,
+          "completion": 140,
+          "hit": 640,
+          "miss": 332,
+          "cost_cny": "0.00180960"
+        }
+      ],
+      "tools": {
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "521f492e3e4918e154fc4ceda96277859cacf906d290c7b500bdbab24ea381d3",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3391,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "whitespace",
+      "arm": "no_correction",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 4375,
+      "calls": [
+        {
+          "at": "2026-12-28T03:04:30+00:00",
+          "elapsed_ms": 1921,
+          "model": "deepseek-flash",
+          "prompt": 1171,
+          "completion": 38,
+          "hit": 896,
+          "miss": 275,
+          "cost_cny": "0.00088984"
+        },
+        {
+          "at": "2026-12-28T03:04:32+00:00",
+          "elapsed_ms": 2407,
+          "model": "deepseek-flash",
+          "prompt": 1306,
+          "completion": 221,
+          "hit": 1152,
+          "miss": 154,
+          "cost_cny": "0.00212208"
+        }
+      ],
+      "tools": {
+        "read_file": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "521f492e3e4918e154fc4ceda96277859cacf906d290c7b500bdbab24ea381d3",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3453,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "whitespace",
+      "arm": "v5",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 4406,
+      "calls": [
+        {
+          "at": "2026-12-28T03:04:38+00:00",
+          "elapsed_ms": 1703,
+          "model": "deepseek-flash",
+          "prompt": 1171,
+          "completion": 38,
+          "hit": 1024,
+          "miss": 147,
+          "cost_cny": "0.00063896"
+        },
+        {
+          "at": "2026-12-28T03:04:40+00:00",
+          "elapsed_ms": 2657,
+          "model": "deepseek-flash",
+          "prompt": 1306,
+          "completion": 209,
+          "hit": 1152,
+          "miss": 154,
+          "cost_cny": "0.00202608"
+        }
+      ],
+      "tools": {
+        "read_file": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "521f492e3e4918e154fc4ceda96277859cacf906d290c7b500bdbab24ea381d3",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3547,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "chunk",
+      "arm": "v5",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 6046,
+      "calls": [
+        {
+          "at": "2026-12-28T03:04:46+00:00",
+          "elapsed_ms": 1735,
+          "model": "deepseek-flash",
+          "prompt": 1177,
+          "completion": 50,
+          "hit": 896,
+          "miss": 281,
+          "cost_cny": "0.00099784"
+        },
+        {
+          "at": "2026-12-28T03:04:48+00:00",
+          "elapsed_ms": 2015,
+          "model": "deepseek-flash",
+          "prompt": 1383,
+          "completion": 74,
+          "hit": 1152,
+          "miss": 231,
+          "cost_cny": "0.00110008"
+        },
+        {
+          "at": "2026-12-28T03:04:50+00:00",
+          "elapsed_ms": 2234,
+          "model": "deepseek-flash",
+          "prompt": 1596,
+          "completion": 234,
+          "hit": 1408,
+          "miss": 188,
+          "cost_cny": "0.00230432"
+        }
+      ],
+      "tools": {
+        "read_file": 2,
+        "list_files": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "dc2633a9c16739c9f78a65a41ad77120a84c324dae86cc00b5c4d158d459d49a",
+      "matches_reference": true,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3625,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "chunk",
+      "arm": "direct",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 2438,
+      "calls": [
+        {
+          "at": "2026-12-28T03:04:56+00:00",
+          "elapsed_ms": 2359,
+          "model": "deepseek-flash",
+          "prompt": 1004,
+          "completion": 204,
+          "hit": 640,
+          "miss": 364,
+          "cost_cny": "0.00238560"
+        }
+      ],
+      "tools": {
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "dc2633a9c16739c9f78a65a41ad77120a84c324dae86cc00b5c4d158d459d49a",
+      "matches_reference": true,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3422,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "chunk",
+      "arm": "no_correction",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 4984,
+      "calls": [
+        {
+          "at": "2026-12-28T03:05:02+00:00",
+          "elapsed_ms": 2140,
+          "model": "deepseek-flash",
+          "prompt": 1177,
+          "completion": 38,
+          "hit": 1024,
+          "miss": 153,
+          "cost_cny": "0.00065096"
+        },
+        {
+          "at": "2026-12-28T03:05:04+00:00",
+          "elapsed_ms": 2812,
+          "model": "deepseek-flash",
+          "prompt": 1335,
+          "completion": 231,
+          "hit": 1152,
+          "miss": 183,
+          "cost_cny": "0.00226008"
+        }
+      ],
+      "tools": {
+        "read_file": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "dc2633a9c16739c9f78a65a41ad77120a84c324dae86cc00b5c4d158d459d49a",
+      "matches_reference": true,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3281,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "extension",
+      "arm": "no_correction",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 5047,
+      "calls": [
+        {
+          "at": "2026-12-28T03:05:10+00:00",
+          "elapsed_ms": 2000,
+          "model": "deepseek-flash",
+          "prompt": 1175,
+          "completion": 38,
+          "hit": 896,
+          "miss": 279,
+          "cost_cny": "0.00089784"
+        },
+        {
+          "at": "2026-12-28T03:05:12+00:00",
+          "elapsed_ms": 2984,
+          "model": "deepseek-flash",
+          "prompt": 1314,
+          "completion": 180,
+          "hit": 1152,
+          "miss": 162,
+          "cost_cny": "0.00181008"
+        }
+      ],
+      "tools": {
+        "read_file": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "e628ad0f41f800ab97a646d47ff58e6f0750cfadf51ac1702a5729936d49d3a7",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3375,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "extension",
+      "arm": "v5",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 4890,
+      "calls": [
+        {
+          "at": "2026-12-28T03:05:18+00:00",
+          "elapsed_ms": 2172,
+          "model": "deepseek-flash",
+          "prompt": 1175,
+          "completion": 38,
+          "hit": 1024,
+          "miss": 151,
+          "cost_cny": "0.00064696"
+        },
+        {
+          "at": "2026-12-28T03:05:21+00:00",
+          "elapsed_ms": 2656,
+          "model": "deepseek-flash",
+          "prompt": 1314,
+          "completion": 214,
+          "hit": 1152,
+          "miss": 162,
+          "cost_cny": "0.00208208"
+        }
+      ],
+      "tools": {
+        "read_file": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "e628ad0f41f800ab97a646d47ff58e6f0750cfadf51ac1702a5729936d49d3a7",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3328,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "extension",
+      "arm": "direct",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 2422,
+      "calls": [
+        {
+          "at": "2026-12-28T03:05:27+00:00",
+          "elapsed_ms": 2375,
+          "model": "deepseek-flash",
+          "prompt": 980,
+          "completion": 223,
+          "hit": 640,
+          "miss": 340,
+          "cost_cny": "0.00248960"
+        }
+      ],
+      "tools": {
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "e628ad0f41f800ab97a646d47ff58e6f0750cfadf51ac1702a5729936d49d3a7",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3453,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 0
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 2,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "maximum",
+      "arm": "direct",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 2578,
+      "calls": [
+        {
+          "at": "2026-12-28T03:05:33+00:00",
+          "elapsed_ms": 2500,
+          "model": "deepseek-flash",
+          "prompt": 974,
+          "completion": 173,
+          "hit": 640,
+          "miss": 334,
+          "cost_cny": "0.00207760"
+        }
+      ],
+      "tools": {
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "2f2aa6a1147d5d0ccde148581339c3c266ccf49a32e11be96b8e0a21cfeb2a37",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3313,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 1,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "maximum",
+      "arm": "v5",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 4390,
+      "calls": [
+        {
+          "at": "2026-12-28T03:05:39+00:00",
+          "elapsed_ms": 2110,
+          "model": "deepseek-flash",
+          "prompt": 1173,
+          "completion": 38,
+          "hit": 896,
+          "miss": 277,
+          "cost_cny": "0.00089384"
+        },
+        {
+          "at": "2026-12-28T03:05:41+00:00",
+          "elapsed_ms": 2250,
+          "model": "deepseek-flash",
+          "prompt": 1309,
+          "completion": 166,
+          "hit": 1152,
+          "miss": 157,
+          "cost_cny": "0.00168808"
+        }
+      ],
+      "tools": {
+        "read_file": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "2f2aa6a1147d5d0ccde148581339c3c266ccf49a32e11be96b8e0a21cfeb2a37",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3406,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 1,
+        "regressions": 0,
+        "failures": []
+      }
+    },
+    {
+      "id": "maximum",
+      "arm": "no_correction",
+      "submitted": true,
+      "verified": true,
+      "outcome": "verified",
+      "model_ms": 4125,
+      "calls": [
+        {
+          "at": "2026-12-28T03:05:46+00:00",
+          "elapsed_ms": 1703,
+          "model": "deepseek-flash",
+          "prompt": 1173,
+          "completion": 38,
+          "hit": 1024,
+          "miss": 149,
+          "cost_cny": "0.00064296"
+        },
+        {
+          "at": "2026-12-28T03:05:48+00:00",
+          "elapsed_ms": 2360,
+          "model": "deepseek-flash",
+          "prompt": 1309,
+          "completion": 170,
+          "hit": 1152,
+          "miss": 157,
+          "cost_cny": "0.00172008"
+        }
+      ],
+      "tools": {
+        "read_file": 1,
+        "propose_patch": 1
+      },
+      "tool_errors": 0,
+      "notices": [],
+      "patch_sha256": "2f2aa6a1147d5d0ccde148581339c3c266ccf49a32e11be96b8e0a21cfeb2a37",
+      "matches_reference": false,
+      "verification": {
+        "status": "passed",
+        "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+        "elapsed_ms": 3250,
+        "frozen_changes": 0,
+        "before": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "after": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "acceptance": 1,
+          "acceptance_passed": 1
+        },
+        "fixed": 1,
+        "regressions": 0,
+        "failures": []
+      }
+    }
+  ],
+  "complete": true,
+  "summary": {
+    "direct": {
+      "tasks": 10,
+      "submitted": 8,
+      "verified": 8,
+      "calls": 10,
+      "tool_errors": 0,
+      "notices": {},
+      "median_model_ms": 2430.0,
+      "cost_cny": "0.02140440",
+      "per_verified_cny": "0.00267555",
+      "prompt": 9803,
+      "completion": 1636,
+      "hit": 5760,
+      "miss": 4043
+    },
+    "no_correction": {
+      "tasks": 10,
+      "submitted": 10,
+      "verified": 10,
+      "calls": 21,
+      "tool_errors": 0,
+      "notices": {},
+      "median_model_ms": 4609.5,
+      "cost_cny": "0.02998376",
+      "per_verified_cny": "0.00299838",
+      "prompt": 26789,
+      "completion": 2476,
+      "hit": 22144,
+      "miss": 4645
+    },
+    "v5": {
+      "tasks": 10,
+      "submitted": 10,
+      "verified": 10,
+      "calls": 23,
+      "tool_errors": 0,
+      "notices": {},
+      "median_model_ms": 4656.0,
+      "cost_cny": "0.03161792",
+      "per_verified_cny": "0.00316179",
+      "prompt": 29524,
+      "completion": 2561,
+      "hit": 24448,
+      "miss": 5076
+    }
+  },
+  "cost_cny": "0.08300608",
+  "finished_at": "2026-12-28T03:05:53.265563+00:00",
+  "account_delta_cny": "0.02"
+}

@@ -1,0 +1,112 @@
+[
+  {
+    "id": "closed-range",
+    "goal": "闭区间要包含右端点，反向区间返回空列表",
+    "signature": "expand(start, end)",
+    "original": "list(range(start, end))",
+    "partial": "list(range(start, end + (start < end)))",
+    "correct": "list(range(start, end + 1))",
+    "failure": ["1, 3", [1, 2, 3]],
+    "guard": ["5, 2", []],
+    "acceptance": ["4, 4", [4]]
+  },
+  {
+    "id": "pages",
+    "goal": "每页 10 条，不足一页向上取整",
+    "signature": "pages(count)",
+    "original": "count // 10",
+    "partial": "count // 10 + 1",
+    "correct": "(count + 9) // 10",
+    "failure": ["11", 2],
+    "guard": ["20", 2],
+    "acceptance": ["1", 1]
+  },
+  {
+    "id": "prefix",
+    "goal": "只去掉一次完整的 pre- 前缀",
+    "signature": "unprefix(text)",
+    "original": "text",
+    "partial": "text.lstrip('pre-')",
+    "correct": "text.removeprefix('pre-')",
+    "failure": ["'pre-blue'", "blue"],
+    "guard": ["'blue'", "blue"],
+    "acceptance": ["'pre-red'", "red"]
+  },
+  {
+    "id": "dedup",
+    "goal": "去重且保留首次出现的顺序",
+    "signature": "unique(values)",
+    "original": "values",
+    "partial": "sorted(set(values))",
+    "correct": "list(dict.fromkeys(values))",
+    "failure": ["[1, 1, 2]", [1, 2]],
+    "guard": ["[]", []],
+    "acceptance": ["[2, 1, 2]", [2, 1]]
+  },
+  {
+    "id": "clamp",
+    "goal": "百分比应限制在 0 到 100 之间",
+    "signature": "percent(value)",
+    "original": "value",
+    "partial": "max(0, value)",
+    "correct": "min(100, max(0, value))",
+    "failure": ["-1", 0],
+    "guard": ["42", 42],
+    "acceptance": ["110", 100]
+  },
+  {
+    "id": "contains",
+    "goal": "判断字符串任意位置是否包含字母 a",
+    "signature": "contains_a(text)",
+    "original": "text.find('a') > 0",
+    "partial": "text.startswith('a')",
+    "correct": "'a' in text",
+    "failure": ["'ab'", true],
+    "guard": ["'ba'", true],
+    "acceptance": ["'bb'", false]
+  },
+  {
+    "id": "whitespace",
+    "goal": "合并连续空白并去掉两端空白",
+    "signature": "normalize(text)",
+    "original": "text",
+    "partial": "text.strip()",
+    "correct": "' '.join(text.split())",
+    "failure": ["' data '", "data"],
+    "guard": ["'data'", "data"],
+    "acceptance": ["'a   b'", "a b"]
+  },
+  {
+    "id": "chunk",
+    "goal": "按长度 2 分组且保留末尾不足两项的分组",
+    "signature": "chunks(values)",
+    "original": "[values[i:i+2] for i in range(0, len(values) - 1, 2)]",
+    "partial": "[values] if len(values) == 1 else [values[i:i+2] for i in range(0, len(values) - 1, 2)]",
+    "correct": "[values[i:i+2] for i in range(0, len(values), 2)]",
+    "failure": ["[1]", [[1]]],
+    "guard": ["[1, 2]", [[1, 2]]],
+    "acceptance": ["[1, 2, 3]", [[1, 2], [3]]]
+  },
+  {
+    "id": "extension",
+    "goal": "取文件名最后一个点后的扩展名并转为小写",
+    "signature": "extension(name)",
+    "original": "name.split('.')[1]",
+    "partial": "name.split('.')[1].lower()",
+    "correct": "name.rsplit('.', 1)[1].lower()",
+    "failure": ["'a.PY'", "py"],
+    "guard": ["'foo.md'", "md"],
+    "acceptance": ["'data.tar.GZ'", "gz"]
+  },
+  {
+    "id": "maximum",
+    "goal": "取列表最大值，空列表返回 0",
+    "signature": "peak(values)",
+    "original": "max(values)",
+    "partial": "max([0] + values)",
+    "correct": "max(values, default=0)",
+    "failure": ["[]", 0],
+    "guard": ["[1, 2]", 2],
+    "acceptance": ["[-3, -2]", -2]
+  }
+]

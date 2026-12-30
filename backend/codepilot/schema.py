@@ -4,13 +4,19 @@ from datetime import datetime, timezone
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
 from . import CONTEXT_LIMIT, MAX_CALLS, REQUEST_LIMIT
 
 Status = Literal["running", "waiting", "completed", "cancelled", "failed", "incomplete"]
+SearchMode = Literal["exact", "smart"]
 Tool = Literal["list_files", "read_file", "search_code", "propose_patch"]
-Intent = Literal["ask", "edit"]
+# Reviewing a diff is a local UI action. Test results can also come from an
+# existing trace. Neither operation gives the model an execution capability.
+Operation = Tool | Literal["view_diff", "run_tests"]
+ProgressChoice = Literal["answer", "continue"]
+Outcome = Literal["data", "empty", "error", "denied", "changed"]
+Intent = Literal["ask", "edit", "auto"]
 PatchStatus = Literal["pending", "applied", "discarded", "reverted"]
 ActionStatus = Literal["queued", "waiting", "approved", "done", "failed", "rejected", "cancelled", "skipped"]
 ACTIVE = {"running", "waiting"}
@@ -54,6 +60,30 @@ class OpenWorkspace(Data):
     path: str = Field(min_length=1, max_length=1024)
 
 
+class ToolTarget(Data):
+    operation: Operation
+    target: str
+    version: str
+
+
+class ToolReport(ToolTarget):
+    outcome: Outcome
+    summary: str
+    fingerprint: str
+
+
+class ProgressNotice(Data):
+    kind: Literal["warning", "pause", "recovered"]
+    count: int
+    message: str
+    choice: ProgressChoice | None = None
+
+
+class ProgressDecision(Data):
+    round_number: int = Field(ge=1)
+    choice: ProgressChoice
+
+
 class Action(Data):
     id: str = Field(default_factory=uid)
     tool: Tool
@@ -63,6 +93,7 @@ class Action(Data):
     file: str | None = None
     path: str | None = None
     query: str | None = None
+    mode: SearchMode = "exact"
     start_line: int | None = None
     end_line: int | None = None
     status: ActionStatus = "queued"
@@ -70,6 +101,7 @@ class Action(Data):
     returncode: int | None = None
     feedback: str | None = None
     warning: str | None = None
+    report: ToolReport | None = None
 
 
 class Usage(Data):
@@ -87,6 +119,7 @@ class Round(Data):
     kind: Literal["analysis", "summary"] = "analysis"
     context: ContextStats | None = None
     summary: str | None = None
+    progress: ProgressNotice | None = None
 
 
 class PatchInfo(Data):
@@ -100,6 +133,42 @@ class PatchInfo(Data):
 class PatchDecision(Data):
     action: Literal["apply", "discard", "revert"]
     revision: int = Field(ge=1)
+
+
+class VerifyRequest(Data):
+    revision: int = Field(ge=1, strict=True)
+    consent: Literal[True]
+
+    @field_validator("consent", mode="before")
+    @classmethod
+    def explicit_consent(cls, value):
+        if value is not True:
+            raise ValueError("请确认运行隔离测试。")
+        return value
+
+
+class TestCounts(Data):
+    total: int
+    passed: int
+    failed: int
+    skipped: int
+    acceptance: int
+    acceptance_passed: int
+
+
+class Verification(Data):
+    status: Literal["running", "passed", "failed", "unverified"] = "running"
+    started_at: str = Field(default_factory=utcnow)
+    message: str = "准备隔离环境"
+    image: str = ""
+    snapshot: str = ""
+    elapsed_ms: int = 0
+    frozen_changes: int = 0
+    before: TestCounts | None = None
+    after: TestCounts | None = None
+    fixed: int = 0
+    regressions: int = 0
+    failures: list[str] = Field(default_factory=list)
 
 
 class RunHead(Data):
@@ -119,7 +188,9 @@ class RunHead(Data):
 
 class Run(RunHead):
     goal: str
+    verification: Verification | None = None
     project: str = ""
+    snapshot_version: str = ""
     allow_selected: bool = False
     allow_project: bool = False
     # The waiting action where the user granted access for the rest of this question.
@@ -128,6 +199,8 @@ class Run(RunHead):
     share_history: bool = False
     rounds: list[Round] = Field(default_factory=list)
     answer: str | None = None
+    # None on live tasks and answers saved before source verification was added.
+    unverified_citations: int | None = None
     error: str | None = None
     exit_status: str | None = None
     context: ContextPolicy | None = None

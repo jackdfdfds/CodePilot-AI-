@@ -3,13 +3,13 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { highlightedLines } from './reader'
 import { sourceLines } from './present'
+import type { ReaderPosition } from './types'
 
 const props = defineProps<{
   text: string
   filename: string
   start: number
-  line?: number
-  endLine?: number
+  position?: ReaderPosition
   wrap: boolean
   excerpt?: boolean
 }>()
@@ -31,17 +31,19 @@ const rows = computed(() => {
   }))
 })
 
-async function go(line = 0, until = line) {
+async function go({ line = 0, endLine = line, scrollLine }: ReaderPosition = {}) {
   const i = line - props.start
   hit.value = i >= 0 && i < lines.value.length ? line : 0
-  lastHit.value = hit.value ? Math.max(line, until) : 0
-  offset.value = paged.value && hit.value ? Math.floor(i / pageSize) * pageSize : 0
+  lastHit.value = hit.value ? Math.max(line, endLine) : 0
+  const anchor = (scrollLine || hit.value) - props.start
+  offset.value = paged.value && anchor >= 0 ? Math.floor(anchor / pageSize) * pageSize : 0
   await nextTick()
   const el = code.value
   if (!el) return
   const selected = el.querySelector<HTMLElement>('.hit')
   const context = lastHit.value > hit.value ? Math.min(48, el.clientHeight / 6) : el.clientHeight / 3
-  el.scrollTop = selected ? selected.offsetTop - context : 0
+  const row = scrollLine && el.querySelector<HTMLElement>('[data-line="' + scrollLine + '"]')
+  el.scrollTop = row ? row.offsetTop - 12 : selected ? selected.offsetTop - context : 0
   el.scrollLeft = 0
   remember()
 }
@@ -64,6 +66,19 @@ function firstVisible(el: HTMLElement) {
 }
 function topLine() {
   return (code.value && Number(firstVisible(code.value)?.dataset.line)) || offset.value + props.start
+}
+function scrollAnchor() {
+  const el = code.value
+  if (!el) return props.position?.scrollLine
+  const target = el.querySelector<HTMLElement>('.hit')
+  if (
+    target &&
+    Number(target.dataset.line) === hit.value &&
+    target.offsetTop + target.offsetHeight > el.scrollTop &&
+    target.offsetTop < el.scrollTop + el.clientHeight
+  )
+    return undefined
+  return topLine()
 }
 function remember() {
   const el = code.value
@@ -98,11 +113,11 @@ onMounted(() => {
 onUnmounted(() => observer?.disconnect())
 watch(() => props.wrap, restore, { flush: 'post' })
 watch(
-  () => [props.text, props.start, props.line, props.endLine, props.excerpt],
-  () => go(props.line, props.endLine),
+  () => [props.text, props.start, props.position, props.excerpt],
+  () => go(props.position),
   { immediate: true },
 )
-defineExpose({ go, topLine })
+defineExpose({ scrollAnchor })
 </script>
 <template>
   <div v-if="paged" class="source-pager">

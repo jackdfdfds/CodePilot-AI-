@@ -79,6 +79,6 @@ onBeforeUnmount(() => window.removeEventListener('resize', place))
       </span>
       <Check v-if="automatic === on" class="access-check" />
     </button>
-    <footer>只读 · 仅对此浏览器中的当前项目和服务商生效</footer>
+    <footer>仅控制文件读取，对此浏览器中的当前项目和服务商生效</footer>
   </div>
 </template>
