@@ -90,9 +90,23 @@ foreach ($set in 'focus', 'scope', 'final') {
 
 最后一条命令离线对照[两档调用上限](../v5-oss-12.md)。它核对两份归档摘要、允许变化的预算字段、样本顺序、补丁和计量，分别汇总第 9～12 次费用与整轮费用变化。完整重建 12 次实验请用[独立评测副本](../v5-oss-12.md#从-git-对象重放补丁)。主目录的 `oss_results.py` 固定在原始 8 次协议，不能直接给它传 12 次归档。
 
-上述命令只复核已有记录。要执行测试，按[重放步骤](../v5-oss.md#从公开仓库重放)拿到 Git 对象、依赖和镜像，然后在无网络容器复核测试集合、跳过项与官方修复。评测执行 pytest，不扩大应用内置的 unittest 验证范围。旧记录依赖锁定脚本的摘要。修改协议或算法时保留该版本，并给新实验单独建目录。只有 `oss_live.py live` 会发起付费模型请求，`reconcile` 只查询余额。
+上述命令只复核已有记录。要执行测试，按[重放步骤](../v5-oss.md#从公开仓库重放)拿到 Git 对象、依赖和镜像，然后在无网络容器复核测试集合、跳过项与官方修复。评测执行 pytest，不扩大应用内置的 unittest 验证范围。旧记录依赖锁定脚本的摘要。修改协议或算法时保留该版本，并给新实验单独建目录。本节的 `oss_live.py live` 会发起付费模型请求，`reconcile` 只查询余额。
 
 Windows 下单独跑这 14 项检查时，若测试通过后又看到 `pyreadline3` 的 `Console.__del__` 句柄警告，可以在终端关闭 pytest 输出捕获复核。按上文的方法另建全新测试目录，将测试目标替换为 `backend/tests/test_oss_reports.py` 并加 `-s`。本次在启用捕获时复现警告，关闭后 14 项通过且正常退出。
+
+## 同文件检查的两轮对照
+
+在仓库根目录核对[原 10 题和新增 6 题](../v5-local-checks.md)。以下命令只读两份归档，不需要 Docker、网络或密钥。
+
+```powershell
+.\.venv\Scripts\python.exe -I -B backend/bench/oss_transfer.py compare
+.\.venv\Scripts\python.exe -I -B backend/bench/oss_reverse.py compare
+.\.venv\Scripts\python.exe -I -B backend/bench/oss_reverse.py paired
+```
+
+前两条分开计算首轮和反向复测，第三条逐题核对控制组、版本、首个请求摘要和顺序，再汇总两轮。每个版本对同一题有两次独立生成，合并分母是尝试数。另按[重放步骤](../v5-local-checks.md#重放补丁)可用断网容器重新评分。只有显式执行 `oss_transfer_live.py live` 或 `oss_reverse.py live` 才会为本实验调用模型。不要将带有私有计量和运行数据的工作目录提交到仓库。
+
+按上面的 Windows 方式建立独立测试目录，测试目标选 [test_local_checks.py](../../backend/tests/test_local_checks.py) 和 [test_oss_transfer.py](../../backend/tests/test_oss_transfer.py)。前者检查实际进入请求的建议，后者检查两个版本、测试快照、逐次费用和配对是否一致。新增缺陷先固定题面和上游提交，保留已经锁定的评测脚本及归档。
 
 ## 统一入口多文件对照
 
@@ -126,6 +140,8 @@ foreach ($file in 'v5-unified', 'v5-unified-stress') {
 3. 在独立副本里改一页，检查新关键词可以搜到、旧内容不会残留、无变化的下一次搜索不重新建块。若重命名文件，还要检查指向旧文件的链接。检索索引刷新不会自动修复 Markdown 链接。
 
 ## 验证范围
+
+**同文件检查（2026-12-30）**　[首轮](../v5-local-checks.json)和[反向复测](../v5-local-checks-reverse.json)共 64 份真实提案、397 次响应。两版每题上限 8 次，修复率均为 26/32。H1 和 S3 合计 1/4 → 4/4，其余原题 15/16 → 12/16，新题 10/12 → 10/12。费用 0.73553624 → 0.72643944 元。[83 项事后补测](../v5-local-probes.json)单独报告，包括 H4 显式参照时间这一处上游历史修复的兼容性问题。
 
 **开源仓库预算复测（2026-12-30）**　[12 次归档](../v5-oss-12.json)含新跑的 20 次尝试、184 次响应和 12 份非空改动。原版与 CodePilot 正式交付并通过各 1 题、8 题，计入未提交的正确改动后各 2 题、8 题。两组费用合计 0.86969352 元。原版新增的交付仅 H2，上轮已改对。CodePilot 两次都未通过 H1 和 S3。
 
