@@ -1,0 +1,76 @@
+{
+  "baseline": "4f40339f0b83aec0322a0b99fe4779107ca9bee4",
+  "authoring_targets": [
+    "H1",
+    "S3"
+  ],
+  "new_repos": {
+    "arrow": {
+      "repo": "arrow-py/arrow",
+      "package": "arrow/"
+    }
+  },
+  "new_cases": [
+    {
+      "id": "H4",
+      "project": "humanize",
+      "title": "带时区的相对时间",
+      "base": "bdc5cb6c2ec58b526d5d59dcf7235f820602c71e",
+      "fix": "ed6c3b0206ae91e4efc73d9cebbbf80b6bae8fff",
+      "issue": "naturaltime 收到带时区的 datetime 且省略 when 时会因为无法与无时区的当前时间相减而报错。请让这类时间正确显示现在、多久以前或多久之后。保留无时区输入、显式参考时间及已有格式规则。"
+    },
+    {
+      "id": "H5",
+      "project": "humanize",
+      "title": "非有限时间差的格式化",
+      "base": "08cf2c3026cfd7c553e397e1d91ea069eb2a4978",
+      "fix": "b48b37b187682ccc55b28ed1b7cfaa853dbca72f",
+      "issue": "naturaldelta 收到非有限浮点秒数会抛异常。希望像其他无法格式化的输入一样得到原有字符串表示，如 nan、inf 和 -inf。普通数字和 timedelta 的输出保持兼容，过大的有限值仍需报溢出。"
+    },
+    {
+      "id": "S4",
+      "project": "semver",
+      "title": "旧式预发布号递增残留构建信息",
+      "base": "8c0a3f7d80b98962b9db2861a02a035af831b2ac",
+      "fix": "887d057e66b7fdfe0adf5a206ac810766b5af938",
+      "issue": "Version.next_version(\"prerelease\") 对 rc1 这类紧凑格式递增时遗留了旧的构建信息。例如 1.2.3-rc1+build.5 应得到 1.2.3-rc2。紧凑格式要保留，清除构建信息的行为应与点分格式一致，其他递增规则不变。"
+    },
+    {
+      "id": "S5",
+      "project": "semver",
+      "title": "空标识递增的默认行为",
+      "base": "4b634fa144f4d2d065cf00ba723958a1c045de22",
+      "fix": "dc6f76c20018ba1232b793fe6598b8031f4ee82f",
+      "issue": "通过 Version 构造器传入空字符串作为 prerelease 或 build 后，递增版本得到错误的初始标识。bump_prerelease、bump_build 和 next_version(\"prerelease\") 应把已有的空字段与字段缺失等同处理。显式指定的 token 包括空 token 仍按原规则处理，已有非空字段保持兼容。"
+    },
+    {
+      "id": "S6",
+      "project": "semver",
+      "title": "隐式相等匹配忽略子类规则",
+      "base": "c2735a3ad93bb5740260cb9c32618c4b128b7bd8",
+      "fix": "16c420da874501465030eb61d11012751910d4fc",
+      "issue": "子类可以用自己的解析规则接受带前缀的版本（例如 v1.2.3），但调用 match 时省略相等运算符会被错误拒绝。对这些子类，用版本标签直接匹配应与显式写 == 的行为一致。普通 Version 和其他运算符、非法表达式的规则不应改变。"
+    },
+    {
+      "id": "A1",
+      "project": "arrow",
+      "title": "时间工厂丢失指定的时区",
+      "base": "fe1aaaee3e14ccb256dd2aa74e07c84226cd4b05",
+      "fix": "06fe693c193add28c541781e28edee132cb33d77",
+      "issue": "arrow.get 接收一个时间对象并通过 tzinfo 指定目标时区时，多个分支会忽略该参数。datetime、date、Arrow 对象和 ISO 周日期三元组都需要保留本地日历值并设置指定时区，不能误当作转换时间点。未指定时区、字符串及时间戳等现有用法应保持兼容。"
+    }
+  ],
+  "new_order": [
+    "A1",
+    "S4",
+    "H4",
+    "S5",
+    "H5",
+    "S6"
+  ],
+  "arrow_wheels": {
+    "pytz-2025.2-py2.py3-none-any.whl": "5ddf76296dd8c44c26eb8f4b6f35488f3ccbf6fbbd7adee0b7262d43f0ec2f00",
+    "pytest_mock-3.15.1-py3-none-any.whl": "0a25e2eb88fe5168d535041d09a4529a188176ae608a6d249ee65abc0949630d",
+    "simplejson-3.20.1-py3-none-any.whl": "8a6c1bbac39fa4a79f83cbf1df6ccd8ff7069582a9fd8db1e52cea073bc2c697"
+  }
+}
