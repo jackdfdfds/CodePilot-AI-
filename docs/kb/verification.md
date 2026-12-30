@@ -78,6 +78,19 @@ foreach ($set in 'focus', 'scope', 'final') {
 
 添加 `--replay` 时使用已准备的本机 Docker 重放并逐项对比存档。两种方式均不调用厂商。新增实验保留独立结果文件，避免混用 [8 项初验](../../backend/bench/audit_multifile.py)和 [14 项复核](../../backend/bench/audit_preservation.py)。定位测试口径变动时看[报告负例](../../backend/tests/test_preservation_reports.py)。
 
+## 开源仓库修复对照
+
+[10 题报告](../v5-oss.md)以 `1620231` 对照原版 `eea7bc9`。先核对归档，再区分「正式提交且验证通过」和「预算截止时改动能通过」。后者会统计未发最终提交命令的工作区，不能把它算成正式交付。两种口径的分母都保留全部 10 题。
+
+```powershell
+.\.venv\Scripts\python.exe -B backend/bench/oss_results.py audit docs/v5-oss.json
+.\.venv\Scripts\python.exe -B backend/bench/oss_compare.py
+```
+
+上述命令只复核已有记录。要执行测试，按[重放步骤](../v5-oss.md#从公开仓库重放)拿到 Git 对象、依赖和镜像，然后在无网络容器复核测试集合、跳过项与官方修复。评测执行 pytest，不扩大应用内置的 unittest 验证范围。旧记录依赖锁定脚本的摘要。修改协议或算法时保留该版本，并给新实验单独建目录。只有 `oss_live.py live` 会发起付费模型请求，`reconcile` 只查询余额。
+
+Windows 下单独跑这 14 项检查时，若测试通过后又看到 `pyreadline3` 的 `Console.__del__` 句柄警告，可以在终端关闭 pytest 输出捕获复核。按上文的方法另建全新测试目录，将测试目标替换为 `backend/tests/test_oss_reports.py` 并加 `-s`。本次在启用捕获时复现警告，关闭后 14 项通过且正常退出。
+
 ## 统一入口多文件对照
 
 [这轮实验](../v5-unified.md)的两组都从 `POST /api/runs` 发起，使用 `intent=auto`。旧的显式 `edit` 实验单独保留。先在仓库根目录核对两批共 30 对工单、策略顺序、首轮请求摘要、统一指令、逐次用量、补丁与测试记录。
@@ -110,6 +123,8 @@ foreach ($file in 'v5-unified', 'v5-unified-stress') {
 3. 在独立副本里改一页，检查新关键词可以搜到、旧内容不会残留、无变化的下一次搜索不重新建块。若重命名文件，还要检查指向旧文件的链接。检索索引刷新不会自动修复 Markdown 链接。
 
 ## 验证范围
+
+**开源仓库（2026-12-30）**　[归档](../v5-oss.json)含 20 次真实尝试、141 次响应和 14 份非空改动。限额为每题 8 次请求。原版与 CodePilot 截止时各通过 3 题和 8 题，正式提交并通过各 0 题和 8 题。两个系统的模板、工具和提交方式不同，不能据此推断某项单独功能的收益。
 
 **统一入口与库存（2026-12-30）**　[30 对工单](../v5-unified.md)全部用 `auto` 重跑，按完整验收通过 25/30 → 28/30，调用 157 → 168，按量 0.34028736 → 0.37960672 元。库存订单 2/3 → 3/3，两组各 17 次。新版未通过的两张连续复查工单分别为折扣分摊未交补丁、游标翻页顺序错误。
 

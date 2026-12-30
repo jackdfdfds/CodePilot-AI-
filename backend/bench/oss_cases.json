@@ -1,0 +1,126 @@
+{
+  "codepilot": "16202319de054ca34bb11edee155c282d13d6a3a",
+  "tag": "v5.0.0-preview.unified-20261230",
+  "mini": "eea7bc9f9c5eed05a176203c4eb8734c95d26e1e",
+  "image": "python@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+  "repos": {
+    "more": {
+      "repo": "more-itertools/more-itertools",
+      "package": "more_itertools/"
+    },
+    "humanize": {
+      "repo": "python-humanize/humanize",
+      "package": "src/humanize/"
+    },
+    "semver": {
+      "repo": "python-semver/python-semver",
+      "package": "src/semver/"
+    }
+  },
+  "template": "请修复下面的实际缺陷。只修改已有的包内 Python 源文件，保持其他行为和公开接口兼容。不要改测试、文档或配置。如需临时脚本请放在 /tmp。项目已提供源码快照和 Python 3.12 环境，无 Git 历史、无网络，命令行查找请用 grep（无 rg）。最多 8 次模型请求，包含最终提交。\n\n",
+  "cases": [
+    {
+      "id": "M1",
+      "project": "more",
+      "title": "超长区间比较与哈希",
+      "base": "08dca284ba5446a026afdc34067b658f9da989eb",
+      "fix": "c629214760c78c0a2235e896d335cccfb3a64466",
+      "issue": "numeric_range 的元素数量超过 sys.maxsize 时，比较两个区间或计算哈希会引发 OverflowError，原生 range 却可以正常比较和作为字典键使用。请让相等性和哈希与原生 range 保持一致，正负步长都要支持。len() 本身的溢出行为要保留。"
+    },
+    {
+      "id": "M2",
+      "project": "more",
+      "title": "空输入窗口泄漏占位值",
+      "base": "4aeb4338ae1407d8da9723e86da99efeb446f719",
+      "fix": "af341af7fd98bd77246930eed7260ee64f83201e",
+      "issue": "replace 在输入为空且 window_size 大于 1 时会多产生一个 None，甚至触发谓词或替换。空输入必须始终得到空结果，且不调用谓词。非空输入中的真实 None 和现有窗口匹配语义需要保留。"
+    },
+    {
+      "id": "M3",
+      "project": "more",
+      "title": "反向切片过度消费",
+      "base": "b21ec4ee8e139ebe297e2221980a694bebb69523",
+      "fix": "e6ce1b0f65a57c459fc5004ad84158447b65b0ac",
+      "issue": "peekable 对非负起点、负步长且省略终点的切片会读完整个迭代器，遇到无限输入时无法返回。例如 p[5::-1] 只应从底层读取前 6 项。请修复这类切片的惰性，同时保持结果和随后迭代位置正确，不要破坏确实依赖尾部的切片。"
+    },
+    {
+      "id": "M4",
+      "project": "more",
+      "title": "假值校验器被忽略",
+      "base": "1ea82a711c69f590054987b5cb194157f8ce8ac4",
+      "fix": "67fcf640477c78605580f5ee703a54c73c1e7a8a",
+      "issue": "bucket 接受可调用的 validator，但如果这个对象的布尔值为假，校验就会失效。例如一个当前不允许任何键的可调用空集合仍会让数据进入桶。请确保显式提供的可调用校验器在取桶、成员判断和迭代时都生效，未传校验器的行为不变。"
+    },
+    {
+      "id": "H1",
+      "project": "humanize",
+      "title": "跨时区的相对日期",
+      "base": "b172d67eac6a623db14020653cb311d29338d01f",
+      "fix": "a47a89ea9111a5eaba138c391e8a564134a15c60",
+      "issue": "naturalday 和 naturaldate 处理带时区的 datetime 时偶尔会把今天显示成明天或昨天。比如机器在 UTC，已接近午夜，而用户所在时区已经是第二天。两个函数都应按传入时间所属时区的本地日期判断相对日期。保留对无时区时间、普通日期和较远日期的现有格式支持。"
+    },
+    {
+      "id": "H2",
+      "project": "humanize",
+      "title": "文件大小跨单位进位",
+      "base": "7574e0cc377d80db0d2756fc2c5e0b8799a6f8b4",
+      "fix": "823ad6096e1e5ba82ea876ce761fc2efebd76157",
+      "issue": "naturalsize(999999) 显示为 1000.0 kB，期望 1.0 MB。请在按调用方给定的精度舍入后正确处理单位进位，十进制、二进制和 GNU 模式都要支持。注意负值和已到最大单位的情况。"
+    },
+    {
+      "id": "H3",
+      "project": "humanize",
+      "title": "远期时间差溢出",
+      "base": "d16e6352c9785c5ab86de0133222bd22e89b0db2",
+      "fix": "318888db38ac12e5aaf3144546a11b8ebe60555d",
+      "issue": "naturaltime 处理 datetime(9999, 12, 31) 这样的远期日期会引发 OverflowError，precisedelta 等处理很大的负 timedelta 也有同样的问题。请让能够表示的长时间差正常格式化，保留过去、未来方向和常见时间差的输出。"
+    },
+    {
+      "id": "S1",
+      "project": "semver",
+      "title": "版本切片静默丢失字段",
+      "base": "72aba3e5f24239a1e7e6494d4a0845c59e33559e",
+      "fix": "011d37aced80bd24b6744717132b0126aa537967",
+      "issue": "Version 切片选到未定义字段时会静默丢掉这些位置，例如 Version.parse('1.2.3')[:4]。期望和单项访问一样抛 IndexError。空切片也应抛 IndexError，其余切片按正常的步长、反向和端点截断规则只判断实际选中的位置。"
+    },
+    {
+      "id": "S2",
+      "project": "semver",
+      "title": "预发布标识族识别错误",
+      "base": "1d515915d50b31f23fd1fb0f572ef608453e80e3",
+      "fix": "37ae009c7cacab8f1a87157ca2b484b8e18a0a78",
+      "issue": "Version.next_version('prerelease', token) 对带点的 token 和非法 token 处理不正确。合法的多段 token 要按字面标识匹配，同一系列继续递增，换系列重新开始。如 alpha.beta.1 配 alpha.beta 应得到 alpha.beta.2。兼容 rc3、rc.3 等旧格式。非法非空预发布 token 应抛 ValueError，空值语义和主版本部分升级不变。"
+    },
+    {
+      "id": "S3",
+      "project": "semver",
+      "title": "纯字母构建号无法递增",
+      "base": "1e8757912f633684e1a65d9d7c7e2270c3c79928",
+      "fix": "ea2524a51767cefab58a9b3bb6bcf38e5cdc7d54",
+      "issue": "Version.bump_build() 遇到完全不含数字的构建元数据时会原样返回。例如 1.2.3-rc.1+alpha 应变为 1.2.3-rc.1+alpha.0，再调一次变为 alpha.1。请处理多段纯文本构建号，已有数字和原本没有构建号时的行为保持兼容。"
+    }
+  ],
+  "order": [
+    "M3",
+    "H1",
+    "S2",
+    "M1",
+    "H2",
+    "S3",
+    "M2",
+    "S1",
+    "H3",
+    "M4"
+  ],
+  "wheels": {
+    "pytest-9.0.2-py3-none-any.whl": "711ffd45bf766d5264d487b917733b453d917afd2b0ad65223959f59089f875b",
+    "iniconfig-2.3.0-py3-none-any.whl": "f631c04d2c48c52b84d0d0549c99ff3859c98df65b3101406327ecc7d53fbf12",
+    "packaging-25.0-py3-none-any.whl": "29572ef2b1f17581046b3a2227d5c611fb25ec70ca1ba8554b24b0e69331a484",
+    "pluggy-1.6.0-py3-none-any.whl": "e920276dd6813095e9377c0bc5566d94c932c33b27a3e3945d8389c374dd4746",
+    "pygments-2.19.2-py3-none-any.whl": "86540386c03d588bb81d44bc3928634ff26449851e99741617ecb9037ee5ec0b",
+    "freezegun-1.5.5-py3-none-any.whl": "cd557f4a75cf074e84bc374249b9dd491eaeacd61376b9eb3c423282211619d2",
+    "python_dateutil-2.9.0.post0-py2.py3-none-any.whl": "a8b2bc7bffae282281c8140a97d3aa9c14da0b136dfe83f850eea9a5f7470427",
+    "six-1.17.0-py2.py3-none-any.whl": "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274",
+    "babel-2.17.0-py3-none-any.whl": "4d0b53093fdfb4b21c92b5213dba5a1b23885afa8383709427046b21c366e5f2"
+  }
+}
