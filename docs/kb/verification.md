@@ -85,7 +85,10 @@ foreach ($set in 'focus', 'scope', 'final') {
 ```powershell
 .\.venv\Scripts\python.exe -B backend/bench/oss_results.py audit docs/v5-oss.json
 .\.venv\Scripts\python.exe -B backend/bench/oss_compare.py
+.\.venv\Scripts\python.exe -B backend/bench/oss_budget.py compare
 ```
+
+最后一条命令离线对照[两档调用上限](../v5-oss-12.md)。它核对两份归档摘要、允许变化的预算字段、样本顺序、补丁和计量，分别汇总第 9～12 次费用与整轮费用变化。完整重建 12 次实验请用[独立评测副本](../v5-oss-12.md#从-git-对象重放补丁)。主目录的 `oss_results.py` 固定在原始 8 次协议，不能直接给它传 12 次归档。
 
 上述命令只复核已有记录。要执行测试，按[重放步骤](../v5-oss.md#从公开仓库重放)拿到 Git 对象、依赖和镜像，然后在无网络容器复核测试集合、跳过项与官方修复。评测执行 pytest，不扩大应用内置的 unittest 验证范围。旧记录依赖锁定脚本的摘要。修改协议或算法时保留该版本，并给新实验单独建目录。只有 `oss_live.py live` 会发起付费模型请求，`reconcile` 只查询余额。
 
@@ -123,6 +126,8 @@ foreach ($file in 'v5-unified', 'v5-unified-stress') {
 3. 在独立副本里改一页，检查新关键词可以搜到、旧内容不会残留、无变化的下一次搜索不重新建块。若重命名文件，还要检查指向旧文件的链接。检索索引刷新不会自动修复 Markdown 链接。
 
 ## 验证范围
+
+**开源仓库预算复测（2026-12-30）**　[12 次归档](../v5-oss-12.json)含新跑的 20 次尝试、184 次响应和 12 份非空改动。原版与 CodePilot 正式交付并通过各 1 题、8 题，计入未提交的正确改动后各 2 题、8 题。两组费用合计 0.86969352 元。原版新增的交付仅 H2，上轮已改对。CodePilot 两次都未通过 H1 和 S3。
 
 **开源仓库（2026-12-30）**　[归档](../v5-oss.json)含 20 次真实尝试、141 次响应和 14 份非空改动。限额为每题 8 次请求。原版与 CodePilot 截止时各通过 3 题和 8 题，正式提交并通过各 0 题和 8 题。两个系统的模板、工具和提交方式不同，不能据此推断某项单独功能的收益。
 
