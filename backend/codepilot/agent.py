@@ -11,6 +11,7 @@ from .catalog import Catalog, Target, sensitive
 from .citations import check_citations
 from .context import ObservedContext, selector_config
 from .interfaces import interface_notes
+from .local_checks import local_checks
 from .patches import EditProject
 from .progress import ProgressTracker, unsuccessful
 from .providers import AUTO_SYSTEM, EDIT_SYSTEM, SYSTEM, BaseModelAdapter, ProviderModel, RejectedTurn
@@ -201,8 +202,15 @@ class WorkbenchAgent(DefaultAgent):
                 )
             elif not read and 2 < left <= 4:
                 advice.append("请尽快转向当前实现。路径未知先查项目目录，已知则直接并行读取关键文件。")
+            local = local_checks(selected, project) if read else ""
             if read >= 2:
-                advice.append(self.interface_hint(selected))
+                cross_file = self.interface_hint(selected)
+                # A test file read alongside the implementation need not imply
+                # that the fix belongs in a shared helper.
+                if not local or cross_file != INTERFACE_HINT:
+                    advice.append(cross_file)
+            if local:
+                advice.append(local)
             if self.proposal_rejected:
                 advice.append(RETRY_HINT)
             if self.model.unified and advice:
