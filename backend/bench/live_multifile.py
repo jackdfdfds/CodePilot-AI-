@@ -7,12 +7,13 @@ import re
 import sys
 import tempfile
 import time
-from contextlib import closing
+from contextlib import ExitStack, closing
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
 import httpx
+from fastapi.testclient import TestClient
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -25,6 +26,7 @@ from bench.multifile_metrics import (  # noqa: E402
     EXPERIMENTS,
     LIMIT,
     PRESERVATION,
+    UNIFIED,
     canonical,
     policies,
     prompt,
@@ -36,8 +38,17 @@ from bench.multifile_metrics import (  # noqa: E402
 )
 from codepilot import ROOT, VERSION  # noqa: E402
 from codepilot.agent import INTERFACE_HINT, RETRY_HINT, Runner, WorkbenchAgent  # noqa: E402
+from codepilot.app import create_app  # noqa: E402
 from codepilot.catalog import DEEPSEEK, Catalog, sensitive  # noqa: E402
-from codepilot.interfaces import CONTRACT_HINT, EXAMPLE_HINT, HEADER_NOTE, RECORD_NOTE, SEGMENT_NOTE  # noqa: E402
+from codepilot.interfaces import (  # noqa: E402
+    CONTRACT_HINT,
+    EXAMPLE_HINT,
+    HEADER_NOTE,
+    RECORD_NOTE,
+    SEGMENT_NOTE,
+    STATE_NOTE,
+)
+from codepilot.providers import AUTO_SYSTEM  # noqa: E402
 from codepilot.retrieval import SearchIndex  # noqa: E402
 from codepilot.schema import CreateRequest, uid  # noqa: E402
 from codepilot.store import Store  # noqa: E402
@@ -59,6 +70,8 @@ PINNED = {
     "preserve-focus": "361c1a939f52e56a70e6438c79f913090d44fc857937c79f81ac65434a13980e",
     "preserve-scope": "4f3dbf6d897811a79a08c417ad65326c2c64c978e9e8ca1d62525bd4ec616932",
     "preserve-final": "49bdf2159360f6406467bcd69b1f0b06be7dc68c2916e495dcd03e9f5c925754",
+    "unified": RECOVERY_SHA256,
+    "unified-stress": STRESS_SHA256,
 }
 PARAMETERS = dict(
     thinking="disabled",
@@ -71,6 +84,19 @@ PARAMETERS = dict(
 )
 
 
+def parameters(experiment):
+    if experiment not in UNIFIED:
+        return PARAMETERS
+    return dict(
+        PARAMETERS,
+        intent="auto",
+        entrypoint="POST /api/runs",
+        baseline="9d505b78dbf6747c0865e311b7b2873389ed7525",
+        treatment="guarded-dictionary-reset",
+        system_sha256=canonical(AUTO_SYSTEM),
+    )
+
+
 def now():
     return datetime.now(timezone.utc).isoformat()
 
@@ -79,8 +105,9 @@ class PairedMeter(Meter):
     """Set the same decoding temperature in both arms and attest actual hint delivery."""
 
     def __init__(self, tariff, budget, *, send=None, experiment="main"):
-        self.preserve = experiment in PRESERVATION
-        self.header_checks = experiment == "preserve-final"
+        self.unified = experiment in UNIFIED
+        self.preserve = experiment in PRESERVATION or self.unified
+        self.header_checks = experiment == "preserve-final" or self.unified
         self.examples = experiment == "contracts-examples" or self.preserve
         self.contracts = experiment.startswith("contracts") or self.preserve
         self.completion = experiment == "completion" or self.contracts
@@ -129,6 +156,12 @@ class PairedMeter(Meter):
                     )
                 if self.header_checks:
                     self.records[-1]["header_hint"] = any(HEADER_NOTE in text for text in extra)
+                if self.unified:
+                    self.records[-1].update(
+                        auto_system=body["messages"][0]["content"] == AUTO_SYSTEM,
+                        state_hint=any(STATE_NOTE in text for text in extra),
+                        auto_final=any("这是最后一次请求，不能再查询。" in text for text in extra),
+                    )
         return response
 
 
@@ -154,7 +187,13 @@ class ExampleAgent(WorkbenchAgent):
     preserve_boundaries = False
 
 
-class BoundaryAgent(WorkbenchAgent):
+class BeforeStateChecks(WorkbenchAgent):
+    """The unified policy at 9d505b7, with all prior CSV and route checks enabled."""
+
+    state_checks = False
+
+
+class BoundaryAgent(BeforeStateChecks):
     """First preservation trial, before specializing the two parsing entry points."""
 
     header_checks = False
@@ -217,12 +256,23 @@ def trial(base, case, scenario, arm, meter, key, controls, candidates):
         path.parent.mkdir(exist_ok=True, parents=True)
         path.write_bytes(raw)
     db = base / "bench.sqlite3"
-    catalog = Catalog(db, key=key)
-    with (
-        closing(Store(db, lambda: None)) as store,
-        closing(SearchIndex(base / "index", model_dir=base / "absent")) as index,
-    ):
-        runner = Runner(store, catalog, meter, search_index=index)
+    with ExitStack() as stack:
+        if meter.unified:
+            # Exercise the same route and local workspace registration as the composer.
+            # Only the in-process web client is local; the metered provider transport is live.
+            app = create_app(db_path=db, key=key, transport=meter)
+            client = stack.enter_context(TestClient(app, base_url="http://127.0.0.1"))
+            store, catalog, runner = app.state.store, app.state.catalog, app.state.runner
+            app.state.search_index.vectors.model_dir = base / "absent"
+            check(client.get("/api/bootstrap").json()["unified_tasks"], "Unified entry unavailable")
+            workspace = client.post("/api/workspaces", json={"path": str(project.resolve())})
+            workspace_id = workspace.raise_for_status().json()["id"]
+        else:
+            catalog = Catalog(db, key=key)
+            store = stack.enter_context(closing(Store(db, lambda: None)))
+            index = stack.enter_context(closing(SearchIndex(base / "index", model_dir=base / "absent")))
+            runner = Runner(store, catalog, meter, search_index=index)
+            workspace_id = store.register(project).id
         treatment = ExampleAgent if meter.examples else ContractAgent if meter.contracts else PilotAgent
         runner.agent_type = {
             "on": WorkbenchAgent,
@@ -230,23 +280,31 @@ def trial(base, case, scenario, arm, meter, key, controls, candidates):
             "before": BeforeCompletion if meter.completion else BeforeRecovery,
             "after": treatment if meter.completion else BeforeCompletion,
         }[arm]
-        if meter.preserve:
-            updated = WorkbenchAgent if meter.header_checks else BoundaryAgent
+        if meter.unified:
+            runner.agent_type = {"before": BeforeStateChecks, "after": WorkbenchAgent}[arm]
+        elif meter.preserve:
+            updated = BeforeStateChecks if meter.header_checks else BoundaryAgent
             runner.agent_type = {"before": ExampleAgent, "after": updated}[arm]
         req = CreateRequest(
             goal=prompt(case, scenario),
-            workspace_id=store.register(project).id,
+            workspace_id=workspace_id,
             request_id=uid(),
             max_calls=LIMIT,
             provider=DEEPSEEK.id,
             model=MODEL,
-            intent="edit",
+            intent="auto" if meter.unified else "edit",
             consent=True,
             allow_project=True,
         )
         first = len(meter.records)
         start = time.monotonic()
-        run = wait(store, runner.start(req).id, 600)
+        if meter.unified:
+            created = client.post("/api/runs", json=req.model_dump(mode="json")).raise_for_status().json()
+            check(created["intent"] == "auto", "Unexpected creation intent")
+            task_id = created["id"]
+        else:
+            task_id = runner.start(req).id
+        run = wait(store, task_id, 600)
         elapsed = round(1000 * (time.monotonic() - start))
         if meter.failure:
             raise RuntimeError(meter.failure)
@@ -265,6 +323,9 @@ def trial(base, case, scenario, arm, meter, key, controls, candidates):
             trace=trace(case, run),
             outcome="task_failed" if run.status == "failed" else "no_patch",
         )
+        if meter.unified:
+            check(run.intent == "auto" and calls[0]["auto_system"], "Unified request did not reach provider")
+            row["intent"] = run.intent
         if meter.inspect_tools:
             for step, item in zip(run.rounds, row["trace"], strict=True):
                 item["narrowed"] = bool(step.note)
@@ -421,7 +482,7 @@ def run(output, tariff, budget, experiment="main", resume_from=None):
         mode="paired-live",
         version=VERSION,
         model=MODEL,
-        parameters=PARAMETERS,
+        parameters=parameters(experiment),
         corpus_sha256=controls["corpus_sha256"],
         image=image,
         started_at=now(),

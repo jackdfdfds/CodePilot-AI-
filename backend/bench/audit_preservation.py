@@ -98,6 +98,11 @@ def cohort(report):
 def replay(report, controls):
     """Rebuild fresh projects, never execute a proposal on the host."""
     check_protocol(report, controls)
+    return replay_validated_cases(report, controls)
+
+
+def replay_validated_cases(report, controls):
+    """Run the 14-test suite after the caller has audited its cohort and candidate hashes."""
     outcomes = {}
     cases = {case.id: case for case in CASES}
     with tempfile.TemporaryDirectory(prefix="cp-preservation-") as tmp:

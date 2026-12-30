@@ -113,6 +113,7 @@ class WorkbenchAgent(DefaultAgent):
     interface_examples = True
     preserve_boundaries = True
     header_checks = True
+    state_checks = True
     patch_repeat_instruction = (
         "不要重复相同操作。检查失败的替换项，调整定位片段或变更清单，再单独提交整份提案。"
         "遵守原有权限和拒绝记录，依据不足时说明限制。"
@@ -155,6 +156,7 @@ class WorkbenchAgent(DefaultAgent):
                 examples=self.interface_examples,
                 preserve=self.preserve_boundaries,
                 header_checks=self.header_checks,
+                state_checks=self.state_checks,
             )
             or INTERFACE_HINT
         )

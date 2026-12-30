@@ -16,7 +16,7 @@ sys.path.insert(0, str(HERE.parent))
 
 from bench.check_multifile import BASELINE, check, inventory, validate  # noqa: E402
 from bench.deepseek_usage import MODEL, PRICE_URL, RATES, money  # noqa: E402
-from bench.live_multifile import PARAMETERS, PINNED  # noqa: E402
+from bench.live_multifile import PARAMETERS, PINNED, parameters  # noqa: E402
 from bench.multifile_cases import CASES, NAMES  # noqa: E402
 from bench.multifile_metrics import (  # noqa: E402
     EXAMPLE_CASES,
@@ -26,6 +26,7 @@ from bench.multifile_metrics import (  # noqa: E402
     PRESERVATION,
     PRESERVATION_TICKETS,
     RECOVERY_ARMS,
+    UNIFIED,
     canonical,
     policies,
     prompt_digest,
@@ -49,6 +50,12 @@ COMPLETION_STRESS = BASELINE.with_name("v5-completion-stress.json")
 COMPLETION_FOCUS = BASELINE.with_name("v5-completion-focus.json")
 COMPLETION_EXAMPLES = BASELINE.with_name("v5-completion-examples.json")
 PROBES = {"missing": "search_code", "read": "read_file", "directory": "list_files"}
+# One first provider request per ticket, in schedule order. Captured without
+# inference through POST /api/runs at 9d505b7 with the same temperature override.
+UNIFIED_INPUTS = {
+    "unified": "c44be6a8b8ab54e12f585584ff3528cacfaa58d293e6932d593dd243166a3b7a",
+    "unified-stress": "3fbd41617c97287037445106f5e2110e527e5d0c019d6266cb3f6ab3c14af506",
+}
 
 
 def nonnegative(n):
@@ -159,9 +166,12 @@ def audit_recovery(row, *, completion=False):
         check(row["failure_kind"] == expected, "Incorrect legacy overflow classification")
 
 
-def audit_completion(row, *, contracts=False, examples=False, preserve=False, header_checks=False):
+def audit_completion(
+    row, *, contracts=False, examples=False, preserve=False, header_checks=False, unified=False
+):
     """Reconstruct which prompts should contain each hint from the prior approved actions."""
-    enabled = preserve or row["arm"] == "after"
+    improved = row["arm"] == "after"
+    enabled = preserve or improved
     approved = set()
     retry = False
     for turn, (step, call) in enumerate(zip(row["trace"], row["calls"], strict=True), 1):
@@ -184,14 +194,14 @@ def audit_completion(row, *, contracts=False, examples=False, preserve=False, he
             check("example_hint" not in call, "Example outside its cohort")
         for key, family in (("record_hint", "csv"), ("segment_hint", "routes")):
             if preserve:
-                eligible = row["arm"] == "after" and row["id"] == family and call.get("example_hint")
+                eligible = (unified or improved) and row["id"] == family and call.get("example_hint")
                 check(
                     type(call.get(key)) is bool and (not call[key] or eligible), "Preservation hint mismatch"
                 )
             else:
                 check(key not in call, "Preservation hint outside its cohort")
         if header_checks:
-            eligible = row["arm"] == "after" and row["id"] == "csv" and call.get("example_hint")
+            eligible = (unified or improved) and row["id"] == "csv" and call.get("example_hint")
             check(
                 type(call.get("header_hint")) is bool and (not call["header_hint"] or eligible),
                 "Header hint mismatch",
@@ -200,7 +210,16 @@ def audit_completion(row, *, contracts=False, examples=False, preserve=False, he
             check("header_hint" not in call, "Header hint outside its cohort")
         check(call["retry_hint"] is (active and retry), "Retry hint mismatch")
         check(call["last_lookup_hint"] is (active and turn == LIMIT - 1), "Last lookup hint mismatch")
-        check(call["final_hint"] is (active and turn == LIMIT), "Final hint mismatch")
+        check(call["final_hint"] is (not unified and active and turn == LIMIT), "Final hint mismatch")
+        if unified:
+            check(call.get("auto_system") is main, "Unexpected unified system instruction")
+            check(call.get("auto_final") is (main and turn == LIMIT), "Unified final hint mismatch")
+            # For this frozen project the only example is the dict passed to the
+            # ledger. Both the example and the state note fit for every read order.
+            eligible = improved and row["id"] == "orders" and call["example_hint"]
+            check(call.get("state_hint") is eligible, "State hint inconsistent with visible examples")
+        else:
+            check(not {"state_hint", "auto_final", "auto_system"}.intersection(call), "Mixed protocols")
         if not main:
             check("rejection" not in step, "Proposal during summary")
             continue
@@ -312,7 +331,11 @@ def audit(data, controls, *, checkpoint=False, pending_write=False):
         data["corpus_sha256"] == controls["corpus_sha256"] and data["image"] == controls["image"],
         "Unexpected corpus or image",
     )
-    check(data["parameters"] == PARAMETERS and data["model"] == MODEL, "Wrong experiment protocol")
+    experiment = data.get("experiment", "main")
+    unified = experiment in UNIFIED
+    check(
+        data["parameters"] == parameters(experiment) and data["model"] == MODEL, "Wrong experiment protocol"
+    )
     tariff = data["tariff"]
     rates = [Decimal(n) for n in data["cny_per_million"]]
     check(
@@ -322,7 +345,6 @@ def audit(data, controls, *, checkpoint=False, pending_write=False):
     start = datetime.fromisoformat(data["started_at"])
     end = datetime.now(timezone.utc) if checkpoint else datetime.fromisoformat(data["finished_at"])
     actual = data["rows"]
-    experiment = data.get("experiment", "main")
     check(experiment in EXPERIMENTS, "Unknown experiment")
     if experiment in PINNED:
         check(data["prompt_sha256"] == prompt_digest(experiment) == PINNED[experiment], "Changed prompts")
@@ -347,12 +369,14 @@ def audit(data, controls, *, checkpoint=False, pending_write=False):
     for row, (case, scenario, arm) in zip(actual, plan[: len(actual)], strict=True):
         check((row["id"], row["scenario"], row["arm"]) == (case.id, scenario, arm), "Unmatched pair or order")
         check(row["probe"] == (case.probe if scenario != "regular" else None), "Probe mismatch")
+        if unified:
+            check(row.get("intent") == "auto", "Wrong intent for unified trial")
         for step in row["trace"]:
             for op in step["ops"]:
                 check(not op["legacy"] or op["tool"] == PROBES[case.probe], "Unexpected probe operation")
         audit_trace(row)
         if arm in RECOVERY_ARMS:
-            preserve = experiment in PRESERVATION
+            preserve = experiment in PRESERVATION or unified
             completion = experiment == "completion" or experiment.startswith("contracts") or preserve
             audit_recovery(row, completion=completion)
             if completion:
@@ -361,13 +385,16 @@ def audit(data, controls, *, checkpoint=False, pending_write=False):
                     contracts=experiment.startswith("contracts") or preserve,
                     examples=experiment == "contracts-examples" or preserve,
                     preserve=preserve,
-                    header_checks=experiment == "preserve-final",
+                    header_checks=experiment == "preserve-final" or unified,
+                    unified=unified,
                 )
         audit_verdict(row, case, controls, data["candidates"])
         first = row["calls"][0]["request_sha256"]
         check(prompts.setdefault((case.id, scenario), first) == first, "Initial requests differ within pair")
     distinct = len({(case.id, s) for case, s, _ in plan[: len(actual)]})
     check(len(set(prompts.values())) == distinct, "Unexpectedly duplicated prompt")
+    if unified and len(actual) == size:
+        check(canonical(list(prompts.values())) == UNIFIED_INPUTS[experiment], "Changed unified input")
     stops = list(data.get("network_stops", []))
     if checkpoint and not pending_write:
         stops.append(dict(data["interrupted"], position=len(actual)))

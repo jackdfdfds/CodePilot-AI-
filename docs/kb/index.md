@@ -22,6 +22,7 @@ CodePilot 在本机运行。用户可浏览和搜索项目，授权助手读源�
 | 发送时为什么会闪出“正在打开”，追问怎样保留已展开的记录？ | [连续发送](agent.md#连续发送) · [界面复测](verification.md#原有行为回归和界面复测) | [会话状态](../../frontend/src/useWorkbench.ts) · [输入框](../../frontend/src/AskBox.vue) · [浏览器回归](../../frontend/e2e/workbench.spec.ts) |
 | 生成结果后顶栏消失、底部留白怎么办？ | [长回复的滚动范围](patches.md#长回复的滚动范围) · [界面复测](verification.md#原有行为回归和界面复测) | [回复定位](../../frontend/src/App.vue) · [标题样式](../../frontend/src/style.css) · [浏览器回归](../../frontend/e2e/workbench.spec.ts) |
 | 两份 CSV 的空字段和路由根路径回归修好了吗？ | [真实模型逐单对照](../v5-preservation.md) · [14 项重放](verification.md#原有行为回归和界面复测) | [离线复核](../../backend/bench/audit_preservation.py) · [提示隔离](../../backend/tests/test_preservation.py) · [报告测试](../../backend/tests/test_preservation_reports.py) |
+| 统一入口下，取消未知订单会阻止首次预留吗？30 组修复花了多少？ | [库存回归与逐单对照](../v5-unified.md) · [复核方法](verification.md#统一入口多文件对照) | [状态识别](../../backend/codepilot/interfaces.py) · [汇总核验](../../backend/bench/audit_unified.py) · [协议测试](../../backend/tests/test_unified_multifile.py) |
 | 为什么显示“仅公开测试通过”？已应用的工单如何补测？ | [验证补丁](../quickstart.md#验证补丁) · [复测已应用的样例](../v5-completion.md#复测已经应用的样例) · [原有行为检查](../v5-completion.md#原有行为回归检查) | [验收状态](../../frontend/src/PatchVerification.vue) · [离线复测](../../backend/bench/check_interfaces.py) · [回归用例](../../backend/tests/test_completion_reports.py) |
 | 改完跑哪些测试，怎么排除环境问题？ | [测试与排障](verification.md) | [测试配置](../../pyproject.toml) · [模拟服务](../../backend/tests/conftest.py) |
 
@@ -38,7 +39,7 @@ CodePilot 在本机运行。用户可浏览和搜索项目，授权助手读源�
 | 要确认的范围 | 核对结果与依据 |
 | --- | --- |
 | Git 提交 | `e8822ee` 是 V2.0 的开发基点。用 `git rev-parse HEAD` 查看本地提交，用 `git ls-remote origin refs/heads/main` 核对远程主分支。 |
-| 源码版本 | [后端版本](../../backend/codepilot/__init__.py) 和 [前端版本](../../frontend/package.json) 均为 **5.0.0-dev.1**。已有[离线验证器对照](../v5-verification.md)、[短函数修复对照](../v5-live-repairs.md)、[多文件纠偏实验](../v5-multifile.md)、[提前中止优化对照](../v5-recovery.md)、[调用预算与隐藏验收对照](../v5-completion.md)、[原有行为回归对照](../v5-preservation.md)和[统一入口三轮实测](../v5-unified-smoke.json)，尚未正式发布。 |
+| 源码版本 | [后端版本](../../backend/codepilot/__init__.py) 和 [前端版本](../../frontend/package.json) 均为 **5.0.0-dev.1**。已有[离线验证器对照](../v5-verification.md)、[短函数修复对照](../v5-live-repairs.md)、[多文件纠偏实验](../v5-multifile.md)、[提前中止优化对照](../v5-recovery.md)、[调用预算与隐藏验收对照](../v5-completion.md)、[原有行为回归对照](../v5-preservation.md)、[统一入口三轮实测](../v5-unified-smoke.json)和[统一入口 30 组对照](../v5-unified.md)，尚未正式发布。 |
 | 正在运行的服务 | 按[启动与版本核对](startup.md)检查浏览器连到的服务。工作区版本不能证明运行版本或发布状态。 |
 
 旧交接单中“V4.0 尚未写入业务代码”描述的是开发起点。工作区已有实现和 [V4 检索验收](../v4-acceptance.md)。[历次验收](../acceptance.md)也保留了 V2、V3 的记录。验证范围见[测试与排障](verification.md)。

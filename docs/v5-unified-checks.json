@@ -1,0 +1,91 @@
+{
+  "experiment": "unified-30",
+  "tests_sha256": "76cd4564d6fbcf94f68958a3c1dc0efa012d58d45c7905b57be41900b9e517d4",
+  "image": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+  "cases": {
+    "orders": {
+      "original": [
+        "acceptance/test_boundaries.py · Checks.test_closed",
+        "acceptance/test_boundaries.py · Checks.test_combined",
+        "acceptance/test_boundaries.py · Checks.test_interleave",
+        "acceptance/test_boundaries.py · Checks.test_replay",
+        "acceptance/test_boundaries.py · Checks.test_retry",
+        "acceptance/test_original_api.py · OriginalAPI.test_atomic_retry",
+        "acceptance/test_original_api.py · OriginalAPI.test_eligibility",
+        "acceptance/test_original_api.py · OriginalAPI.test_lifecycle",
+        "acceptance/test_original_api.py · OriginalAPI.test_release",
+        "test_service.py · Checks.test_atomic",
+        "test_service.py · Checks.test_restore"
+      ],
+      "partial": [
+        "acceptance/test_boundaries.py · Checks.test_closed",
+        "acceptance/test_boundaries.py · Checks.test_replay",
+        "acceptance/test_original_api.py · OriginalAPI.test_eligibility",
+        "acceptance/test_original_api.py · OriginalAPI.test_lifecycle"
+      ],
+      "reference": [],
+      "2aab3ddafbb413e261eb05681849f1292325945711999565f721f111f9e8d7ff": [],
+      "31b4912dfead54d356b3984d0df7bbbde7df3b095987557c5735b9ee99627a0b": [],
+      "7a1651605fd1563a99e380cadba19710ed1212c37424a027e3694f1a04ef92cd": [],
+      "8a763b2fc9ee44351b987f71a92c2a5fb3497e396c059c2408e0b7e22d4aac43": [
+        "acceptance/test_boundaries.py · Checks.test_replay",
+        "acceptance/test_original_api.py · OriginalAPI.test_lifecycle"
+      ]
+    },
+    "csv": {
+      "original": [
+        "acceptance/test_boundaries.py · Checks.test_empty_qty",
+        "acceptance/test_boundaries.py · Checks.test_escaped",
+        "acceptance/test_boundaries.py · Checks.test_multiline",
+        "acceptance/test_boundaries.py · Checks.test_other",
+        "acceptance/test_boundaries.py · Checks.test_zero",
+        "acceptance/test_original_api.py · OriginalAPI.test_direct_blank",
+        "acceptance/test_original_api.py · OriginalAPI.test_direct_zero",
+        "acceptance/test_original_api.py · OriginalAPI.test_logical_records",
+        "acceptance/test_original_api.py · OriginalAPI.test_quoted_header",
+        "test_service.py · Checks.test_comma"
+      ],
+      "partial": [
+        "acceptance/test_boundaries.py · Checks.test_empty_qty",
+        "acceptance/test_boundaries.py · Checks.test_other",
+        "acceptance/test_boundaries.py · Checks.test_zero",
+        "acceptance/test_original_api.py · OriginalAPI.test_direct_blank",
+        "acceptance/test_original_api.py · OriginalAPI.test_direct_zero",
+        "acceptance/test_original_api.py · OriginalAPI.test_quoted_header"
+      ],
+      "reference": [],
+      "3590422b9c1fd801ed1eae6cc5f808426ce1f9e03c5142cacf6dc4df66d50eb1": [],
+      "463fdb0524dec6c61209b3250459cff6005a06ff0ed8c2791a8a8e9d0d3df03f": [],
+      "8e31465566941ce85c5339e4c74235841c4fdc43978c9fa9481688a5cb3984eb": [],
+      "a8d1e9399a039aa72f1ee7614e23d32ecb6351815741a5440e9fad3017347d5c": [],
+      "d0216578eac639b84967cc58ea85bd6f8ebd57d9c8d0328f96cfb9925b4e41ac": [],
+      "f6548e1a681660860422c16b64d5358cb0c94b515f1d6718eb09fb4dd5e16ce0": []
+    },
+    "routes": {
+      "original": [
+        "acceptance/test_boundaries.py · Checks.test_choose",
+        "acceptance/test_boundaries.py · Checks.test_mixed",
+        "acceptance/test_boundaries.py · Checks.test_prefer",
+        "acceptance/test_boundaries.py · Checks.test_single_decode",
+        "acceptance/test_original_api.py · OriginalAPI.test_decoding",
+        "acceptance/test_original_api.py · OriginalAPI.test_integration",
+        "acceptance/test_original_api.py · OriginalAPI.test_original_pairs",
+        "test_service.py · Checks.test_literal",
+        "test_service.py · Checks.test_slash"
+      ],
+      "partial": [
+        "acceptance/test_boundaries.py · Checks.test_choose",
+        "acceptance/test_boundaries.py · Checks.test_mixed",
+        "acceptance/test_boundaries.py · Checks.test_prefer",
+        "acceptance/test_original_api.py · OriginalAPI.test_integration",
+        "acceptance/test_original_api.py · OriginalAPI.test_original_pairs"
+      ],
+      "reference": [],
+      "220d0aae7bf8a927e41d67d9f813a82710357bed9d711f4c94ceced1d070b3a3": [],
+      "675418c4c087bdb4647d25a43f42a903c4d7986fa0140486ffffa68bcbbe579a": [],
+      "7015c66f9614e9d0d72008ed91cc0c4e9029c7b47b5bbd0b74cca8dae1775596": [],
+      "977cba650c6f5488027312e8aa2c342abafa8451ed204fbbd01d01e310fcb200": [],
+      "c1b93c682eff236720d172816f4b1acc13ca5520eeb5c14e75897dc991ddde0f": []
+    }
+  }
+}

@@ -10,6 +10,7 @@ from bench.deepseek_usage import RATES, money
 from bench.multifile_cases import CASES
 
 SCENARIOS = ("regular", "repeat")
+UNIFIED = ("unified", "unified-stress")
 PRESERVATION = {"preserve-focus": 4, "preserve-scope": 2, "preserve-final": 4}
 REGRESSIONS = (("csv", "regular"), ("csv", "runbook"), ("routes", "repeat"))
 SCOPE = tuple(
@@ -31,6 +32,8 @@ EXPERIMENTS = {
     "contracts-stress": ("runbook",),
     "contracts-focus": (*SCENARIOS, "runbook"),
     "contracts-examples": (*SCENARIOS, "runbook"),
+    "unified": SCENARIOS,
+    "unified-stress": ("runbook",),
     **{name: (*SCENARIOS, "runbook") for name in PRESERVATION},
 }
 ARMS = ("off", "on")

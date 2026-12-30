@@ -78,6 +78,26 @@ foreach ($set in 'focus', 'scope', 'final') {
 
 添加 `--replay` 时使用已准备的本机 Docker 重放并逐项对比存档。两种方式均不调用厂商。新增实验保留独立结果文件，避免混用 [8 项初验](../../backend/bench/audit_multifile.py)和 [14 项复核](../../backend/bench/audit_preservation.py)。定位测试口径变动时看[报告负例](../../backend/tests/test_preservation_reports.py)。
 
+## 统一入口多文件对照
+
+[这轮实验](../v5-unified.md)的两组都从 `POST /api/runs` 发起，使用 `intent=auto`。旧的显式 `edit` 实验单独保留。先在仓库根目录核对两批共 30 对工单、策略顺序、首轮请求摘要、统一指令、逐次用量、补丁与测试记录。
+
+```powershell
+.\.venv\Scripts\python.exe -B backend/bench/audit_unified.py --table
+```
+
+去掉 `--table` 看各场景的修复、调用和费用明细。有 Docker 时，按下面的顺序重放原 8 项，以及库存、CSV、路由共 9 对工单的 14 项检查。这些命令不会发起模型请求。
+
+```powershell
+foreach ($file in 'v5-unified', 'v5-unified-stress') {
+    .\.venv\Scripts\python.exe -B backend/bench/audit_multifile.py --report "docs/$file.json" --replay
+    if ($LASTEXITCODE) { throw "重放失败 $file" }
+}
+.\.venv\Scripts\python.exe -B backend/bench/audit_unified.py --replay --table
+```
+
+定位库存问题时，先看[调用方与状态判断](agent.md)是否都在本轮授权上下文里。再用[历史补丁测试](../../backend/tests/test_unified_reports.py)独立复现取消未知订单后的首次预留。保留模型对库存和台账的更改，只还原调用方，能帮助区分是哪处修改破坏了行为。诊断副本不能计入模型成绩。
+
 ## 建库时复现过的两类环境问题
 
 - **大量用例报“请选择具体项目”或 422**　先看样例项目的完整路径。Windows 默认临时目录可能位于 `AppData` 下。[workspaces.py](../../backend/codepilot/workspaces.py) 的 `check_root` 会拒绝祖先路径中的 `SKIP` 项。改用上面的新建目录，保留产品原有的路径保护。
@@ -90,6 +110,8 @@ foreach ($set in 'focus', 'scope', 'final') {
 3. 在独立副本里改一页，检查新关键词可以搜到、旧内容不会残留、无变化的下一次搜索不重新建块。若重命名文件，还要检查指向旧文件的链接。检索索引刷新不会自动修复 Markdown 链接。
 
 ## 验证范围
+
+**统一入口与库存（2026-12-30）**　[30 对工单](../v5-unified.md)全部用 `auto` 重跑，按完整验收通过 25/30 → 28/30，调用 157 → 168，按量 0.34028736 → 0.37960672 元。库存订单 2/3 → 3/3，两组各 17 次。新版未通过的两张连续复查工单分别为折扣分摊未交补丁、游标翻页顺序错误。
 
 **CSV、路由和发送面板（2026-12-29）**　[最终版目标三单](../v5-preservation.md#最终版独立复测)各四轮，按 14 项全过计 4/12 → 12/12，调用 74 → 74，按量 0.14169120 → 0.14416016 元。额外一张 CSV 含在最终四单 4/16 → 16/16 中。前一阶段扩展组 11/18 → 16/18，出现一次库存失败。三批共 545 次请求，约 1.06 元。每批独立重放两遍，结果一致。开启 Docker 集成后完整后端 436 项、浏览器 82 项通过，另有跨尺寸的独立界面复测。详见[验收记录](../acceptance.md)。
 

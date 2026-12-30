@@ -23,6 +23,12 @@ DICT_NOTE = (
     "调用方使用普通 Python dict。逐个核对内置字典的方法和参数，不能依赖子类专用操作。"
     "用非空字典连续推演两次操作，区分缺键、空值和零值，核对写入应按原值增减还是直接覆盖。"
 )
+STATE_NOTE = (
+    "状态自检。调用方在 get 命中真值时才把该键置为 None。缺键时该分支不写入，"
+    "不要把未命中也改成写入占位。被调函数的 not get 无法区分缺键和已有的 None。"
+    "若要求保留原有状态转换，保持调用方分支不动，在被调函数中检查键是否存在。"
+    "分别推演未命中后首次登记、已置空后再次登记。"
+)
 SOURCE_NOTE = (
     "分别推演两个入口。上游读入原始数据时，检查是否要在解析或分隔前清理开头的标记。"
     "再绕开上游，把完全未经清理的首项直接传给下游，逐项核对用户要求的规范化，包括开头的标记。"
@@ -290,7 +296,73 @@ def _signatures(modules):
     return result
 
 
-def _relations(modules, examples, preserve, header_checks):
+def _get_pair(expr):
+    """Recognize only a direct mapping.get(key), without an explicit default."""
+    if (
+        isinstance(expr, ast.Call)
+        and isinstance(expr.func, ast.Attribute)
+        and expr.func.attr == "get"
+        and isinstance(expr.func.value, ast.Name)
+        and len(expr.args) == 1
+        and isinstance(expr.args[0], ast.Name)
+        and not expr.keywords
+    ):
+        return expr.func.value.id, expr.args[0].id
+    return None
+
+
+def _guarded_resets(nodes, bindings):
+    """A positive guard and a write of None must refer to the same mapping and key."""
+    pairs = set()
+    for node in nodes:
+        if not isinstance(node, ast.If) or node.orelse:
+            continue
+        test = node.test
+        terms = test.values if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And) else [test]
+        guards = {_get_pair(term) for term in terms}
+        for stmt in node.body:
+            if not (
+                isinstance(stmt, ast.Assign)
+                and len(stmt.targets) == 1
+                and isinstance(stmt.value, ast.Constant)
+                and stmt.value.value is None
+            ):
+                continue
+            target = stmt.targets[0]
+            if (
+                isinstance(target, ast.Subscript)
+                and isinstance(target.value, ast.Name)
+                and isinstance(target.slice, ast.Name)
+                and bindings[target.slice.id] <= 1
+            ):
+                pair = target.value.id, target.slice.id
+                if pair in guards:
+                    pairs.add(pair)
+    return pairs
+
+
+def _checks_missing(call, params, definition, shapes, resets):
+    if not (
+        resets
+        and len(call.args) == len(params) == 2
+        and not call.keywords
+        and all(isinstance(arg, ast.Name) for arg in call.args)
+        and tuple(arg.id for arg in call.args) in resets
+        and shapes.get(call.args[0].id) == ("dict", ())
+        and not definition.decorator_list
+        and len(definition.body) == 1
+        and isinstance(definition.body[0], ast.Return)
+    ):
+        return False
+    result = definition.body[0].value
+    return (
+        isinstance(result, ast.UnaryOp)
+        and isinstance(result.op, ast.Not)
+        and _get_pair(result.operand) == tuple(params)
+    )
+
+
+def _relations(modules, examples, preserve, header_checks, state_checks):
     signatures = _signatures(modules)
     for name, module in modules.items():
         imports = {}
@@ -320,6 +392,7 @@ def _relations(modules, examples, preserve, header_checks):
             local = set(bindings)
             local.update(arg.arg for arg in ast.walk(caller.args) if isinstance(arg, ast.arg))
             origins = _first_items(caller, bindings, imports, local, signatures) if examples else {}
+            resets = _guarded_resets(nodes, bindings) if preserve and state_checks else set()
             # Only specialize a first-item flow when this exact producer skips empty lines.
             # An unrelated record parser in the same messages is insufficient evidence.
             record_sources = {
@@ -349,16 +422,20 @@ def _relations(modules, examples, preserve, header_checks):
                 )
                 if preserve and (note := _preservation_note(definition, peers.get(call))):
                     checks.append((note, function))
+                if _checks_missing(call, params, definition, shapes, resets):
+                    checks.append((STATE_NOTE, function))
                 label = f"{name}.{caller.name} → {path}.{function}({', '.join(params)})"
                 yield "，".join([label, *details]), checks
 
 
-def interface_notes(messages, project, *, examples=False, preserve=False, header_checks=True):
+def interface_notes(
+    messages, project, *, examples=False, preserve=False, header_checks=True, state_checks=True
+):
     """Bound both scanning and model input. No source execution, extra lookups or persisted call graph."""
     labels = []
     checks = {}
     for label, candidates in _relations(
-        _visible_modules(messages, project), examples, preserve and examples, header_checks
+        _visible_modules(messages, project), examples, preserve and examples, header_checks, state_checks
     ):
         if label not in labels and len(label) <= 200 and sum(map(len, labels)) + len(label) <= 420:
             labels.append(label)
