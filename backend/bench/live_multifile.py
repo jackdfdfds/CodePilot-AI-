@@ -165,7 +165,17 @@ class PairedMeter(Meter):
         return response
 
 
-class PilotAgent(WorkbenchAgent):
+class ArchivedAgent(WorkbenchAgent):
+    """Do not introduce new boundary or search advice into the frozen experiments."""
+
+    boundary_checks = False
+
+
+class ArchivedNoCorrection(NoCorrection):
+    boundary_checks = False
+
+
+class PilotAgent(ArchivedAgent):
     """First iteration used a generic reminder, without concrete cross-module evidence."""
 
     patch_repeat_instruction = ""
@@ -174,20 +184,20 @@ class PilotAgent(WorkbenchAgent):
         return INTERFACE_HINT
 
 
-class ContractAgent(WorkbenchAgent):
+class ContractAgent(ArchivedAgent):
     """Second iteration: report the visible signatures and shapes without the example-based checks."""
 
     interface_examples = False
 
 
-class ExampleAgent(WorkbenchAgent):
+class ExampleAgent(ArchivedAgent):
     """Previous release. Retain all interface examples but no split/record preservation guidance."""
 
     interface_examples = True
     preserve_boundaries = False
 
 
-class BeforeStateChecks(WorkbenchAgent):
+class BeforeStateChecks(ArchivedAgent):
     """The unified policy at 9d505b7, with all prior CSV and route checks enabled."""
 
     state_checks = False
@@ -199,7 +209,7 @@ class BoundaryAgent(BeforeStateChecks):
     header_checks = False
 
 
-class BeforeCompletion(WorkbenchAgent):
+class BeforeCompletion(ArchivedAgent):
     """The previous default. Keep narrowed lookups, credit reminders and pause handling."""
 
     def __init__(self, model, env, policy):
@@ -275,13 +285,13 @@ def trial(base, case, scenario, arm, meter, key, controls, candidates):
             workspace_id = store.register(project).id
         treatment = ExampleAgent if meter.examples else ContractAgent if meter.contracts else PilotAgent
         runner.agent_type = {
-            "on": WorkbenchAgent,
-            "off": NoCorrection,
+            "on": ArchivedAgent,
+            "off": ArchivedNoCorrection,
             "before": BeforeCompletion if meter.completion else BeforeRecovery,
             "after": treatment if meter.completion else BeforeCompletion,
         }[arm]
         if meter.unified:
-            runner.agent_type = {"before": BeforeStateChecks, "after": WorkbenchAgent}[arm]
+            runner.agent_type = {"before": BeforeStateChecks, "after": ArchivedAgent}[arm]
         elif meter.preserve:
             updated = BeforeStateChecks if meter.header_checks else BoundaryAgent
             runner.agent_type = {"before": ExampleAgent, "after": updated}[arm]

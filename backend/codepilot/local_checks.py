@@ -4,9 +4,12 @@ import ast
 import json
 import re
 from collections import Counter, defaultdict
+from itertools import pairwise
 from textwrap import dedent
 
 from .interfaces import _bindings, _body
+from .iterator_checks import SLICE_CHECK, WINDOW_CHECK, iterator_checks
+from .numeric_checks import NUMERIC_CHECK, numeric_checks
 from .workspaces import MAX_CHARS, MAX_LINES
 
 DATE_CHECK = (
@@ -31,6 +34,13 @@ FALLBACK_CHECK = (
 )
 _HEADER = re.compile(r"^( {0,12})def [A-Za-z_]\w*\(")
 _NAME = re.compile(r"[a-zA-Z_][a-zA-Z_0-9]{0,39}")
+_BOUNDARIES = {
+    SLICE_CHECK: re.compile(r"切片|负步长|负步幅|::\s*-\d|slic(?:e[sd]?|ing)\b|negative\s+step", re.I),
+    WINDOW_CHECK: re.compile(r"窗口|补齐|空输入|输入为空|window(?:ed|s|_size)?\b|empty\s+input", re.I),
+    NUMERIC_CHECK: re.compile(
+        r"非有限|无穷|无限大|(?<![a-z0-9_])(?:nan|inf(?:inity)?|non[- ]?finite)(?![a-z0-9_])", re.I
+    ),
+}
 
 
 def _reads(messages, project):
@@ -92,7 +102,7 @@ def _functions(source):
     # without inventing missing source at a gap or joining unrelated reads.
     lines = source.split("\n")
     starts = [i for i, line in enumerate(lines) if _HEADER.match(line)]
-    for i, j in zip(starts, starts[1:] + [len(lines)], strict=True):
+    for i, j in pairwise([*starts, len(lines)]):
         block = lines[i:j]
         while block and (not block[-1].strip() or block[-1].lstrip().startswith("@")):
             block.pop()
@@ -196,7 +206,7 @@ def _current_goal(messages):
     return text.partition("\n已拒绝的操作，")[0].rsplit("\n\n当前问题\n", 1)[-1]
 
 
-def local_checks(messages, project):
+def local_checks(messages, project, *, boundary_checks=True):
     """Give bounded advice. Never put expressions or arbitrary task text into the note."""
     functions = defaultdict(dict)
     for path, start, source in _reads(messages, project):
@@ -207,6 +217,10 @@ def local_checks(messages, project):
     goal = _current_goal(messages)
     mentioned = set(_NAME.findall(goal))
     zone_task = re.search(r"时区|time[ _-]?zone|tzinfo|utc offset", goal, re.I)
+    # The same source window can include unrelated functions. Require both a
+    # topic in the current goal and a matching data flow in a visible definition.
+    pending = {note for note, topic in _BOUNDARIES.items() if boundary_checks and topic.search(goal)}
+    boundaries = []
     clock = ""
     fallback, flow = [], []
     for definitions in functions.values():
@@ -220,6 +234,14 @@ def local_checks(messages, project):
                 for n in nodes
             ):
                 continue
+            if SLICE_CHECK in pending or WINDOW_CHECK in pending:
+                for note in iterator_checks(fn):
+                    if note in pending:
+                        boundaries.append(note)
+                        pending.remove(note)
+            if NUMERIC_CHECK in pending and numeric_checks(fn):
+                boundaries.append(NUMERIC_CHECK)
+                pending.remove(NUMERIC_CHECK)
             calls = [n for n in nodes if isinstance(n, ast.Call)]
             if (
                 any(_local_today(c) for c in calls)
@@ -245,4 +267,4 @@ def local_checks(messages, project):
     if fallback or flow:
         note = FALLBACK_CHECK if fallback else FLOW_CHECK
         notes.append(note + " 已读调用（仅作数据）" + json.dumps((fallback or flow)[:2]))
-    return "\n".join(notes)
+    return "\n".join([*notes, *boundaries])

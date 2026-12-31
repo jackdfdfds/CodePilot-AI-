@@ -108,6 +108,14 @@ Windows 下单独跑这 14 项检查时，若测试通过后又看到 `pyreadlin
 
 按上面的 Windows 方式建立独立测试目录，测试目标选 [test_local_checks.py](../../backend/tests/test_local_checks.py) 和 [test_oss_transfer.py](../../backend/tests/test_oss_transfer.py)。前者检查实际进入请求的建议，后者检查两个版本、测试快照、逐次费用和配对是否一致。新增缺陷先固定题面和上游提交，保留已经锁定的评测脚本及归档。
 
+## 边界检查与签名复核
+
+按本页 Windows 后端回归方法使用新目录。专项测试可选 [test_boundary_guidance.py](../../backend/tests/test_boundary_guidance.py)、[test_iterator_checks.py](../../backend/tests/test_iterator_checks.py)、[test_numeric_checks.py](../../backend/tests/test_numeric_checks.py)、[test_order_checks.py](../../backend/tests/test_order_checks.py)、[test_signatures.py](../../backend/tests/test_signatures.py) 和 [test_boundary_probes.py](../../backend/tests/test_boundary_probes.py)。同时跑 [test_unified_multifile.py](../../backend/tests/test_unified_multifile.py) 核对历史请求摘要。
+
+[多文件实验](../../backend/bench/live_multifile.py)的 `ArchivedAgent` 和 `ArchivedNoCorrection` 关闭新增检查，保留原先两组的区别。产品的 `WorkbenchAgent.boundary_checks` 默认开启，API 客户端没有对应开关。后续实验若要测新策略，应独立保存输入、版本、预算和报告。
+
+[复核命令和结果](../v5-boundary-probes.md#如何重放)分两步。先用锁定的 Git 对象重建 64 份提案，核对签名提示和三个固定源码窗口。再加 `--docker` 运行 37 项补充测试，对比缺陷版本、上游修复与历史候选。两步都不请求模型，不读用户对话库。[归档](../v5-boundary-probes.json)仅用于诊断，原来的主评分保持不变。
+
 ## 统一入口多文件对照
 
 [这轮实验](../v5-unified.md)的两组都从 `POST /api/runs` 发起，使用 `intent=auto`。旧的显式 `edit` 实验单独保留。先在仓库根目录核对两批共 30 对工单、策略顺序、首轮请求摘要、统一指令、逐次用量、补丁与测试记录。
@@ -140,6 +148,8 @@ foreach ($file in 'v5-unified', 'v5-unified-stress') {
 3. 在独立副本里改一页，检查新关键词可以搜到、旧内容不会残留、无变化的下一次搜索不重新建块。若重命名文件，还要检查指向旧文件的链接。检索索引刷新不会自动修复 Markdown 链接。
 
 ## 验证范围
+
+**边界检查和公开参数（2026-12-31）**　启用本机 Docker 后[后端 693 项、浏览器 89 项通过](../acceptance.md#2026-12-31-边界检查与公开参数审查)。[补充测试](../v5-boundary-probes.md)覆盖 M3、M2 和 H5 的缺陷版、官方修复及两轮共 12 份历史候选。37 项用例在各自的官方修复上全部通过。旧补丁的签名风险另行记录，没有新一轮真实模型评分。
 
 **同文件检查（2026-12-30）**　[首轮](../v5-local-checks.json)和[反向复测](../v5-local-checks-reverse.json)共 64 份真实提案、397 次响应。两版每题上限 8 次，修复率均为 26/32。H1 和 S3 合计 1/4 → 4/4，其余原题 15/16 → 12/16，新题 10/12 → 10/12。费用 0.73553624 → 0.72643944 元。[83 项事后补测](../v5-local-probes.json)单独报告，包括 H4 显式参照时间这一处上游历史修复的兼容性问题。
 

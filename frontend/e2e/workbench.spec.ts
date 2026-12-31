@@ -2744,6 +2744,29 @@ test('独立验证在 Docker 比较补丁前后结果，刷新保留验收记录
   expect(readFileSync(source, 'utf8')).toBe(rangeSource)
 })
 
+test('补丁更改公开函数的默认参数时，刷新后仍显示兼容性提示并允许应用与撤销', async ({ page }) => {
+  const { source } = await rangeProject(page, 'public-parameters')
+  const original =
+    'start, end = 1, 3\n\ndef parse_ranges(values=range(start, end)):\n    return list(values)\n'
+  writeFileSync(source, original)
+  await propose(page, '修复默认区间遗漏右端点的问题。')
+  const risk = page.locator('.patch-pane .patch-caution')
+  await expect(risk).toContainText('公开函数或方法的参数有变化')
+  await page.reload()
+  await connected(page)
+  await button(page, '审查修改').click()
+  await expect(risk).toContainText('请核对原有调用是否兼容')
+  await expect(risk).toBeInViewport()
+  expect(readFileSync(source, 'utf8')).toBe(original)
+  await button(page, '应用修改').click()
+  await expect(button(page, '撤销修改')).toBeEnabled()
+  await expect(risk).toHaveCount(0)
+  expect(readFileSync(source, 'utf8')).toBe(original.replace('range(start, end)', 'range(start, end + 1)'))
+  await button(page, '撤销修改').click()
+  await expect(page.locator('.patch-pane .patch-status')).toHaveText('已撤销')
+  expect(readFileSync(source, 'utf8')).toBe(original)
+})
+
 test('补丁审查涵盖文件增删改，支持行内与并排、主题切换、一次应用和跨标签撤销', async ({
   page,
   context,
@@ -2776,6 +2799,7 @@ test('补丁审查涵盖文件增删改，支持行内与并排、主题切换�
   await expect(list.nth(1)).toContainText('新增')
   await expect(list.nth(2)).toContainText('删除')
   await expect(panel.locator('.patch-caution')).toContainText('删除 1 个文件')
+  await expect(panel.locator('.patch-caution')).not.toContainText('公开函数或方法的参数有变化')
   expect(readFileSync(source, 'utf8')).toBe(rangeSource)
   expect(readFileSync(notes)).toEqual(originalNotes)
   expect(existsSync(added)).toBeFalsy()

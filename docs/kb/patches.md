@@ -17,6 +17,12 @@
 | `discard` | `pending → discarded` | 只保存处理状态，不写项目文件 |
 | `revert` | `applied → reverted` | 当前文件仍符合应用后的状态，避免覆盖后续编辑 |
 
+## 公开参数变化
+
+[patches.describe](../../backend/codepilot/patches.py) 生成新提案时，在本机比较修改前后已有 `.py` 文件的源码。[signature_changed](../../backend/codepilot/signatures.py) 只检查两版都有、名称唯一的公开模块函数及公开类直接定义的公开方法。参数名称、顺序、位置或关键字限制、可变参数、默认值表达式的变化都可能触发提示。即使只多一个可选参数，也值得检查调用方。
+
+提醒放入已有的 `FileChange.risks`，在[审查面板](../../frontend/src/PatchReview.vue)汇总显示。不会把签名或默认值发给模型，也不会改变测试结论、应用和撤销条件。历史提案沿用生成时保存的风险列表。纯类型注解和排版不触发。新增、删除、私有或重名定义、解析失败和运行时装饰器的影响不在此项检查内。参见[行为测试](../../backend/tests/test_signatures.py)。
+
 ## 发送时右栏如何保留？
 
 [App.vue](../../frontend/src/App.vue) 用任务 ID 区分提案。[连续发送](agent.md#连续发送)时直接保留原来的提案。必须重新加载时，`reviewRun` 暂留同一工作区、同一 ID 的差异，加载完再核对归属。提交、加载或任务运行期间锁住写操作。后到的回执必须与当前任务 ID 相符，仅标题或问题相同不足以触发自动打开。

@@ -15,6 +15,7 @@ from pydantic import Field, ValidationError
 from .catalog import Secrets, sensitive
 from .progress import fingerprint, report
 from .schema import Action, Data, PatchInfo
+from .signatures import SIGNATURE_RISK, signature_changed
 from .tools import TaskFailure, ToolHint
 from .workspaces import (
     MAX_FILE_BYTES,
@@ -167,6 +168,8 @@ def describe(path: str, before: str | None, after: str | None, mode: int) -> Fil
         risks.append("将删除文件")
     elif before and not after.strip():
         risks.append("将清空文件")
+    elif before and name.endswith(".py") and signature_changed(before, after):
+        risks.append(SIGNATURE_RISK)
     if (
         name
         in {"makefile", "dockerfile", "package.json", "pyproject.toml", "setup.py", "pom.xml", "cargo.toml"}

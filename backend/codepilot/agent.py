@@ -33,6 +33,10 @@ RETRY_HINT = (
     "上次提案整批未生效。按报错定位文件和替换项，使用最短且唯一的已读原文，"
     "去掉行号，移除无变化的替换，合并重叠范围。不要重复错误片段，重新一次提交所有必要修改。"
 )
+EMPTY_SEARCH_HINT = (
+    "首次搜索未命中，只能说明本次查询没有匹配项。若用户要求按顺序复查，请在剩余额度内遵循该步骤。"
+    "否则可在允许的范围内列目录或换用现有名称，定位并读取实现后再判断能否修复。不要重试已拒绝的操作。"
+)
 
 
 class ReviewEnvironment:
@@ -115,6 +119,7 @@ class WorkbenchAgent(DefaultAgent):
     preserve_boundaries = True
     header_checks = True
     state_checks = True
+    boundary_checks = True
     patch_repeat_instruction = (
         "不要重复相同操作。检查失败的替换项，调整定位片段或变更清单，再单独提交整份提案。"
         "遵守原有权限和拒绝记录，依据不足时说明限制。"
@@ -137,6 +142,7 @@ class WorkbenchAgent(DefaultAgent):
         self.guidance = ""
         self.batch_note = ""
         self.proposal_rejected = False
+        self.first_search_empty = False
 
     def needs_last_lookup(self) -> bool:
         if self.guidance:
@@ -158,6 +164,7 @@ class WorkbenchAgent(DefaultAgent):
                 preserve=self.preserve_boundaries,
                 header_checks=self.header_checks,
                 state_checks=self.state_checks,
+                order_checks=self.boundary_checks,
             )
             or INTERFACE_HINT
         )
@@ -200,9 +207,11 @@ class WorkbenchAgent(DefaultAgent):
                     "这是最后一次查询机会。关键实现已读就现在提交，留一轮纠错。"
                     "若仍缺必要原文，本轮一次并行读齐，优先业务实现，勿为补看示例耗尽额度。"
                 )
+            if self.first_search_empty and not read and left > 1 and project.has_unread_sources():
+                advice.append(EMPTY_SEARCH_HINT)
             elif not read and 2 < left <= 4:
                 advice.append("请尽快转向当前实现。路径未知先查项目目录，已知则直接并行读取关键文件。")
-            local = local_checks(selected, project) if read else ""
+            local = local_checks(selected, project, boundary_checks=self.boundary_checks) if read else ""
             if read >= 2:
                 cross_file = self.interface_hint(selected)
                 # A test file read alongside the implementation need not imply
@@ -269,6 +278,17 @@ class WorkbenchAgent(DefaultAgent):
         store, task = self.env.store, self.env.task
         with store.changed:
             step = store.worker_run(task).rounds[-1]
+        # An empty search is a weak lead, not an error or an instruction to
+        # retry. Keep only a flag for the next request, never the search text.
+        self.first_search_empty = (
+            self.boundary_checks
+            and self.model.count == 1
+            and not self.batch_note
+            and bool(step.actions)
+            and all(
+                op.tool == "search_code" and op.report and op.report.outcome == "empty" for op in step.actions
+            )
+        )
         notice = self.tracker.check([op.report for op in step.actions if op.report])
         if not notice:
             return

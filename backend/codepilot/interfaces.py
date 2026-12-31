@@ -29,6 +29,11 @@ STATE_NOTE = (
     "若要求保留原有状态转换，保持调用方分支不动，在被调函数中检查键是否存在。"
     "分别推演未命中后首次登记、已置空后再次登记。"
 )
+ORDER_NOTE = (
+    "排序与边界自检。若需从某条记录之后继续取值，排序和筛选须保持字段顺序及各字段的升降方向一致。"
+    "混合升降序时，用同一规则生成记录和边界的排序键，再判断谁排在后面。"
+    "分别推演首字段不同、首字段相同、恰好等于边界和边界记录已移除的情况。"
+)
 SOURCE_NOTE = (
     "分别推演两个入口。上游读入原始数据时，检查是否要在解析或分隔前清理开头的标记。"
     "再绕开上游，把完全未经清理的首项直接传给下游，逐项核对用户要求的规范化，包括开头的标记。"
@@ -362,11 +367,77 @@ def _checks_missing(call, params, definition, shapes, resets):
     )
 
 
-def _relations(modules, examples, preserve, header_checks, state_checks):
+def _order_helpers(signatures, module_bindings):
+    """Only trust a direct sort or a strict comparison of the same field on both inputs."""
+    sorters, comparisons = set(), set()
+    for key, (params, fn) in signatures.items():
+        scope = module_bindings[key[0]]
+        if "*" in scope or scope[fn.name] != 1 or fn.decorator_list or not isinstance(fn, ast.FunctionDef):
+            continue
+        if len(fn.body) != 1 or not isinstance(fn.body[0], ast.Return):
+            continue
+        match fn.body[0].value:
+            case ast.Call(func=ast.Name(id="sorted"), args=[ast.Name(id=rows)], keywords=options):
+                if (
+                    params == [rows]
+                    and rows != "sorted"
+                    and "sorted" not in scope
+                    and all(k.arg in {"key", "reverse"} for k in options)
+                ):
+                    sorters.add(key)
+            case ast.Compare(
+                left=ast.Subscript(value=ast.Name(id=a), slice=ast.Constant(value=i)),
+                ops=[ast.Lt() | ast.Gt()],
+                comparators=[ast.Subscript(value=ast.Name(id=b), slice=ast.Constant(value=j))],
+            ):
+                if params == [a, b] and type(i) is int and type(j) is int and i == j:
+                    comparisons.add(key)
+    return sorters, comparisons
+
+
+def _ordered_filters(nodes, imports, local, sorters, comparisons):
+    """Require an optional bound on the very item produced by the imported sorter."""
+    checks = set()
+    if not sorters or not comparisons:
+        return checks
+    for node in nodes:
+        if not isinstance(node, (ast.ListComp, ast.GeneratorExp)) or len(node.generators) != 1:
+            continue
+        match node.generators[0]:
+            case ast.comprehension(
+                target=ast.Name(id=item),
+                iter=ast.Call(func=ast.Name(id=sort), args=[ast.Name(id=rows)], keywords=[]),
+                ifs=[ast.BoolOp(op=ast.Or(), values=[guard, predicate])],
+                is_async=0,
+            ):
+                if sort in local or imports.get(sort) not in sorters:
+                    continue
+            case _:
+                continue
+        if not isinstance(node.elt, ast.Name) or node.elt.id != item:
+            continue
+        match guard, predicate:
+            case (
+                ast.Compare(left=ast.Name(id=bound), ops=[ast.Is()], comparators=[ast.Constant(value=None)]),
+                ast.Call(func=ast.Name(id=check), args=[ast.Name(id=row), ast.Name(id=limit)], keywords=[]),
+            ):
+                if (
+                    (item, bound) == (row, limit)
+                    and bound not in (item, rows)
+                    and check not in local
+                    and imports.get(check) in comparisons
+                ):
+                    checks.add(predicate)
+    return checks
+
+
+def _relations(modules, examples, preserve, header_checks, state_checks, order_checks):
     signatures = _signatures(modules)
+    module_bindings = {name: _bindings(module.body) for name, module in modules.items()}
+    order = _order_helpers(signatures, module_bindings) if preserve and order_checks else None
     for name, module in modules.items():
         imports = {}
-        module_names = _bindings(module.body)
+        module_names = module_bindings[name]
         if "*" in module_names:
             continue
         for node in module.body:
@@ -393,6 +464,7 @@ def _relations(modules, examples, preserve, header_checks, state_checks):
             local.update(arg.arg for arg in ast.walk(caller.args) if isinstance(arg, ast.arg))
             origins = _first_items(caller, bindings, imports, local, signatures) if examples else {}
             resets = _guarded_resets(nodes, bindings) if preserve and state_checks else set()
+            ordered = _ordered_filters(nodes, imports, local, *order) if order else set()
             # Only specialize a first-item flow when this exact producer skips empty lines.
             # An unrelated record parser in the same messages is insufficient evidence.
             record_sources = {
@@ -424,18 +496,32 @@ def _relations(modules, examples, preserve, header_checks, state_checks):
                     checks.append((note, function))
                 if _checks_missing(call, params, definition, shapes, resets):
                     checks.append((STATE_NOTE, function))
+                if call in ordered:
+                    checks.append((ORDER_NOTE, function))
                 label = f"{name}.{caller.name} → {path}.{function}({', '.join(params)})"
                 yield "，".join([label, *details]), checks
 
 
 def interface_notes(
-    messages, project, *, examples=False, preserve=False, header_checks=True, state_checks=True
+    messages,
+    project,
+    *,
+    examples=False,
+    preserve=False,
+    header_checks=True,
+    state_checks=True,
+    order_checks=True,
 ):
     """Bound both scanning and model input. No source execution, extra lookups or persisted call graph."""
     labels = []
     checks = {}
     for label, candidates in _relations(
-        _visible_modules(messages, project), examples, preserve and examples, header_checks, state_checks
+        _visible_modules(messages, project),
+        examples,
+        preserve and examples,
+        header_checks,
+        state_checks,
+        order_checks,
     ):
         if label not in labels and len(label) <= 200 and sum(map(len, labels)) + len(label) <= 420:
             labels.append(label)
